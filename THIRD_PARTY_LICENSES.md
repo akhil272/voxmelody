@@ -13,6 +13,15 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | acestep.cpp | MIT | https://github.com/ServeurpersoCom/acestep.cpp/tree/973517be024ff8b6bbd50e0adc9e308ab2ed71b3 |
 | ggml | MIT | https://github.com/ServeurpersoCom/ggml/tree/ef4555b7aede4467a5de803b103615e0a5f30dd8 |
 | yyjson | MIT | https://github.com/ibireme/yyjson |
+| audio.cpp 0.9.6 | Apache-2.0 | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0 |
+| ggml, as bundled with audio.cpp | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/ggml |
+| SentencePiece | Apache-2.0 | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/sentencepiece |
+| cJSON | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/cJSON |
+| libyaml | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/libyaml |
+| LZ4 | BSD-2-Clause | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/lz4 |
+| utf8proc | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/utf8proc |
+| llama.cpp tokenizer code, as bundled with audio.cpp | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/llama_tokenizer |
+| Microsoft OpenMP runtime (`vcomp140.dll`, Windows) | Microsoft Visual C++ redistributable | https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 | Svelte | MIT | https://github.com/sveltejs/svelte |
 | shadcn-svelte, Bits UI | MIT | https://github.com/huntabyte/shadcn-svelte |
@@ -21,6 +30,8 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | Simple Icons (X and LinkedIn marks) | CC0-1.0 | https://github.com/simple-icons/simple-icons |
 
 The voice engine (`voxmelody-voice`) statically links sherpa-onnx with eSpeak NG. Its complete source is in `engines/voice` and at the links above.
+
+The audio engine (`voxmelody-audio`) is built from `engines/audio` and the audio.cpp source above, without eSpeak NG.
 
 ## Downloaded by the user
 
@@ -34,3 +45,5 @@ The voice engine (`voxmelody-voice`) statically links sherpa-onnx with eSpeak NG
 | Pocket TTS, by Kyutai, converted to ONNX | CC-BY-4.0, with prohibited uses | https://huggingface.co/kyutai/pocket-tts, https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26 |
 | Supertonic 3 | OpenRAIL-M, with use restrictions | https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE |
 | ACE-Step 1.5 SFT and XL Turbo | MIT | https://huggingface.co/ACE-Step |
+| Magenta RealTime 2 (Base and Small), by Google DeepMind, converted to GGUF by audio.cpp | CC-BY-4.0 | https://huggingface.co/google/magenta-realtime-2, https://huggingface.co/audio-cpp/Magenta-RealTime-2-GGUF |
+| HeartMuLa-oss-3B and HeartCodec-oss, converted to GGUF by audio.cpp | Apache-2.0 | https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B, https://huggingface.co/HeartMuLa/HeartCodec-oss-20260123, https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/main/HeartMuLa-GGUF |

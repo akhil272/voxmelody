@@ -679,8 +679,14 @@
       "precision": "4-bit",
       "recommendedMemory": 8589934592,
       "music": {
+        "runtime": "aceStep",
         "lm": "acestep-5Hz-lm-0.6B-Q8_0.gguf",
         "dit": "acestep-v15-turbo-Q4_K_M.gguf",
+        "instrumental": true,
+        "song": true,
+        "tempo": true,
+        "language": true,
+        "creativity": true,
         "steps": 8,
         "guidance": false,
         "graphicsMemory": 3758096384
@@ -730,8 +736,14 @@
       "precision": "8-bit",
       "recommendedMemory": 12884901888,
       "music": {
+        "runtime": "aceStep",
         "lm": "acestep-5Hz-lm-1.7B-Q8_0.gguf",
         "dit": "acestep-v15-turbo-Q8_0.gguf",
+        "instrumental": true,
+        "song": true,
+        "tempo": true,
+        "language": true,
+        "creativity": true,
         "steps": 8,
         "guidance": false,
         "graphicsMemory": 5905580032
@@ -781,8 +793,14 @@
       "precision": "4-bit",
       "recommendedMemory": 8589934592,
       "music": {
+        "runtime": "aceStep",
         "lm": "acestep-5Hz-lm-0.6B-Q8_0.gguf",
         "dit": "acestep-v15-sft-Q4_K_M.gguf",
+        "instrumental": true,
+        "song": true,
+        "tempo": true,
+        "language": true,
+        "creativity": true,
         "steps": 50,
         "guidance": true,
         "graphicsMemory": 3758096384
@@ -832,8 +850,14 @@
       "precision": "4-bit",
       "recommendedMemory": 12884901888,
       "music": {
+        "runtime": "aceStep",
         "lm": "acestep-5Hz-lm-1.7B-Q8_0.gguf",
         "dit": "acestep-v15-xl-turbo-Q4_K_M.gguf",
+        "instrumental": true,
+        "song": true,
+        "tempo": true,
+        "language": true,
+        "creativity": true,
         "steps": 8,
         "guidance": false,
         "graphicsMemory": 5905580032
@@ -867,6 +891,123 @@
           "path": "acestep-v15-xl-turbo-Q4_K_M.gguf",
           "size": 2989922688,
           "sha256": "475e60e8644b1f91eebc0cd25f24c060bed06e64a862b4e60ffafe634c740478"
+        }
+      ]
+    },
+    {
+      "id": "magenta-rt2-base",
+      "kind": "music",
+      "name": "Magenta RealTime 2 Base",
+      "author": "Google DeepMind",
+      "released": "2026-05-28",
+      "licence": "CC-BY-4.0",
+      "restricted": false,
+      "precision": "8-bit",
+      "languages": [],
+      "parameters": "2.4B",
+      "recommendedMemory": 8589934592,
+      "music": {
+        "runtime": "audioCpp",
+        "family": "magenta_realtime_2",
+        "file": "magenta-rt2-base-q8_0.gguf",
+        "steps": 0,
+        "guidance": false,
+        "tempo": false,
+        "language": false,
+        "creativity": false,
+        "instrumental": true,
+        "song": false,
+        "graphicsMemory": 5368709120
+      },
+      "pageUrl": "https://huggingface.co/google/magenta-realtime-2",
+      "sources": [
+        "https://huggingface.co/audio-cpp/Magenta-RealTime-2-GGUF/resolve/16ebc99233e394fdb673ca1de94f1c81b560b5a0/"
+      ],
+      "files": [
+        {
+          "path": "magenta-rt2-base-q8_0.gguf",
+          "size": 3665006528,
+          "sha256": "4b4068b02a2cabd31a3731f3f0730fbdf983f4fc8113f0e23a43ee7efca80db3"
+        }
+      ]
+    },
+    {
+      "id": "magenta-rt2-small",
+      "kind": "music",
+      "name": "Magenta RealTime 2 Small",
+      "author": "Google DeepMind",
+      "released": "2026-05-28",
+      "licence": "CC-BY-4.0",
+      "restricted": false,
+      "precision": "8-bit",
+      "languages": [],
+      "parameters": "230M",
+      "recommendedMemory": 4294967296,
+      "music": {
+        "runtime": "audioCpp",
+        "family": "magenta_realtime_2",
+        "file": "magenta-rt2-small-q8_0.gguf",
+        "steps": 0,
+        "guidance": false,
+        "tempo": false,
+        "language": false,
+        "creativity": false,
+        "instrumental": true,
+        "song": false,
+        "graphicsMemory": 2147483648
+      },
+      "pageUrl": "https://huggingface.co/google/magenta-realtime-2",
+      "sources": [
+        "https://huggingface.co/audio-cpp/Magenta-RealTime-2-GGUF/resolve/16ebc99233e394fdb673ca1de94f1c81b560b5a0/"
+      ],
+      "files": [
+        {
+          "path": "magenta-rt2-small-q8_0.gguf",
+          "size": 1326277984,
+          "sha256": "0b09d7a32bbb0e389fc204dd7be996a5c908699db34fbf0b3eb42f27ae2d3d99"
+        }
+      ]
+    },
+    {
+      "id": "heartmula-3b",
+      "kind": "music",
+      "name": "HeartMuLa 3B",
+      "author": "HeartMuLa",
+      "released": "2026-01-14",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "3B",
+      "precision": "8-bit",
+      "languages": [
+        "en",
+        "zh",
+        "ja",
+        "ko",
+        "es"
+      ],
+      "recommendedMemory": 17179869184,
+      "music": {
+        "runtime": "audioCpp",
+        "family": "heartmula",
+        "file": "HeartMuLa-GGUF/heartmula-q8_0.gguf",
+        "steps": 0,
+        "guidance": false,
+        "tempo": false,
+        "language": false,
+        "creativity": false,
+        "instrumental": false,
+        "song": true,
+        "graphicsMemory": 10737418240
+      },
+      "pageUrl": "https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B",
+      "sources": [
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
+      ],
+      "files": [
+        {
+          "path": "HeartMuLa-GGUF/heartmula-q8_0.gguf",
+          "size": 7659762592,
+          "sha256": "5c3e42171ec012ba7420e3841e2a36e68e36177863b5e76793393afecd10cfbd"
         }
       ]
     }

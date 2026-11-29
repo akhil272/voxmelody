@@ -136,9 +136,9 @@ async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
   packs
 }
 
-/// The model chosen in the app, or the first that is ready.
-async fn preferred(app: &AppHandle, kind: PackKind) -> Result<&'static Pack, String> {
-  let packs = installed(app, kind).await;
+/// The model chosen in the app, or the first that is ready, among those that fit.
+async fn preferred(app: &AppHandle, kind: PackKind, fits: impl Fn(&Pack) -> bool) -> Result<&'static Pack, String> {
+  let packs: Vec<_> = installed(app, kind).await.into_iter().filter(|pack| fits(pack)).collect();
   let chosen = preferences::model(app, kind);
   let pack = packs.iter().find(|pack| pack.id == chosen).or(packs.first());
   pack.copied().ok_or_else(|| explain("notInstalled"))
@@ -159,7 +159,7 @@ async fn list_voices(app: &AppHandle, given: &Value) -> Vec<voices::Voice> {
 async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
   let model = match given["model"].as_str().map(manifest::find) {
     Some(model) => model.filter(|model| !voices::can_clone(model)).ok_or_else(|| explain("request"))?,
-    None => preferred(app, PackKind::Voice).await?,
+    None => preferred(app, PackKind::Voice, |_| true).await?,
   };
   let voice = voices::of(model).first().map(|voice| voice.id.clone()).unwrap_or_default();
   let defaults = json!({
@@ -177,7 +177,9 @@ async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, S
     seconds = 0;
     song = json!({ "lyrics": given["lyrics"].take(), "language": given["language"].as_str().unwrap_or_default() });
   }
-  let model = preferred(app, PackKind::Music).await?;
+  let is_song = tool == SONG;
+  let fits = |pack: &Pack| pack.music.as_ref().is_some_and(|music| if is_song { music.song } else { music.instrumental });
+  let model = preferred(app, PackKind::Music, fits).await?;
   let defaults = json!({
     "model": model.id, "prompt": "", "seconds": seconds, "song": song, "bpm": 0, "key": "",
     "options": { "seed": null, "steps": 0, "guidance": 0, "creativity": 0, "cpuOnly": false }

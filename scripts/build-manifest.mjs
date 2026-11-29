@@ -45,11 +45,43 @@ const kitten = (size, details) => ({
   voice: { family: "kitten", file: details.model },
 });
 
+/** What a music model makes, and which Music Studio controls it follows. */
+const ACE_STEP_CAPABILITIES = { instrumental: true, song: true, tempo: true, language: true, creativity: true };
+
 const aceStep = ({ lm, dit, ...details }) => ({
   ...ACE_STEP,
   ...details,
   files: ["LICENSE", "vae-BF16.gguf", lm, "Qwen3-Embedding-0.6B-Q8_0.gguf", dit],
-  music: { lm, dit, ...details.music },
+  music: { runtime: "aceStep", lm, dit, ...ACE_STEP_CAPABILITIES, ...details.music },
+});
+
+// audio.cpp packages carry everything a model needs in one file, and read their own settings.
+const AUDIO_CPP_FIXED = { steps: 0, guidance: false, tempo: false, language: false, creativity: false };
+
+const magenta = (size, details) => ({
+  id: `magenta-rt2-${size}`,
+  kind: "music",
+  name: `Magenta RealTime 2 ${size[0].toUpperCase()}${size.slice(1)}`,
+  author: "Google DeepMind",
+  released: "2026-05-28",
+  licence: "CC-BY-4.0",
+  restricted: false,
+  page: "google/magenta-realtime-2",
+  precision: "8-bit",
+  languages: [],
+  repo: "audio-cpp/Magenta-RealTime-2-GGUF",
+  commit: "16ebc99233e394fdb673ca1de94f1c81b560b5a0",
+  files: [`magenta-rt2-${size}-q8_0.gguf`],
+  ...details,
+  music: {
+    runtime: "audioCpp",
+    family: "magenta_realtime_2",
+    file: `magenta-rt2-${size}-q8_0.gguf`,
+    ...AUDIO_CPP_FIXED,
+    instrumental: true,
+    song: false,
+    ...details.music,
+  },
 });
 
 const SMALL_LM = "acestep-5Hz-lm-0.6B-Q8_0.gguf";
@@ -207,6 +239,35 @@ const PACKS = [
     dit: "acestep-v15-xl-turbo-Q4_K_M.gguf",
     music: { steps: 8, guidance: false, graphicsMemory: 5.5 * GIB },
   }),
+  // Base ran on a 6 GB graphics card in testing.
+  magenta("base", { parameters: "2.4B", recommendedMemory: 8 * GIB, music: { graphicsMemory: 5 * GIB } }),
+  magenta("small", { parameters: "230M", recommendedMemory: 4 * GIB, music: { graphicsMemory: 2 * GIB } }),
+  {
+    id: "heartmula-3b",
+    kind: "music",
+    name: "HeartMuLa 3B",
+    author: "HeartMuLa",
+    released: "2026-01-14",
+    ...APACHE,
+    page: "HeartMuLa/HeartMuLa-oss-3B",
+    parameters: "3B",
+    precision: "8-bit",
+    languages: ["en", "zh", "ja", "ko", "es"],
+    repo: "audio-cpp/audio.cpp-gguf",
+    commit: "260c7cdefe0c7508190235869deae079782dd5e4",
+    recommendedMemory: 16 * GIB,
+    files: ["HeartMuLa-GGUF/heartmula-q8_0.gguf"],
+    // A 6 GB graphics card ran out of memory, so smaller cards use the CPU.
+    music: {
+      runtime: "audioCpp",
+      family: "heartmula",
+      file: "HeartMuLa-GGUF/heartmula-q8_0.gguf",
+      ...AUDIO_CPP_FIXED,
+      instrumental: false,
+      song: true,
+      graphicsMemory: 10 * GIB,
+    },
+  },
 ];
 
 async function fetchOk(url) {

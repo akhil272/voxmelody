@@ -60,6 +60,8 @@ export const COPY = {
     licence: "Licence",
     size: "Size",
     languages: "Languages",
+    creates: "Creates",
+    makes: { instrumental: "instrumentals", song: "songs" },
     memory: "Memory",
     parameters: "Parameters",
     precision: "Precision",
@@ -178,6 +180,10 @@ export const COPY = {
     random: "Random",
     processor: "Processor",
     processors: { auto: "Automatic", cpu: "CPU" },
+    unavailable: {
+      instrumental: "Download an instrumental model in Models to get started.",
+      song: "Download a song model in Models to get started.",
+    },
     errors: {
       notInstalled: "Download the music model to get started.",
       model: "Remove the music model in Settings, then download it again.",
