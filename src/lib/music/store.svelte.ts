@@ -17,7 +17,7 @@ import { exportRecording, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import type { Clip } from "#lib/takes/types.js";
-import { countCharacters, hasLyrics, isSeed, parseSeed, toMusicError } from "#lib/utils.js";
+import { countCharacters, hasLyrics, isSeed, makesMusic, parseSeed, toMusicError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { LengthMode, MusicError, MusicMode, MusicOptions, Processor, TempoMode } from "./types.js";
 
@@ -47,11 +47,16 @@ class MusicStore {
   length = $derived(countCharacters(this.prompt.trim()));
   lyricsLength = $derived(countCharacters(this.lyrics.trim()));
   isSong = $derived(this.mode === "song");
-  model = $derived(models.selected("music"));
+  /** Only models that make the chosen type of track. */
+  fits = $derived(makesMusic(this.mode));
+  model = $derived(models.selected("music", this.fits));
+  /** What the model follows; other controls are hidden. */
+  features = $derived(this.model?.music ?? null);
   steps = $derived(this.#customSteps[this.model?.id ?? ""] ?? this.model?.music?.steps ?? AUTO);
   described = $derived(!this.generating && this.length > 0 && this.length <= MAX_PROMPT_LENGTH);
   ready = $derived(
-    this.described &&
+    !!this.model &&
+      this.described &&
       (!this.isSong || (hasLyrics(this.lyrics) && this.lyricsLength <= MAX_LYRICS_LENGTH)) &&
       (!preferences.advanced || isSeed(this.seed)),
   );
@@ -74,11 +79,12 @@ class MusicStore {
   /** Hidden controls never change the result. */
   #options(): MusicOptions {
     const { advanced } = preferences;
+    const features = this.features;
     return {
       seed: advanced ? parseSeed(this.seed) : null,
-      steps: advanced ? this.steps : AUTO,
-      guidance: advanced && this.model?.music?.guidance ? this.guidance : AUTO,
-      creativity: advanced ? this.creativity : AUTO,
+      steps: advanced && features?.steps ? this.steps : AUTO,
+      guidance: advanced && features?.guidance ? this.guidance : AUTO,
+      creativity: advanced && features?.creativity ? this.creativity : AUTO,
       cpuOnly: advanced && this.processor === "cpu",
     };
   }
@@ -90,7 +96,8 @@ class MusicStore {
 
   #song() {
     if (!this.isSong) return null;
-    return { lyrics: this.lyrics.trim(), language: this.language === AUTO_LANGUAGE ? "" : this.language };
+    const auto = !this.features?.language || this.language === AUTO_LANGUAGE;
+    return { lyrics: this.lyrics.trim(), language: auto ? "" : this.language };
   }
 
   async generate() {
@@ -106,8 +113,8 @@ class MusicStore {
         prompt,
         seconds: this.#seconds(),
         song: this.#song(),
-        bpm: this.tempo === "custom" ? this.bpm : AUTO_BPM,
-        key: this.key === AUTO_KEY ? "" : this.key,
+        bpm: this.features?.tempo && this.tempo === "custom" ? this.bpm : AUTO_BPM,
+        key: this.features?.tempo && this.key !== AUTO_KEY ? this.key : "",
         options: this.#options(),
       });
       const clip = { ...take, title: prompt, url: await loadRecording(take.id) };

@@ -16,8 +16,15 @@ export interface VoiceModel {
 }
 
 export interface MusicModel {
+  /** Zero when there are no quality steps to choose. */
   steps: number;
   guidance: boolean;
+  /** What the model makes, and which controls it follows. */
+  instrumental: boolean;
+  song: boolean;
+  tempo: boolean;
+  language: boolean;
+  creativity: boolean;
 }
 
 export interface ModelInfo {

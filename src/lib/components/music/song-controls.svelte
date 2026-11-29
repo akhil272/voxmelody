@@ -11,15 +11,17 @@
   const custom = $derived(music.songLength === "custom");
 </script>
 
-<Field label={copy.language}>
-  <OptionSelect
-    label={copy.language}
-    value={music.language}
-    options={SONG_LANGUAGES}
-    disabled={music.generating}
-    onchange={(language: string) => (music.language = language)}
-  />
-</Field>
+{#if music.features?.language}
+  <Field label={copy.language}>
+    <OptionSelect
+      label={copy.language}
+      value={music.language}
+      options={SONG_LANGUAGES}
+      disabled={music.generating}
+      onchange={(language: string) => (music.language = language)}
+    />
+  </Field>
+{/if}
 <Field label={copy.length} hint={custom ? formatTime(music.songSeconds) : undefined}>
   <OptionSelect
     label={copy.length}

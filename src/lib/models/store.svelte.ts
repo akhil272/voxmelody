@@ -34,8 +34,9 @@ class ModelStore {
     return this.packs[id]?.state === "installed";
   }
 
-  installed(kind: ModelKind) {
-    return this.catalog.filter((model) => model.kind === kind && this.isInstalled(model.id));
+  /** Installed models of a kind, optionally only those that fit. */
+  installed(kind: ModelKind, fits: (model: ModelInfo) => boolean = () => true) {
+    return this.catalog.filter((model) => model.kind === kind && this.isInstalled(model.id) && fits(model));
   }
 
   /** The first model of a kind is the recommended one. */
@@ -43,9 +44,9 @@ class ModelStore {
     return this.catalog.find((model) => model.kind === kind);
   }
 
-  /** The model that generates, if any is installed. */
-  selected(kind: ModelKind) {
-    const installed = this.installed(kind);
+  /** The model that generates, if any that fits is installed. */
+  selected(kind: ModelKind, fits?: (model: ModelInfo) => boolean) {
+    const installed = this.installed(kind, fits);
     return installed.find((model) => model.id === preferences.model(kind)) ?? installed[0];
   }
 

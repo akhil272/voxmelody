@@ -10,10 +10,12 @@ use super::error::MusicError;
 use super::master;
 use crate::audio::{CHANNELS, wav};
 use crate::engine;
-use crate::models::manifest::MusicModel;
+use crate::models::manifest::{MusicModel, MusicRuntime};
 
 /// A take that ends early is composed once more before it is extended.
 const ATTEMPTS: u32 = 2;
+/// audio.cpp songs take many minutes, so they are never composed twice.
+const SLOW_SONG_ATTEMPTS: u32 = 1;
 /// Room to trim a silent start without shortening the track.
 const SPARE_SECONDS: u32 = 2;
 const WAVEFORM_BARS: usize = 160;
@@ -55,6 +57,7 @@ pub struct Request<'a> {
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Command<'a> {
   Devices,
+  /// For ACE-Step.
   Compose {
     prompt: &'a str,
     seconds: u32,
@@ -69,6 +72,20 @@ enum Command<'a> {
     creativity: f32,
     lm: &'a str,
     dit: &'a str,
+    graphics_memory: u64,
+    cpu_only: bool,
+    models: &'a Path,
+    output: &'a Path,
+  },
+  /// For audio.cpp, which reads its own settings from the model.
+  #[serde(rename = "compose")]
+  Generate {
+    family: &'a str,
+    file: &'a str,
+    prompt: &'a str,
+    lyrics: &'a str,
+    seconds: u32,
+    seed: Option<u32>,
     graphics_memory: u64,
     cpu_only: bool,
     models: &'a Path,
@@ -122,7 +139,9 @@ struct Slot {
 }
 
 pub struct MusicEngine {
+  /// ACE-Step's engine, which also names the graphics card.
   program: PathBuf,
+  audio: PathBuf,
   slot: Mutex<Slot>,
   cancel: watch::Sender<u64>,
   graphics: OnceCell<Option<String>>,
@@ -132,8 +151,15 @@ pub struct MusicEngine {
 pub struct Suspended<'a>(#[allow(dead_code)] MutexGuard<'a, Slot>);
 
 impl MusicEngine {
-  pub fn new(program: PathBuf) -> Self {
-    Self { program, slot: Mutex::default(), cancel: watch::Sender::new(0), graphics: OnceCell::new() }
+  pub fn new(program: PathBuf, audio: PathBuf) -> Self {
+    Self { program, audio, slot: Mutex::default(), cancel: watch::Sender::new(0), graphics: OnceCell::new() }
+  }
+
+  fn program(&self, runtime: MusicRuntime) -> &Path {
+    match runtime {
+      MusicRuntime::AceStep => &self.program,
+      MusicRuntime::AudioCpp => &self.audio,
+    }
   }
 
   /// Stops current and queued requests.
@@ -153,7 +179,7 @@ impl MusicEngine {
   }
 
   async fn find_graphics(&self) -> Option<String> {
-    let mut process = self.start(&Command::Devices).await.ok()?;
+    let mut process = self.start(&self.program, &Command::Devices).await.ok()?;
     let event = process.next().await;
     process.stop().await;
     match event {
@@ -186,8 +212,8 @@ impl MusicEngine {
     result
   }
 
-  async fn start(&self, command: &Command<'_>) -> Result<Process, MusicError> {
-    let mut child = engine::command(&self.program).spawn()?;
+  async fn start(&self, program: &Path, command: &Command<'_>) -> Result<Process, MusicError> {
+    let mut child = engine::command(program).spawn()?;
     let mut stdin = child.stdin.take().ok_or(MusicError::Engine)?;
     let stdout = child.stdout.take().ok_or(MusicError::Engine)?;
     let mut line = serde_json::to_vec(command).map_err(|_| MusicError::Request)?;
@@ -208,9 +234,11 @@ struct Job<'a, P> {
 
 impl<P: Fn(f32)> Job<'_, P> {
   async fn run(&mut self, slot: &mut Slot) -> Result<Track, MusicError> {
-    for attempt in 1..=ATTEMPTS {
+    let slow_song = self.request.song.is_some() && self.request.model.runtime == MusicRuntime::AudioCpp;
+    let attempts = if slow_song { SLOW_SONG_ATTEMPTS } else { ATTEMPTS };
+    for attempt in 1..=attempts {
       let rate = self.generate(slot, attempt).await?;
-      if let Some(track) = self.finish(rate, attempt == ATTEMPTS).await? {
+      if let Some(track) = self.finish(rate, attempt == attempts).await? {
         return Ok(track);
       }
     }
@@ -242,30 +270,50 @@ impl<P: Fn(f32)> Job<'_, P> {
     }
   }
 
+  fn command(&self, cpu_only: bool, attempt: u32) -> Command<'_> {
+    let (options, model) = (self.request.options, self.request.model);
+    let lyrics = self.request.song.map_or("", |song| song.lyrics);
+    // Composing again needs other choices, but stays repeatable.
+    let seed = options.seed.map(|seed| seed.wrapping_add(attempt - 1));
+    match model.runtime {
+      MusicRuntime::AceStep => Command::Compose {
+        prompt: self.request.prompt,
+        seconds: self.seconds(attempt),
+        bpm: self.request.bpm,
+        key: self.request.key,
+        song: self.request.song.is_some(),
+        lyrics,
+        language: self.request.song.map_or("", |song| song.language),
+        seed,
+        steps: if options.steps == 0 { model.steps } else { options.steps },
+        guidance: options.guidance,
+        creativity: options.creativity,
+        lm: &model.lm,
+        dit: &model.dit,
+        graphics_memory: model.graphics_memory,
+        cpu_only,
+        models: self.models,
+        output: self.raw,
+      },
+      MusicRuntime::AudioCpp => Command::Generate {
+        family: &model.family,
+        file: &model.file,
+        prompt: self.request.prompt,
+        lyrics,
+        seconds: self.seconds(attempt),
+        seed,
+        graphics_memory: model.graphics_memory,
+        cpu_only,
+        models: self.models,
+        output: self.raw,
+      },
+    }
+  }
+
   /// Runs one engine process and returns the sample rate of the raw audio.
   async fn process(&mut self, cpu_only: bool, attempt: u32, used_gpu: &mut bool) -> Result<u32, MusicError> {
-    let (options, model) = (self.request.options, self.request.model);
-    let command = Command::Compose {
-      prompt: self.request.prompt,
-      seconds: self.seconds(attempt),
-      bpm: self.request.bpm,
-      key: self.request.key,
-      song: self.request.song.is_some(),
-      lyrics: self.request.song.map_or("", |song| song.lyrics),
-      language: self.request.song.map_or("", |song| song.language),
-      // Composing again needs other choices, but stays repeatable.
-      seed: options.seed.map(|seed| seed.wrapping_add(attempt - 1)),
-      steps: if options.steps == 0 { model.steps } else { options.steps },
-      guidance: options.guidance,
-      creativity: options.creativity,
-      lm: &model.lm,
-      dit: &model.dit,
-      graphics_memory: model.graphics_memory,
-      cpu_only,
-      models: self.models,
-      output: self.raw,
-    };
-    let mut process = self.engine.start(&command).await?;
+    let program = self.engine.program(self.request.model.runtime);
+    let mut process = self.engine.start(program, &self.command(cpu_only, attempt)).await?;
     (self.on_progress)(0.0);
     let result = loop {
       let event = tokio::select! {

@@ -22,5 +22,7 @@
   {/if}
   {#if music.error}
     <p role="alert" class="text-sm text-destructive">{copy.errors[music.error]}</p>
+  {:else if !music.model}
+    <p class="text-sm text-muted-foreground">{copy.unavailable[music.mode]}</p>
   {/if}
 </div>

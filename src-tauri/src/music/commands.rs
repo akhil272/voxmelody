@@ -7,7 +7,7 @@ use super::song::{self, SongRequest};
 use crate::library::commands as library;
 use crate::library::store::Kind;
 use crate::models::manager::ModelManager;
-use crate::models::manifest::{self, PackKind};
+use crate::models::manifest::{self, MusicModel, PackKind};
 use crate::takes::{Take, Takes};
 
 const PROGRESS_EVENT: &str = "music://progress";
@@ -43,6 +43,11 @@ impl MusicRequest {
     }
   }
 
+  /// The model can make this kind of track.
+  fn suits(&self, model: &MusicModel) -> bool {
+    if self.song.is_some() { model.song } else { model.instrumental }
+  }
+
   fn is_valid(&self) -> bool {
     let prompt = self.prompt.trim();
     let key = self.key.split_once(' ').is_some_and(|(note, mode)| NOTES.contains(&note) && MODES.contains(&mode));
@@ -58,7 +63,8 @@ impl MusicRequest {
 }
 
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-  app.manage(MusicEngine::new(crate::engine::path("voxmelody-music")?));
+  let audio = crate::engine::path_in("audio", "voxmelody-audio")?;
+  app.manage(MusicEngine::new(crate::engine::path("voxmelody-music")?, audio));
   Ok(())
 }
 
@@ -74,7 +80,7 @@ pub async fn compose(
     return Err(MusicError::Request);
   }
   let pack = manifest::find(&request.model).ok_or(MusicError::Request)?;
-  let model = pack.music.as_ref().ok_or(MusicError::Request)?;
+  let model = pack.music.as_ref().filter(|model| request.suits(model)).ok_or(MusicError::Request)?;
   let (id, output) = takes.reserve();
   let locate = async {
     models.installed(&pack.id, PackKind::Music).await.map(|(dir, _)| dir).ok_or(MusicError::NotInstalled)

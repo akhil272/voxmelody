@@ -17,7 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 90
+    # The first audio engine build compiles all of audio.cpp.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +42,12 @@ jobs:
         with:
           path: engines/music/.build
           key: music-aarch64-${{ hashFiles('engines/music/CMakeLists.txt', 'engines/music/src/**') }}
+
+      - name: Cache audio engine build
+        uses: actions/cache@v4
+        with:
+          path: engines/audio/.build
+          key: audio-aarch64-${{ hashFiles('engines/audio/CMakeLists.txt', 'engines/audio/src/**') }}
 
       - name: Install Ninja
         run: brew install ninja

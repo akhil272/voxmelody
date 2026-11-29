@@ -3,13 +3,17 @@
   import ModelSelect from "#lib/components/shared/model-select.svelte";
   import { COPY } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import type { ModelKind } from "#lib/models/types.js";
+  import type { ModelInfo, ModelKind } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
 
-  let { kind, disabled }: { kind: ModelKind; disabled?: boolean } = $props();
+  let {
+    kind,
+    disabled,
+    fits,
+  }: { kind: ModelKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
 </script>
 
 <!-- With one model there is nothing to choose. -->
-{#if preferences.advanced || models.installed(kind).length > 1}
-  <Field label={COPY.models.model}><ModelSelect {kind} {disabled} /></Field>
+{#if preferences.advanced || models.installed(kind, fits).length > 1}
+  <Field label={COPY.models.model}><ModelSelect {kind} {disabled} {fits} /></Field>
 {/if}

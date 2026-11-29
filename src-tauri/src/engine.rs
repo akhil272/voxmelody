@@ -14,6 +14,17 @@ pub fn path(name: &str) -> std::io::Result<PathBuf> {
   Ok(program.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
 }
 
+/// On Windows an engine with its own libraries sits in a folder of the same name,
+/// so it never loads another engine's copy of them.
+pub fn path_in(folder: &str, name: &str) -> std::io::Result<PathBuf> {
+  if cfg!(windows) {
+    let program = std::env::current_exe()?;
+    Ok(program.with_file_name(folder).join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
+  } else {
+    path(name)
+  }
+}
+
 /// A hidden process that takes requests on stdin and stops with the app.
 pub fn command(program: &Path) -> Command {
   let mut command = Command::new(program);

@@ -1,5 +1,6 @@
-import { ALL, MAX_MODEL_BYTES } from "#lib/constants.js";
+import { ALL, COPY, MAX_MODEL_BYTES } from "#lib/constants.js";
 import type { ModelFilter, ModelInfo, ModelSort } from "#lib/models/types.js";
+import type { MusicMode } from "#lib/music/types.js";
 
 function compare(sort: ModelSort, sizeOf: (id: string) => number) {
   return (a: ModelInfo, b: ModelInfo) => {
@@ -32,4 +33,16 @@ export function filterModels(
 
 export function toModelOptions(models: ModelInfo[]) {
   return models.map(({ id, name }) => ({ value: id, label: name }));
+}
+
+/** What a music model makes, such as "Instrumentals, songs"; empty for voice models. */
+export function describeMusic(model: ModelInfo) {
+  const { makes } = COPY.models;
+  const kinds = [model.music?.instrumental && makes.instrumental, model.music?.song && makes.song].filter(Boolean);
+  return kinds.join(", ").replace(/^./, (letter) => letter.toUpperCase());
+}
+
+/** The model can make this kind of track. */
+export function makesMusic(mode: MusicMode) {
+  return (model: ModelInfo) => (mode === "song" ? !!model.music?.song : !!model.music?.instrumental);
 }

@@ -19,7 +19,7 @@
 
 <Card class="max-h-full w-72 shrink-0 gap-5 self-start">
   <div class="-mx-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
-    <ModelField kind="music" disabled={music.generating} />
+    <ModelField kind="music" fits={music.fits} disabled={music.generating} />
     {#if music.isSong}
       <SongControls />
     {:else}
@@ -27,27 +27,29 @@
         <Slider bind:value={music.seconds} {...LENGTH} label={copy.length} tone="music" disabled={music.generating} />
       </Field>
     {/if}
-    <Field label={copy.tempo} hint={custom ? copy.bpm(music.bpm) : undefined}>
-      <OptionSelect
-        label={copy.tempo}
-        value={music.tempo}
-        options={TEMPO_MODES}
-        disabled={music.generating}
-        onchange={(mode: string) => (music.tempo = mode as TempoMode)}
-      />
-      {#if custom}
-        <Slider bind:value={music.bpm} {...BPM} label={copy.tempo} tone="music" disabled={music.generating} />
-      {/if}
-    </Field>
-    <Field label={copy.key}>
-      <OptionSelect
-        label={copy.key}
-        value={music.key}
-        options={MUSIC_KEYS}
-        disabled={music.generating}
-        onchange={(key: string) => (music.key = key)}
-      />
-    </Field>
+    {#if music.features?.tempo}
+      <Field label={copy.tempo} hint={custom ? copy.bpm(music.bpm) : undefined}>
+        <OptionSelect
+          label={copy.tempo}
+          value={music.tempo}
+          options={TEMPO_MODES}
+          disabled={music.generating}
+          onchange={(mode: string) => (music.tempo = mode as TempoMode)}
+        />
+        {#if custom}
+          <Slider bind:value={music.bpm} {...BPM} label={copy.tempo} tone="music" disabled={music.generating} />
+        {/if}
+      </Field>
+      <Field label={copy.key}>
+        <OptionSelect
+          label={copy.key}
+          value={music.key}
+          options={MUSIC_KEYS}
+          disabled={music.generating}
+          onchange={(key: string) => (music.key = key)}
+        />
+      </Field>
+    {/if}
     {#if preferences.advanced}<MusicAdvanced />{/if}
   </div>
   <MusicActions />

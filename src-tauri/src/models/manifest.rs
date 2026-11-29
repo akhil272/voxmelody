@@ -24,14 +24,39 @@ pub struct VoiceModel {
   pub file: String,
 }
 
+/// The engine process a music model runs in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MusicRuntime {
+  #[default]
+  AceStep,
+  AudioCpp,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicModel {
+  pub runtime: MusicRuntime,
+  /// ACE-Step's planner and synthesizer files.
+  #[serde(default)]
   pub lm: String,
+  #[serde(default)]
   pub dit: String,
+  /// audio.cpp's model family and its single model file.
+  #[serde(default)]
+  pub family: String,
+  #[serde(default)]
+  pub file: String,
+  /// Zero when the model has no quality steps to choose.
   pub steps: u32,
   /// True when the model responds to prompt strength.
   pub guidance: bool,
+  /// What the model can make and which controls it follows.
+  pub instrumental: bool,
+  pub song: bool,
+  pub tempo: bool,
+  pub language: bool,
+  pub creativity: bool,
   /// Graphics memory below which the CPU is used.
   pub graphics_memory: u64,
 }
@@ -103,6 +128,11 @@ mod tests {
   use super::*;
   use std::path::{Component, Path};
 
+  /// The files the engine opens by name.
+  fn model_files(music: &MusicModel) -> impl Iterator<Item = &str> {
+    [&music.lm, &music.dit, &music.file].into_iter().map(String::as_str).filter(|name| !name.is_empty())
+  }
+
   #[test]
   fn manifest_is_safe_and_complete() {
     let ids: std::collections::HashSet<_> = packs().iter().map(|pack| &pack.id).collect();
@@ -113,9 +143,17 @@ mod tests {
       assert_eq!(pack.music.is_some(), pack.kind == PackKind::Music);
       assert!(!pack.author.is_empty() && !pack.licence.is_empty() && pack.released.len() == 10);
       assert!(pack.page_url.starts_with("https://"));
-      let model_files = [pack.voice.as_ref().map(|v| &v.file), pack.music.as_ref().map(|m| &m.lm), pack.music.as_ref().map(|m| &m.dit)];
-      for name in model_files.into_iter().flatten().filter(|name| !name.is_empty()) {
-        assert!(pack.files.iter().any(|file| file.path == *name), "{name}");
+      let voice_file = pack.voice.iter().map(|voice| voice.file.as_str()).filter(|name| !name.is_empty());
+      let music_files = pack.music.iter().flat_map(model_files);
+      for name in voice_file.chain(music_files) {
+        assert!(pack.files.iter().any(|file| file.path == name), "{name}");
+      }
+      if let Some(music) = &pack.music {
+        assert!(music.instrumental || music.song, "{}", pack.id);
+        match music.runtime {
+          MusicRuntime::AceStep => assert!(!music.lm.is_empty() && !music.dit.is_empty() && music.file.is_empty()),
+          MusicRuntime::AudioCpp => assert!(!music.family.is_empty() && !music.file.is_empty() && music.lm.is_empty()),
+        }
       }
       assert!(!pack.sources.is_empty());
       assert!(pack.sources.iter().all(|s| s.starts_with("https://") && s.ends_with('/')));
