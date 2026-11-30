@@ -8,7 +8,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
 fn add(library: &Library, dir: &tempfile::TempDir, title: &str, bytes: usize) -> Recording {
   let source = dir.path().join("take.wav");
   fs::write(&source, vec![title.as_bytes()[0]; bytes]).unwrap();
-  let new = NewRecording { kind: Kind::Voice, title, source: &source, duration_ms: 1000, peaks: vec![0.5], cloned: false };
+  let new = NewRecording { kind: Kind::Voice, title, source: &source, duration_ms: 1000, peaks: vec![0.5], cloned: false, model: Some("voice".into()) };
   let recording = library.add(new).unwrap();
   assert!(!source.exists());
   recording
@@ -87,7 +87,7 @@ fn tells_same_sized_tracks_apart() {
   // A new recording takes the freed file name.
   let source = dir.path().join("take.wav");
   fs::write(&source, vec![9; 10]).unwrap();
-  let new = NewRecording { kind: Kind::Music, title: "Alpha", source: &source, duration_ms: 1, peaks: vec![], cloned: false };
+  let new = NewRecording { kind: Kind::Music, title: "Alpha", source: &source, duration_ms: 1, peaks: vec![], cloned: false, model: None };
   let new = library.add(new).unwrap().id;
   assert_eq!(library.open(new).unwrap().0, path);
   assert_eq!(library.open(old), Err(LibraryError::Missing));
@@ -131,7 +131,7 @@ fn windows_can_add_at_the_same_time() {
         for number in 0..5 {
           let source = dir.path().join(format!("{window}.wav"));
           fs::write(&source, vec![1; 10 + number]).unwrap();
-          let new = NewRecording { kind: Kind::Music, title: "Same", source: &source, duration_ms: 1, peaks: vec![], cloned: false };
+          let new = NewRecording { kind: Kind::Music, title: "Same", source: &source, duration_ms: 1, peaks: vec![], cloned: false, model: None };
           library.add(new).unwrap();
         }
       });
@@ -180,4 +180,28 @@ fn an_unreachable_folder_falls_back() {
   assert!(!library.save_folder().available);
   let recording = add(&library, &dir, "Kept", 10);
   assert!(library.open(recording.id).is_ok());
+}
+
+#[test]
+fn deletes_several_and_keeps_the_rest() {
+  let dir = tempfile::tempdir().unwrap();
+  let library = library(&dir);
+  let ids: Vec<u64> = ["One", "Two", "Three"].iter().enumerate().map(|(n, title)| add(&library, &dir, title, 10 + n).id).collect();
+  library.delete_many(&[ids[0], ids[2], 999]).unwrap();
+  let left = library.list().unwrap();
+  assert_eq!(left.iter().map(|item| item.id).collect::<Vec<_>>(), [ids[1]]);
+  assert_eq!(fs::read_dir(dir.path().join("Müsic")).unwrap().count(), 1);
+}
+
+#[test]
+fn remembers_the_model() {
+  let dir = tempfile::tempdir().unwrap();
+  let library = library(&dir);
+  let recording = add(&library, &dir, "Model", 10);
+  assert_eq!(recording.model.as_deref(), Some("voice"));
+  // Entries written before models were kept still load, with no model.
+  let index = dir.path().join("data").join(INDEX);
+  let old = fs::read_to_string(&index).unwrap().replace(r#","model":"voice""#, "");
+  fs::write(&index, old).unwrap();
+  assert_eq!(library.list().unwrap()[0].model, None);
 }

@@ -10,12 +10,22 @@
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
+  import { Checkbox } from "#lib/components/ui/checkbox/index.js";
   import { COPY, RECORDING_UI } from "#lib/constants.js";
   import { library } from "#lib/library/store.svelte.js";
   import type { Recording } from "#lib/library/types.js";
-  import { formatDate, formatTime } from "#lib/utils.js";
+  import { models } from "#lib/models/store.svelte.js";
+  import { formatDate, formatTime, recordingModel } from "#lib/utils.js";
 
-  let { recording }: { recording: Recording } = $props();
+  interface Props {
+    recording: Recording;
+    /** Shows a checkbox in place of the actions, for choosing several recordings. */
+    selecting?: boolean;
+    selected?: boolean;
+    onselect?: (selected: boolean) => void;
+  }
+
+  let { recording, selecting = false, selected = false, onselect }: Props = $props();
 
   let renaming = $state(false);
   let confirming = $state(false);
@@ -25,6 +35,7 @@
   const ui = $derived(RECORDING_UI[recording.kind]);
   const url = $derived(library.playing?.id === id ? library.playing.value : null);
   const error = $derived(library.error?.id === id ? library.error.value : null);
+  const model = $derived(recordingModel(models.catalog, recording));
   const details = $derived(
     copy.details(ui.title, formatTime(recording.durationMs / 1000), formatDate(recording.createdMs)),
   );
@@ -32,6 +43,13 @@
 
 <Card>
   <div class="flex items-center gap-4">
+    {#if selecting}
+      <Checkbox
+        label={copy.selectOne(recording.title)}
+        hideLabel
+        bind:checked={() => selected, (checked: boolean) => onselect?.(checked)}
+      />
+    {/if}
     <Button
       variant={url ? "outline" : ui.button}
       size="round"
@@ -56,6 +74,7 @@
       {/if}
       <p class="truncate text-sm text-muted-foreground tabular-nums">{details}</p>
     </div>
+    {#if model}<span title={copy.madeWith(model)}><Badge>{model}</Badge></span>{/if}
     {#if recording.cloned}<Badge>{copy.cloned}</Badge>{/if}
     {#if !recording.available}
       <Badge tone="warning">{copy.missing}</Badge>
@@ -63,7 +82,7 @@
     {:else if library.exportedId === id}
       <Badge tone="success">{COPY.clip.exported}</Badge>
     {/if}
-    <div class="flex shrink-0">
+    <div class={["flex shrink-0", selecting && "invisible"]}>
       {#if recording.available}
         <Button variant="ghost" size="icon" aria-label={copy.export} title={copy.export} onclick={() => library.export(recording)}>
           <DownloadIcon />

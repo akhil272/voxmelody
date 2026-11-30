@@ -92,6 +92,7 @@ pub fn run() {
       library::commands::read_recording,
       library::commands::rename_recording,
       library::commands::delete_recording,
+      library::commands::delete_recordings,
       library::commands::export_recording,
       library::commands::relink_recording,
       library::commands::save_folder,

@@ -73,6 +73,7 @@ pub async fn render(app: &AppHandle, request: MixRequest) -> Result<Take, MixErr
         duration_ms: mix.duration_ms,
         peaks: mix.peaks,
         cloned: mix.cloned,
+        model: None,
       };
       library::keep(app, finished).await.map_err(MixError::from)
     }

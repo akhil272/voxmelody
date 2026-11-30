@@ -2,7 +2,12 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { Checkbox as CheckboxPrimitive } from "bits-ui";
 
-  let { checked = $bindable(), label }: { checked: boolean; label: string } = $props();
+  /** `hideLabel` keeps the label for screen readers only, for a checkbox that sits beside its subject. */
+  let {
+    checked = $bindable(),
+    label,
+    hideLabel = false,
+  }: { checked: boolean; label: string; hideLabel?: boolean } = $props();
 </script>
 
 <label class="flex items-start gap-2.5 text-sm">
@@ -14,5 +19,5 @@
   >
     {#if checked}<CheckIcon class="size-3.5" />{/if}
   </CheckboxPrimitive.Root>
-  {label}
+  {#if !hideLabel}{label}{/if}
 </label>
