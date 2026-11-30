@@ -10,16 +10,25 @@
   import { COPY, ROUTES, SPEED } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
+  import { countOwnVoices } from "#lib/utils.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
   const copy = COPY.voice;
   const busy = $derived(voice.previewing);
+  const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
   const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
 </script>
 
 <Card class="max-h-full w-72 shrink-0 gap-5 self-start">
   <div class="-mx-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
     {#if voice.choices.length > 0}<VoiceField disabled={busy} />{/if}
+    {#if ownVoices > 0}
+      <!-- The project's voice reaches sentences without their own. -->
+      <p class="-mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        {copy.ownVoices(ownVoices)}
+        <Button variant="link" size="inline" onclick={() => voice.resetOwnVoices()}>{copy.reset}</Button>
+      </p>
+    {/if}
     <!-- The model follows the voice; Advanced keeps it for people who want it. -->
     {#if preferences.advanced}<ModelField kind="voice" disabled={busy} />{/if}
     {#if cloning}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}

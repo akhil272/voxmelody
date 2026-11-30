@@ -1,6 +1,20 @@
 export const MAX_SCRIPT_LENGTH = 10_000;
-/** Milliseconds of quiet before a project saves. */
-export const AUTOSAVE_DELAY = 700;
+/** Milliseconds of quiet before a project saves; edited sentences render right after. */
+export const AUTOSAVE_DELAY = 900;
+/** Up to this many edited sentences render ahead of longer jobs. */
+export const INTERACTIVE_SENTENCES = 5;
+/** Played before and after a selection, so it is heard in context. */
+export const SELECTION_CONTEXT_MS = 500;
+/** Plays or pauses from inside the editor without typing a space; safe with input methods. */
+export const PLAY_SHORTCUT = "Mod-Enter";
+/** Speeds the selection toolbar offers. */
+export const SPEED_OPTIONS = [0.9, 1, 1.1];
+/** Seconds added after a sentence; null returns to the project's pause. */
+export const PAUSE_AFTER_OPTIONS = [
+  { label: "shorter", value: -0.25 },
+  { label: "normal", value: null },
+  { label: "longer", value: 0.5 },
+] as const;
 /** How many projects Recent lists. */
 export const RECENT_PROJECTS = 10;
 export const DEFAULT_SPEED = 1;

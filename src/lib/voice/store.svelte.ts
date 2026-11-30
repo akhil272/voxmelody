@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { AUTO, AUTOSAVE_DELAY, DEFAULT_PAUSE, DEFAULT_SPEED, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
+import { AUTO, AUTOSAVE_DELAY, DEFAULT_PAUSE, DEFAULT_SPEED, INTERACTIVE_SENTENCES, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
 import { estimateRender } from "#lib/jobs/api.js";
 import { jobs } from "#lib/jobs/store.svelte.js";
 import type { Job } from "#lib/jobs/types.js";
@@ -7,7 +7,8 @@ import { exportRecording, listRecordings, loadRecording } from "#lib/library/api
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import * as projects from "#lib/projects/api.js";
-import type { Project, ProjectSummary, ProjectVoice } from "#lib/projects/types.js";
+import type { OwnChange, Project, ProjectVoice } from "#lib/projects/types.js";
+import { playback } from "./playback.svelte.js";
 import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
 import { closestVoice, countCharacters, modelName, projectStatus, sampleText, toVoiceError, voiceKey } from "#lib/utils.js";
@@ -52,6 +53,14 @@ class VoiceStore {
   #lastSaved = "";
   /** Saves run one after another, so two quick saves never create two projects. */
   #saving: Promise<void> = Promise.resolve();
+  /** The voice settings as last saved, to tell a project-wide voice change from typing. */
+  #lastSettings = "";
+  /** A project-wide voice or speed change waits for Update all. */
+  pendingAll = $state(false);
+  /** A render of the open project is queued or running. */
+  rendering = $state(false);
+  /** Sentences the running render started with, for "Rendering 2 of 5". */
+  renderTotal = $state(0);
 
   available = $derived(this.voices.filter(({ model }) => model === models.selected("voice")?.id));
   voice = $derived(closestVoice(this.available, this.choice));
@@ -90,6 +99,10 @@ class VoiceStore {
   async init() {
     if (!isTauri()) return;
     await this.refresh();
+    // Sentences fill in as a render finishes them.
+    await projects.onProjectChanged((id) => {
+      if (id === this.project?.id) void this.#reload();
+    });
     await this.openProject(null).catch(() => undefined);
   }
 
@@ -99,19 +112,23 @@ class VoiceStore {
     if (id && id === this.project?.id) return;
     const project = await projects.openProject(id);
     if (!project) return;
+    playback.unload();
     this.#apply(project);
-    await this.#showCurrent();
+    await this.#loadRender();
+    void this.#autoRender();
   }
 
   /** Saves the open project and starts an empty one. */
   async newProject() {
     await this.save();
     await projects.newProject(this.project?.id ?? null);
+    playback.unload();
     this.project = null;
     this.script = "";
     this.saved = false;
+    this.pendingAll = false;
     this.#lastSaved = "";
-    this.#setClip(null);
+    this.#lastSettings = "";
   }
 
   async renameProject(title: string) {
@@ -140,12 +157,18 @@ class VoiceStore {
     const snapshot = this.#snapshot();
     const settings = this.settings;
     if (!isTauri() || !settings || snapshot === this.#lastSaved) return;
+    const voiceChanged = !!this.#lastSettings && JSON.stringify(settings) !== this.#lastSettings;
     try {
       const project = await projects.saveProject(this.project?.id ?? null, this.script, settings);
       this.#lastSaved = snapshot;
+      this.#lastSettings = JSON.stringify(settings);
       this.saveError = false;
       if (project) this.project = project;
       this.saved = !!project;
+      // A change to the whole project's voice waits for Update all, so a slip never starts a long render.
+      if (voiceChanged && project && project.sentences.some((sentence) => sentence.outOfDate)) this.pendingAll = true;
+      if (project && !project.sentences.some((sentence) => sentence.outOfDate)) this.pendingAll = false;
+      void this.#autoRender();
     } catch {
       this.saveError = true;
     }
@@ -166,35 +189,117 @@ class VoiceStore {
     preferences.setModel("voice", settings.model);
     this.choice = this.voices.find(({ model, id }) => model === settings.model && id === settings.voice) ?? null;
     this.#lastSaved = JSON.stringify({ script: project.script, voice: settings });
+    this.#lastSettings = JSON.stringify(settings);
+    this.pendingAll = false;
     this.saved = true;
   }
 
-  /** Plays the project's Current render in the studio. */
-  async #showCurrent() {
+  /** Loads the project's Current render into the player, keeping its place. */
+  async #loadRender() {
     const id = this.project?.libraryId ?? null;
-    if (id === null) return this.#setClip(null);
+    if (id === null) return playback.unload();
     try {
       const recording = (await listRecordings()).find((item) => item.id === id);
-      if (!recording) return this.#setClip(null);
-      const url = await loadRecording(id);
-      this.#setClip({ ...recording, url });
+      if (!recording) return playback.unload();
+      playback.load(await loadRecording(id), recording.durationMs);
     } catch {
-      this.#setClip(null);
+      playback.unload();
     }
   }
 
-  #setClip(clip: Clip | null) {
-    if (this.clip) URL.revokeObjectURL(this.clip.url);
-    this.clip = clip;
-    this.exported = false;
-  }
-
-  /** Refreshes how much is out of date, after a render. */
-  async #refreshProject() {
+  /** The project as Rust has it now, keeping the script being typed. */
+  async #reload() {
     const id = this.project?.id;
     if (!id) return;
-    const summary = (await projects.listProjects()).find((item: ProjectSummary) => item.id === id);
-    if (summary && this.project?.id === id) this.project = { ...this.project, ...summary };
+    const project = await projects.readProject(id).catch(() => null);
+    if (project && this.project?.id === id) this.project = { ...project, script: this.project.script };
+  }
+
+  /** Renders edited sentences on their own once a project has been generated. */
+  async #autoRender() {
+    const project = this.project;
+    if (!project || project.libraryId === null || this.pendingAll || this.rendering) return;
+    const waiting = project.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length;
+    if (waiting === 0 && !project.renderOutOfDate) return;
+    await this.#render(project.id, waiting <= INTERACTIVE_SENTENCES);
+  }
+
+  /** Runs one render of the project and shows its result; edits made meanwhile render next. */
+  async #render(id: string, interactive: boolean) {
+    this.error = null;
+    this.rendering = true;
+    this.renderTotal = this.project?.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length ?? 0;
+    try {
+      const job = await projects.renderProject(id, interactive);
+      this.jobId = job;
+      const done = await jobs.waitFor(job);
+      if (done.state === "failed" && done.id === this.jobId) this.error = toVoiceError(done.error);
+    } catch (error) {
+      const code = toVoiceError(error);
+      this.error = code === "cancelled" ? null : code;
+    } finally {
+      this.rendering = false;
+    }
+    if (this.project?.id !== id) return;
+    await this.#reload();
+    await this.#loadRender();
+    // Cancelling stops here; anything edited during the render goes next.
+    if (this.job?.state !== "cancelled") void this.#autoRender();
+  }
+
+  /** Renders every out-of-date sentence after a change to the whole project's voice. */
+  async updateAll() {
+    this.pendingAll = false;
+    if (this.project) await this.#render(this.project.id, false);
+  }
+
+  /** Lets failed sentences try again. */
+  async retry() {
+    if (!this.project) return;
+    this.project = await projects.retrySentences(this.project.id);
+    void this.#autoRender();
+  }
+
+  async cancelRender() {
+    if (this.jobId !== null) await jobs.cancel(this.jobId);
+  }
+
+  /** Changes the voice, speed, pause after or lock of some sentences; they render on their own. */
+  async changeSentences(ids: number[], change: OwnChange) {
+    await this.save();
+    const project = this.project;
+    if (!project || ids.length === 0) return;
+    const changed = await projects.changeSentences(project.id, ids, change).catch(() => null);
+    if (!changed || this.project?.id !== project.id) return;
+    this.project = { ...changed, script: this.project.script };
+    void this.#autoRender();
+  }
+
+  /** Clears every sentence's own voice and lock. */
+  resetOwnVoices() {
+    const ids = this.project?.sentences.filter(({ own }) => own.voice || own.locked).map(({ id }) => id) ?? [];
+    return this.changeSentences(ids, { reset: true });
+  }
+
+  /** Plays sentences: from the Current render when it has them as they are, else one take on its own. */
+  async playSentences(ids: number[]) {
+    const project = this.project;
+    if (!project || ids.length === 0) return;
+    const chosen = project.sentences.filter(({ id }) => ids.includes(id));
+    const spans = project.spans.filter(({ id }) => ids.includes(id));
+    const fresh = chosen.every(({ outOfDate }) => !outOfDate) && spans.length === chosen.length && !project.renderOutOfDate;
+    if (fresh && playback.url && spans.length > 0) {
+      return playback.playRange(spans[0].startMs, spans[spans.length - 1].endMs);
+    }
+    const first = chosen.find(({ take }) => take);
+    if (!first?.take) return;
+    const url = await projects.loadSentence(project.id, first.take).catch(() => null);
+    if (url) await playback.playSentence(first.id, url);
+  }
+
+  /** The caret moved to another sentence: an edit waiting to save goes now, so it renders at once. */
+  leaveSentence() {
+    if (this.#saveTimer) void this.save();
   }
 
   async refresh() {
@@ -309,27 +414,14 @@ class VoiceStore {
     await this.#preview.play().catch(() => undefined);
   }
 
-  /** Renders what is out of date in the project and shows its Current render. */
+  /** The first render of a project: every sentence, as one job that may run behind others. */
   async generate() {
     if (!this.ready) return;
     await this.save();
     const project = this.project;
     if (!project) return;
-    this.error = null;
-    try {
-      const id = await projects.renderProject(project.id);
-      this.jobId = id;
-      const job = await jobs.waitFor(id);
-      if (job.state === "failed" && job.id === this.jobId) this.error = toVoiceError(job.error);
-      await this.#refreshProject();
-      // A newer render, or another project, has taken the studio's place.
-      if (job.state !== "finished" || !job.result || job.id !== this.jobId || this.project?.id !== project.id) return;
-      const url = await loadRecording(job.result.id);
-      this.#setClip({ ...job.result, title: this.project.title, url });
-    } catch (error) {
-      const code = toVoiceError(error);
-      this.error = code === "cancelled" ? null : code;
-    }
+    this.pendingAll = false;
+    await this.#render(project.id, false);
   }
 
   async cancelPreview() {
@@ -343,17 +435,20 @@ class VoiceStore {
       this.script = "";
       this.#lastSaved = "";
       this.saved = false;
+      playback.unload();
     }
     if (this.clip?.id !== id) return;
     URL.revokeObjectURL(this.clip.url);
     this.clip = null;
   }
 
+  /** Exports the project's Current render. */
   async export() {
-    if (!this.clip) return;
+    const project = this.project;
+    if (project?.libraryId === null || project?.libraryId === undefined) return;
     this.error = null;
     try {
-      this.exported = await exportRecording(this.clip.id, this.clip.title);
+      this.exported = await exportRecording(project.libraryId, project.title);
     } catch {
       this.error = "output";
     }
