@@ -1,7 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readTakeClip, toAudioUrl } from "#lib/utils.js";
-import type { OwnChange, Project, ProjectSummary, ProjectVoice, TakeClip, TakeView, VersionView } from "./types.js";
+import type {
+  OwnChange,
+  Project,
+  ProjectSummary,
+  ProjectVoice,
+  Rule,
+  TakeClip,
+  TakeView,
+  VersionView,
+  WordScope,
+  WordsView,
+} from "./types.js";
 
 /** The given project, or the last one; null when there is none. */
 export function openProject(id: string | null) {
@@ -91,6 +102,35 @@ export async function loadVersion(id: string, version: number) {
 /** Brings back a version as a new one; the project as it was stays in the list. */
 export function restoreVersion(id: string, version: number) {
   return invoke<Project>("restore_version", { id, version });
+}
+
+/** The project's words and everyone's; without a project, only everyone's. */
+export function listWords(id: string | null) {
+  return invoke<WordsView>("list_words", { id });
+}
+
+/** Saves how a word is said; returns the project as it now sounds, when one is open. */
+export function saveWord(id: string | null, rule: Rule, scope: WordScope, previous: string | null) {
+  return invoke<Project | null>("save_word", { id, rule, scope, previous });
+}
+
+export function removeWord(id: string | null, word: string, scope: WordScope) {
+  return invoke<Project | null>("remove_word", { id, word, scope });
+}
+
+/** Queues one sentence with a word said the new way, before it is saved. */
+export function hearWord(id: string, sentence: number, rule: Rule) {
+  return invoke<number>("hear_word", { id, sentence, rule });
+}
+
+/** Seconds a voice takes per character at normal speed; null before it has spoken here. */
+export function speakingRate(model: string, voice: string) {
+  return invoke<number | null>("speaking_rate", { model, voice });
+}
+
+/** Keeps an imported script's headings as chapter markers, replacing or adding to them. */
+export function setChapters(id: string, chapters: string[], add: boolean) {
+  return invoke<void>("set_chapters", { id, chapters, add });
 }
 
 /** Runs when a project's sentences or render change, with its id. */

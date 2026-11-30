@@ -14,6 +14,8 @@
     oncancel?: () => void;
     /** Destructive for actions that remove something. */
     tone?: "destructive" | "default";
+    /** Another way to go ahead, shown before confirm. */
+    secondary?: { label: string; onclick: () => void };
     children?: Snippet;
   }
 
@@ -26,6 +28,7 @@
     onconfirm,
     oncancel,
     tone = "destructive",
+    secondary,
     children,
   }: Props = $props();
 </script>
@@ -42,6 +45,11 @@
       {@render children?.()}
       <div class="mt-4 flex justify-end gap-2">
         <Primitive.Cancel class={buttonVariants({ variant: "outline" })} onclick={oncancel}>{cancel}</Primitive.Cancel>
+        {#if secondary}
+          <Primitive.Action class={buttonVariants({ variant: "outline" })} onclick={secondary.onclick}>
+            {secondary.label}
+          </Primitive.Action>
+        {/if}
         <Primitive.Action class={buttonVariants({ variant: tone })} onclick={onconfirm}>
           {confirm}
         </Primitive.Action>

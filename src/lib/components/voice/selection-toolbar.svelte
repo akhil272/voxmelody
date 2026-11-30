@@ -3,10 +3,12 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
+  import PronunciationForm from "#lib/components/voice/pronunciation-form.svelte";
   import VoicePicker from "#lib/components/voice/voice-picker.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
-  import { COPY, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
+  import { COPY, MAX_RESPELL_LENGTH, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
+  import { isRespellable } from "#lib/utils.js";
   import type { OwnChange } from "#lib/projects/types.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import { takes } from "#lib/voice/takes.svelte.js";
@@ -15,12 +17,15 @@
   interface Props {
     ids: number[];
     anchor: { left: number; top: number };
+    /** The selected text. */
+    text: string;
   }
 
-  let { ids, anchor }: Props = $props();
+  let { ids, anchor, text }: Props = $props();
 
   const copy = COPY.voice.toolbar;
-  let open = $state<"voice" | "speed" | "pause" | "more" | null>(null);
+  let open = $state<"voice" | "speed" | "pause" | "more" | "words" | null>(null);
+  const respell = $derived(ids.length === 1 && isRespellable(text, MAX_RESPELL_LENGTH));
   const chosen = $derived(voice.project?.sentences.filter(({ id }) => ids.includes(id)) ?? []);
   const locked = $derived(chosen.length > 0 && chosen.every(({ own }) => own.locked));
   const cloned = $derived(!!voice.current?.cloned && chosen.every(({ own }) => !own.voice));
@@ -55,7 +60,7 @@
   role="toolbar"
   aria-label={copy.label(ids.length)}
 >
-  <span class="px-2 text-xs text-muted-foreground tabular-nums">{copy.count(ids.length)}</span>
+  <span class="px-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{copy.count(ids.length)}</span>
   <Button variant="ghost" size="sm" onclick={() => voice.playSentences(ids)}>
     <PlayIcon />
     {copy.play}
@@ -65,6 +70,18 @@
       <RefreshCwIcon />
       {copy.newTake}
     </Button>
+  {/if}
+  {#if respell}
+    <Popover open={open === "words"} onOpenChange={(next) => setOpen("words", next)}>
+      <PopoverTrigger>
+        {#snippet child({ props })}
+          <Button variant="ghost" size="sm" {...props}>{COPY.voice.words.button}</Button>
+        {/snippet}
+      </PopoverTrigger>
+      <PopoverContent class="w-96 p-4" align="start">
+        <PronunciationForm word={text} sentence={ids[0]} onclose={() => (open = null)} />
+      </PopoverContent>
+    </Popover>
   {/if}
   <Popover open={open === "voice"} onOpenChange={(next) => setOpen("voice", next)}>
     <PopoverTrigger>

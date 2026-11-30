@@ -7,6 +7,7 @@ use super::store::{CurrentRender, Project, Projects, Settings, Span, TakeInfo, n
 use crate::audio::limiter::CEILING;
 use crate::audio::{CHANNELS, from_db, loudness, peak, resample, wav};
 use crate::jobs::queue::Queue;
+use crate::jobs::speeds::{self, Speeds};
 use crate::library::commands as library;
 use crate::library::store::Kind;
 use crate::takes::{Take, Takes};
@@ -189,7 +190,8 @@ pub async fn render(
       let run = project.next_run(&base);
       let key = run_key(&base, run);
       let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
-      let take = Fresh { voice: &settings, text: &sentence.text, base: &base, run, key: &key };
+      let spoken = project.spoken(&sentence.text);
+      let take = Fresh { voice: &settings, text: &sentence.text, spoken: &spoken, base: &base, run, key: &key };
       match render_sentence(app, &project.id, &take, progress).await {
         Ok(info) => {
           let play = count == 1;
@@ -217,7 +219,8 @@ pub async fn render(
       let sentence = project.sentences[index].clone();
       let settings = project.settings_for(&sentence.own);
       let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
-      let take = Fresh { voice: &settings, text: &sentence.text, base: &key, run: 0, key: &key };
+      let spoken = project.spoken(&sentence.text);
+      let take = Fresh { voice: &settings, text: &sentence.text, spoken: &spoken, base: &key, run: 0, key: &key };
       match render_sentence(app, &project.id, &take, progress).await {
         Ok(info) => {
           projects.change(&id, |project| project.takes.insert(key.clone(), info)).map_err(|_| VoiceError::Output)?;
@@ -267,6 +270,8 @@ pub async fn render(
 struct Fresh<'a> {
   voice: &'a Settings,
   text: &'a str,
+  /// The text with its words said another way, as the voice is asked to say it.
+  spoken: &'a str,
   /// The key its text and settings call for, and which reading of it this is.
   base: &'a str,
   run: u32,
@@ -288,9 +293,13 @@ async fn render_sentence(app: &AppHandle, project: &str, take: &Fresh<'_>, repor
     settings: Some(voice.clone()),
     ..TakeInfo::default()
   };
-  match synthesize(app, &voicing, take.text, &partial, report).await {
+  match synthesize(app, &voicing, take.spoken, &partial, report).await {
     Ok((speech, _)) => {
       tokio::fs::rename(&partial, &path).await.map_err(|_| VoiceError::Output)?;
+      // Seconds of speech per character at normal speed, for the length shown under the script.
+      let seconds = speech.duration_ms as f64 / 1000.0 * f64::from(voice.speed);
+      let characters = take.text.chars().count() as f64;
+      app.state::<Speeds>().record(&speeds::speaking_key(&voice.model, &voice.voice), characters, seconds);
       Ok(TakeInfo { duration_ms: speech.duration_ms, peaks: shrink(&speech.peaks, TAKE_BARS), ..info })
     }
     // A line with nothing to say, such as "* * *", adds no audio.

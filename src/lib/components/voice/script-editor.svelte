@@ -15,10 +15,13 @@
     sentencesBetween,
     setCounts,
     setPlaying,
+    setWords,
     setRanges,
     setStates,
     statesField,
+    wordMarks,
   } from "#lib/utils.js";
+  import type { Rule } from "#lib/projects/types.js";
 
   interface Props {
     value: string;
@@ -30,13 +33,15 @@
     states: Record<number, SentenceState>;
     /** How many takes each sentence has; more than one shows a count that opens them. */
     counts: Record<number, number>;
+    /** Words said another way, underlined where they appear. */
+    words: Rule[];
     /** The sentence being spoken, highlighted while it plays. */
     playing: number | null;
     oninput: () => void;
     /** The caret moved into another sentence. */
     oncaret: (id: number | null) => void;
     /** The selection changed; empty when nothing is selected. */
-    onselect: (ids: number[], anchor: { left: number; top: number } | null) => void;
+    onselect: (ids: number[], anchor: { left: number; top: number } | null, text: string) => void;
     onplay: (ids: number[]) => void;
     onplayshortcut: () => void;
     ontakes: (id: number) => void;
@@ -50,6 +55,7 @@
     ranges,
     states,
     counts,
+    words,
     playing,
     oninput,
     oncaret,
@@ -73,11 +79,11 @@
       caret = here;
       oncaret(here);
     }
-    if (from === to) return onselect([], null);
+    if (from === to) return onselect([], null, "");
     const coords = update.coordsAtPos(from);
     const box = host?.getBoundingClientRect();
     const anchor = coords && box ? { left: coords.left - box.left, top: coords.top - box.top } : null;
-    onselect(sentencesBetween(ranges, from, to), anchor);
+    onselect(sentencesBetween(ranges, from, to), anchor, update.state.sliceDoc(from, to));
   }
 
   function create(text: string) {
@@ -98,6 +104,7 @@
         countsField,
         playingField,
         sentenceGutter(copy, onplay, ontakes),
+        wordMarks(COPY.voice.words.saidAs),
         editorTheme,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -127,7 +134,7 @@
     shown = id;
     loaded = text;
     view.setState(create(text));
-    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts)] });
+    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words)] });
   });
 
   $effect(() => {
@@ -140,6 +147,10 @@
 
   $effect(() => {
     view?.dispatch({ effects: setCounts.of(counts) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setWords.of(words) });
   });
 
   $effect(() => {

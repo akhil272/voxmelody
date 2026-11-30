@@ -120,6 +120,22 @@ export interface VersionView {
   current: boolean;
 }
 
+/** A word said another way. */
+export interface Rule {
+  word: string;
+  /** How it should be said, spelled for the voice. */
+  say: string;
+  matchCase: boolean;
+}
+
+/** Where a word applies. */
+export type WordScope = "project" | "all";
+
+export interface WordsView {
+  project: Rule[];
+  all: Rule[];
+}
+
 /** A take ready to play, and where the sentence sits in it. */
 export interface TakeClip {
   url: string;

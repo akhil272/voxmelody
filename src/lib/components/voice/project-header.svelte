@@ -5,6 +5,7 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import PageHeader from "#lib/components/shared/page-header.svelte";
   import TitleEditor from "#lib/components/shared/title-editor.svelte";
+  import ImportButton from "#lib/components/voice/import-button.svelte";
   import VersionsMenu from "#lib/components/voice/versions-menu.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
@@ -66,6 +67,7 @@
     </div>
   {/snippet}
   {#snippet actions()}
+    <ImportButton />
     <VersionsMenu />
     <Button variant="outline" onclick={() => voice.newProject()}>
       <PlusIcon />

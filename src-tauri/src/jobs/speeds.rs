@@ -21,7 +21,17 @@ pub fn key(model: &str, device: &str, load: &str) -> String {
   format!("{model}|{device}|{load}")
 }
 
+/// How long a voice takes to say each character, learned from takes.
+pub fn speaking_key(model: &str, voice: &str) -> String {
+  format!("speaking|{model}|{voice}")
+}
+
 impl Speeds {
+  /// The learned rate for a key: seconds per unit.
+  pub fn rate(&self, key: &str) -> Option<f64> {
+    self.rates().get(key).copied()
+  }
+
   pub fn new(dir: Option<&Path>) -> Self {
     let file = dir.map(|dir| dir.join(FILE));
     let rates = file
