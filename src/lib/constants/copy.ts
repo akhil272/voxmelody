@@ -55,6 +55,7 @@ export const COPY = {
       "kitten-micro": "The smallest download.",
       "kitten-nano": "Fastest on any computer.",
       "pocket-tts": "English speech in your own voice.",
+      "zonos3-mini": "Natural English voices with a fresh take each time.",
       music: "Original music and songs.",
       "ace-step-turbo-hq": "Richer detail with more memory.",
       "ace-step-sft": "Closer to your description, but slower.",
@@ -99,7 +100,16 @@ export const COPY = {
     fits: {
       well: "Runs well on this computer",
       slowly: "Runs slowly on this computer",
-      memory: "Needs more memory",
+      memory: "Not available on this computer",
+    },
+    fitReasons: {
+      memory: (needed: string, has: string) => `Needs ${needed} of memory; this computer has ${has}.`,
+      smallGraphics: (card: string, needed: string) =>
+        `Your graphics card has ${card} and this model needs ${needed}, so it runs on the processor.`,
+      noGraphics: "No graphics card was found, so it runs on the processor.",
+      avoided: "The graphics card is turned off in Load, so it runs on the processor.",
+      perMinute: (time: string) => `${time} for each minute of audio.`,
+      unmeasured: "Expect it to take several times longer than the audio.",
     },
     progress: (done: string, total: string) => `${done} of ${total}`,
     download: "Download",

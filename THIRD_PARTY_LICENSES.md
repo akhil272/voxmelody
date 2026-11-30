@@ -15,6 +15,7 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | yyjson | MIT | https://github.com/ibireme/yyjson |
 | audio.cpp 0.9.6 | Apache-2.0 | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0 |
 | ggml, as bundled with audio.cpp | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/ggml |
+| ZONOS3 runtime, ported into audio.cpp | MIT | https://github.com/Zyphra/ZONOS3-Mini |
 | SentencePiece | Apache-2.0 | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/sentencepiece |
 | cJSON | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/cJSON |
 | libyaml | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/libyaml |
@@ -45,6 +46,7 @@ The audio engine (`voxmelody-audio`) is built from `engines/audio` and the audio
 | ACE-Step 1.5 | MIT | https://huggingface.co/ACE-Step/Ace-Step1.5 |
 | Kitten TTS 0.8 (Nano, Micro, Mini) | Apache-2.0 | https://huggingface.co/KittenML/kitten-tts-mini-0.8 |
 | Pocket TTS, by Kyutai, converted to ONNX | CC-BY-4.0, with prohibited uses | https://huggingface.co/kyutai/pocket-tts, https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26 |
+| ZONOS3-Mini and its preset voices, by Zyphra | Apache-2.0 | https://huggingface.co/Zyphra/ZONOS3-Mini/tree/2921b8821772b0bd10a04456863d21abf9d2f283 |
 | Supertonic 3 | OpenRAIL-M, with use restrictions | https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE |
 | ACE-Step 1.5 SFT and XL Turbo | MIT | https://huggingface.co/ACE-Step |
 | Magenta RealTime 2 (Base and Small), by Google DeepMind, converted to GGUF by audio.cpp | CC-BY-4.0 | https://huggingface.co/google/magenta-realtime-2, https://huggingface.co/audio-cpp/Magenta-RealTime-2-GGUF |

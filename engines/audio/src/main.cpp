@@ -1,5 +1,5 @@
 // Reads one JSON request line on stdin, writes JSON events to stdout, then exits.
-// Exiting after each track returns all memory to the computer.
+// Composes music or speaks; exiting after each job returns all memory to the computer.
 
 #include "audiocpp.h"
 #include "ggml-backend.h"
@@ -39,6 +39,7 @@ static const char * GPU_REGISTRY = "MTL";
 
 static const char * FAMILY_MAGENTA   = "magenta_realtime_2";
 static const char * FAMILY_HEARTMULA = "heartmula";
+static const char * FAMILY_ZONOS3    = "zonos3";
 static const int    CHANNELS         = 2;
 static const uint32_t MAX_RANDOM_SEED  = 0x7fffffff;
 
@@ -235,7 +236,7 @@ struct Handles {
     }
 };
 
-static int run(yyjson_val * root) {
+static int compose(yyjson_val * root) {
     const auto text = [root](const char * key) {
         const char * value = yyjson_get_str(yyjson_obj_get(root, key));
         return std::string(value ? value : "");
@@ -336,6 +337,96 @@ static int run(yyjson_val * root) {
     }
     emit("{\"event\":\"done\",\"rate\":" + std::to_string(rate) + "}");
     return 0;
+}
+
+// Speech in a preset voice, given as the speaker embedding file beside the model.
+static int speak(yyjson_val * root) {
+    const auto text = [root](const char * key) {
+        const char * value = yyjson_get_str(yyjson_obj_get(root, key));
+        return std::string(value ? value : "");
+    };
+    const std::string family = text("family");
+    const std::string file   = text("file");
+    const std::string script = text("text");
+    const std::string voice  = text("voice");
+    const std::string output = text("output");
+    const fs::path    models = fs::u8path(text("models"));
+    if (family != FAMILY_ZONOS3 || file.empty() || script.empty() || voice.empty() || output.empty()) {
+        return fail("request");
+    }
+    if (!use_cache(models / "cache")) {
+        return fail("output");
+    }
+
+    // The runtime logs nothing per chunk, so the bar creeps until the speech is done.
+    Progress progress;
+    progress.steps = { { "zonos3.speech_done", 1.0f } };
+    audiocpp_log_set(on_log, &progress);
+    Creeper creeper(&progress);
+
+    Handles handles;
+    if (audiocpp_registry_create(nullptr, &handles.registry) != AUDIOCPP_OK) {
+        return fail_runtime("engine");
+    }
+    std::error_code error;
+    fs::current_path(models, error);
+    if (error || !fs::exists(fs::u8path(file), error)) {
+        return fail("model");
+    }
+    if (!fs::exists(fs::u8path(voice), error)) {
+        return fail("voice");
+    }
+    emit("{\"event\":\"device\",\"gpu\":null}");
+
+    audiocpp_model_config config = { family.c_str(), nullptr, nullptr, nullptr };
+    if (audiocpp_model_load(handles.registry, file.c_str(), &config, nullptr, &handles.model) != AUDIOCPP_OK) {
+        return fail_runtime("model");
+    }
+    const int64_t           asked   = yyjson_get_int(yyjson_obj_get(root, "threads"));
+    const int               threads = asked > 0 ? (int) asked : (int) std::max(1u, std::thread::hardware_concurrency() / 2);
+    // Speech runs on the processor, which keeps the graphics card free for music.
+    audiocpp_backend_config backend = { "cpu", 0, threads };
+    handles.options                 = audiocpp_options_create();
+    if (audiocpp_session_create(handles.model, "tts", "offline", &backend, handles.options, &handles.session) != AUDIOCPP_OK) {
+        return fail_runtime("engine");
+    }
+
+    handles.request = audiocpp_request_create();
+    audiocpp_request_set_text(handles.request, script.c_str(), nullptr);
+    audiocpp_request_set_option(handles.request, "speaker_embedding_file", voice.c_str());
+    yyjson_val *      seed   = yyjson_obj_get(root, "seed");
+    const std::string number = std::to_string(yyjson_is_uint(seed) ? yyjson_get_uint(seed) : std::random_device()() & MAX_RANDOM_SEED);
+    audiocpp_request_set_option(handles.request, "seed", number.c_str());
+    // Zero leaves the model's own pace.
+    const double rate = yyjson_get_num(yyjson_obj_get(root, "speakingRate"));
+    if (rate > 0) {
+        const std::string bytes = std::to_string(rate);
+        audiocpp_request_set_option(handles.request, "speaking_rate_bps", bytes.c_str());
+    }
+    if (audiocpp_session_run(handles.session, handles.request, &handles.result) != AUDIOCPP_OK) {
+        return fail_runtime("engine");
+    }
+
+    const float * samples  = nullptr;
+    size_t        frames   = 0;
+    int           sample_rate = 0;
+    int           channels = 0;
+    if (audiocpp_result_audio(handles.result, &samples, &frames, &sample_rate, &channels) != AUDIOCPP_OK || !frames || channels < 1) {
+        return fail("noSpeech");
+    }
+    if (!write_audio(fs::u8path(output), samples, frames, channels)) {
+        return fail("output");
+    }
+    emit("{\"event\":\"done\",\"rate\":" + std::to_string(sample_rate) + "}");
+    return 0;
+}
+
+static int run(yyjson_val * root) {
+    const char * op = yyjson_get_str(yyjson_obj_get(root, "op"));
+    if (op && std::strcmp(op, "speak") == 0) {
+        return speak(root);
+    }
+    return compose(root);
 }
 
 int main() {

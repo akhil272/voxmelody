@@ -12,7 +12,7 @@ export interface PackStatus {
 }
 
 export interface VoiceModel {
-  family: "kokoro" | "kitten" | "supertonic" | "pocket";
+  family: "kokoro" | "kitten" | "supertonic" | "pocket" | "zonos3";
 }
 
 export interface MusicModel {
@@ -33,6 +33,18 @@ export type RunsOn = "processor" | "either" | "graphics";
 /** How a model suits this computer. */
 export type ModelFit = "well" | "slowly" | "memory";
 
+/** Why a model falls back to the processor. */
+export type SlowReason = "noGraphics" | "smallGraphics" | "avoided";
+
+/** How a model suits this computer, and why. */
+export interface FitReport {
+  fit: ModelFit;
+  /** A sentence on why, for a model that is slow or cannot run here. */
+  reason: string | null;
+  /** How long a minute of audio takes, when that was measured. */
+  estimate: string | null;
+}
+
 export interface ModelInfo {
   id: string;
   kind: ModelKind;
@@ -48,6 +60,8 @@ export interface ModelInfo {
   languages: string[];
   recommendedMemory: number;
   runsOn: RunsOn;
+  /** Seconds of rendering per second of audio on the test PC's processor, where measured. */
+  processorSeconds: number | null;
   /** Packs of one family differ only in size and are shown as one model. */
   family: string | null;
   variant: string | null;

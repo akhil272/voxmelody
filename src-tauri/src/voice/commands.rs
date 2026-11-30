@@ -42,7 +42,8 @@ impl SpeechRequest {
 }
 
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-  app.manage(VoiceEngine::new(crate::engine::path("voxmelody-voice")?));
+  let audio = crate::engine::path_in("audio", "voxmelody-audio")?;
+  app.manage(VoiceEngine::new(crate::engine::path("voxmelody-voice")?, audio));
   Ok(())
 }
 
@@ -110,6 +111,7 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
   };
+  let embedding = voices::embedding(voice.speaker);
   let request = Request {
     family: &engine_model.family,
     model: &engine_model.file,
@@ -122,6 +124,7 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
     threads: if request.threads == 0 { plan.threads } else { request.threads },
     steps: request.steps,
     reference: reference.as_deref(),
+    embedding: embedding.as_deref(),
     output: &output,
   };
   match engine.speak(locate, &request, plan, report).await {

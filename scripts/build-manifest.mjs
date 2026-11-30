@@ -93,6 +93,20 @@ const magenta = (size, details) => ({
   },
 });
 
+// ZONOS3-Mini's preset English voices, as speaker embeddings beside the model.
+const ZONOS3_VOICES = [
+  "Imogen_en-British_F_1",
+  "Rupert_en-British_M_1",
+  "Cillian_en-Irish_M_1",
+  "Savannah_en-American_F_1",
+  "Wyatt_en-American_M_1",
+  "Jett_en-energetic_M_1",
+  "Thaddeus_en-announcervoice_M_1",
+  "Willow_en-asrm_F_1",
+  "Morgana_en-witch_F_1",
+  "Sakura_en-anime_F_1",
+];
+
 const SMALL_LM = "acestep-5Hz-lm-0.6B-Q8_0.gguf";
 const MEDIUM_LM = "acestep-5Hz-lm-1.7B-Q8_0.gguf";
 
@@ -200,6 +214,33 @@ const PACKS = [
       "vocab.json",
     ],
   },
+  {
+    id: "zonos3-mini",
+    kind: "voice",
+    name: "ZONOS3-Mini",
+    author: "Zyphra",
+    released: "2026-11-11",
+    ...APACHE,
+    // Speech stays on the processor, which is fast enough and leaves the graphics card to music.
+    runsOn: "processor",
+    // 103 s of speech took 26 s on the test PC's processor.
+    processorSeconds: 0.25,
+    page: "Zyphra/ZONOS3-Mini",
+    parameters: "800M",
+    precision: "4-bit",
+    // Indian languages are listed once a native listener has checked each (D061).
+    languages: ["en-gb", "en-us"],
+    voice: { family: "zonos3", file: "gguf/backbone-ptq.gguf" },
+    repo: "Zyphra/ZONOS3-Mini",
+    commit: "2921b8821772b0bd10a04456863d21abf9d2f283",
+    recommendedMemory: 4 * GIB,
+    files: [
+      "gguf/backbone-ptq.gguf",
+      "gguf/zac-keep2.gguf",
+      "gguf/spk-encoder.gguf",
+      ...ZONOS3_VOICES.map((name) => `gguf/voices/English/${name}.embedding.npy`),
+    ],
+  },
   aceStep({
     id: "music",
     name: "ACE-Step 1.5 Turbo",
@@ -210,6 +251,8 @@ const PACKS = [
     recommendedMemory: 8 * GIB,
     lm: SMALL_LM,
     dit: "acestep-v15-turbo-Q4_K_M.gguf",
+    // A 62 s track took 149 s on the test PC's processor.
+    processorSeconds: 2.4,
     music: { steps: 8, guidance: false, graphicsMemory: 3.5 * GIB },
   }),
   aceStep({
@@ -254,8 +297,9 @@ const PACKS = [
   {
     id: "heartmula-3b",
     kind: "music",
-    // The processor is a very slow fallback.
+    // The processor is a very slow fallback: about 20 minutes per minute of song on the test PC.
     runsOn: "graphics",
+    processorSeconds: 20,
     name: "HeartMuLa 3B",
     author: "HeartMuLa",
     released: "2026-01-14",
@@ -316,7 +360,7 @@ for (const { repo, commit, page, files: paths, ...info } of PACKS) {
   }
   // Where a model runs: "processor", "either" (graphics card or processor) or "graphics" (recommended).
   const runsOn = info.runsOn ?? "processor";
-  packs.push({ ...info, runsOn, pageUrl: `${HOST}/${page}`, sources: [base], files });
+  packs.push({ ...info, runsOn, processorSeconds: info.processorSeconds ?? null, pageUrl: `${HOST}/${page}`, sources: [base], files });
 }
 
 writeFileSync(new URL("../src-tauri/models.json", import.meta.url), `${JSON.stringify({ packs }, null, 2)}\n`);

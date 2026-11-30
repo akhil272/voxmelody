@@ -11,7 +11,7 @@
   import { models } from "#lib/models/store.svelte.js";
   import type { ModelInfo } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
-  import { cn, familyKey, formatBytes, modelFit, pickVariant, toPercent } from "#lib/utils.js";
+  import { cn, describeFit, familyKey, formatBytes, pickVariant, toPercent } from "#lib/utils.js";
 
   /** `entry` is a model, or any size of a family, which then shows all its sizes. */
   let { model: entry, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
@@ -42,9 +42,12 @@
   const pack = $derived(models.packs[id]);
   const started = $derived(pack?.state === "downloading" || pack?.state === "paused");
   const moving = $derived((models.location?.movePercent ?? null) !== null);
-  const fit = $derived(modelFit(model, models.system, models.graphics, preferences.avoidGraphics));
-  // Simple mode shows the fit for the recommended model; Advanced for every model.
-  const showFit = $derived(!!fit && (detailed || recommended || fit === "memory"));
+  const report = $derived(describeFit(model, models.system, models.graphics, preferences.avoidGraphics));
+  // Simple mode shows the fit for the recommended model and every warning; Advanced for every model.
+  const showFit = $derived(!!report && (detailed || recommended || report.fit !== "well"));
+  // A model this computer cannot run is never downloaded; one already here still works.
+  const blocked = $derived(report?.fit === "memory" && pack?.state === "available");
+  const fitId = $derived(`fit-${id}`);
 </script>
 
 <Card class="text-left">
@@ -89,8 +92,13 @@
   {#if model.restricted}<p class="text-sm text-warning">{copy.restricted}</p>{/if}
   {#if pack?.error}
     <p role="alert" class="text-sm text-destructive">{copy.errors[pack.error]}</p>
-  {:else if fit && showFit}
-    <p class={cn("text-sm", fit === "well" ? "text-muted-foreground" : "text-warning")}>{copy.fits[fit]}</p>
+  {:else if report && showFit}
+    <div id={fitId} class="space-y-0.5 text-sm">
+      <p class={report.fit === "well" ? "text-muted-foreground" : "font-medium text-warning"}>{copy.fits[report.fit]}</p>
+      {#if report.reason}
+        <p class="text-muted-foreground">{report.reason} {report.estimate ?? ""}</p>
+      {/if}
+    </div>
   {/if}
 
   <div class="flex items-center justify-between gap-4">
@@ -110,7 +118,12 @@
       {#if pack?.state === "downloading"}
         <Button variant={ui.button} disabled={moving} onclick={() => models.pause(id)}>{copy.pause}</Button>
       {:else if pack?.state !== "installed"}
-        <Button variant={ui.button} disabled={!pack || moving} onclick={() => models.download(id)}>
+        <Button
+          variant={ui.button}
+          disabled={!pack || moving || blocked}
+          aria-describedby={blocked ? fitId : undefined}
+          onclick={() => models.download(id)}
+        >
           {pack?.error ? copy.retry : pack?.state === "paused" ? copy.resume : copy.download}
         </Button>
       {/if}
