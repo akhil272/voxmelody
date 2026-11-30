@@ -48,6 +48,10 @@ export interface ModelInfo {
   languages: string[];
   recommendedMemory: number;
   runsOn: RunsOn;
+  /** Packs of one family differ only in size and are shown as one model. */
+  family: string | null;
+  variant: string | null;
+  variantOrder: number | null;
   voice: VoiceModel | null;
   music: MusicModel | null;
 }

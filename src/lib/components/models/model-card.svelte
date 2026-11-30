@@ -6,17 +6,35 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Segmented } from "#lib/components/ui/segmented/index.js";
   import { COPY, PACK_UI } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import type { ModelInfo } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
-  import { cn, formatBytes, modelFit, toPercent } from "#lib/utils.js";
+  import { cn, familyKey, formatBytes, modelFit, pickVariant, toPercent } from "#lib/utils.js";
 
-  let { model, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
+  /** `entry` is a model, or any size of a family, which then shows all its sizes. */
+  let { model: entry, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
 
   let confirming = $state(false);
+  let picked = $state<string | null>(null);
 
   const copy = COPY.models;
+  const variants = $derived(models.variants(entry));
+  const family = $derived(entry.family ? copy.families[entry.family] : undefined);
+  // The size picked here, else the family's chosen or first installed size, else the first.
+  const model: ModelInfo = $derived.by(() => {
+    const chosen = entry.family ? preferences.variant(entry.family) : undefined;
+    const installed = variants.find(({ id }) => models.isInstalled(id))?.id;
+    return pickVariant(variants, picked ?? chosen ?? installed);
+  });
+  const sizes = $derived(
+    variants.map(({ id, variant }) => {
+      const label = copy.variants[variant ?? ""] ?? id;
+      return { value: id, label: models.isInstalled(id) ? copy.installedSize(label) : label };
+    }),
+  );
+  const favouriteAliases = $derived(variants.length > 1 ? variants.map(({ id }) => id) : []);
   const id = $derived(model.id);
   const ui = $derived(PACK_UI[model.kind]);
   const recommended = $derived(models.recommended(model.kind)?.id === id);
@@ -35,15 +53,34 @@
       <Icon class={cn("size-5", ui.tone === "voice" ? "text-primary" : "text-secondary")} />
     </span>
     <div class="min-w-0 flex-1">
-      <h3 class="font-semibold">{model.name}</h3>
-      <p class="text-sm text-muted-foreground">{copy.descriptions[id]}</p>
+      <h3 class="font-semibold">{family?.name ?? model.name}</h3>
+      <p class="text-sm text-muted-foreground">{family?.description ?? copy.descriptions[id]}</p>
     </div>
     {#if recommended && pack?.state === "available"}<Badge tone="success">{copy.recommended}</Badge>{/if}
     {#if pack && pack.state !== "available"}
       <Badge tone={pack.state === "installed" ? "success" : "neutral"}>{copy.states[pack.state]}</Badge>
     {/if}
-    {#if detailed}<FavouriteButton {id} />{/if}
+    {#if detailed}<FavouriteButton id={familyKey(model)} aliases={favouriteAliases} />{/if}
   </div>
+
+  {#if variants.length > 1}
+    <div class="flex flex-wrap items-center gap-3">
+      <Segmented
+        label={copy.sizeChoice}
+        value={id}
+        options={sizes}
+        onchange={(size: string) => {
+          picked = size;
+          // An installed size becomes the family's size, here and in the studios.
+          if (models.isInstalled(size) && model.family) {
+            const follow = models.selected(model.kind)?.family === model.family;
+            preferences.setVariant(model.kind, model.family, size, follow);
+          }
+        }}
+      />
+      <p class="text-sm text-muted-foreground">{copy.descriptions[id]}</p>
+    </div>
+  {/if}
 
   {#if detailed}<ModelDetails {model} />{/if}
   {#if pack && started}

@@ -4,6 +4,7 @@ export { formatBytes, formatMemory, toPercent } from "./utils/format.js";
 export { describeGraphics, describeProcessor } from "./utils/hardware.js";
 export { hasEnoughMemory } from "./utils/memory.js";
 export { modelFit } from "./utils/fit.js";
+export { familyKey, groupFamilies, modelName, pickVariant } from "./utils/families.js";
 export { toModelError } from "./utils/model-error.js";
 export { toCloneError } from "./utils/clone-error.js";
 export { Recorder } from "./utils/recorder.js";

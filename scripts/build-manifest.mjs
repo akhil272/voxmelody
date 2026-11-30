@@ -31,9 +31,16 @@ const ACE_STEP = {
   commit: "666ac70204440867d8c01ba4b119cc79c95b370a",
 };
 
+// Packs that share voices, controls, languages and licence, and differ only in size,
+// are one family with a size choice. Pack ids stay the same.
+const KITTEN_SIZES = ["nano", "micro", "mini"];
+
 const kitten = (size, details) => ({
   id: `kitten-${size}`,
   kind: "voice",
+  family: "kitten",
+  variant: size,
+  variantOrder: KITTEN_SIZES.indexOf(size),
   name: `Kitten ${size[0].toUpperCase()}${size.slice(1)} 0.8`,
   author: "KittenML",
   released: "2026-02-19",

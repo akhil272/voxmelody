@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { preferences } from "#lib/preferences/store.svelte.js";
-import { toModelError } from "#lib/utils.js";
+import { groupFamilies, pickVariant, toModelError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { Graphics, LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
 
@@ -37,6 +37,23 @@ class ModelStore {
   /** Installed models of a kind, optionally only those that fit. */
   installed(kind: ModelKind, fits: (model: ModelInfo) => boolean = () => true) {
     return this.catalog.filter((model) => model.kind === kind && this.isInstalled(model.id) && fits(model));
+  }
+
+  /** The sizes of a model's family, or the model alone. */
+  variants(model: ModelInfo) {
+    if (!model.family) return [model];
+    return groupFamilies(this.catalog.filter((other) => other.family === model.family))[0] ?? [model];
+  }
+
+  /** The chosen size of a family among `variants`, or the first. */
+  chosenVariant(variants: ModelInfo[]) {
+    const family = variants[0]?.family;
+    return pickVariant(variants, family ? preferences.variant(family) : undefined);
+  }
+
+  /** Installed models of a kind with one entry per family: its chosen size when installed. */
+  installedFamilies(kind: ModelKind, fits?: (model: ModelInfo) => boolean) {
+    return groupFamilies(this.installed(kind, fits)).map((sizes) => this.chosenVariant(sizes));
   }
 
   /** The first model of a kind is the recommended one. */

@@ -38,6 +38,8 @@ pub struct Preferences {
   pub load: crate::load::LoadSetting,
   /// Music is made on the processor even when a graphics card could help.
   pub avoid_graphics: bool,
+  /// The chosen size of each model family, by family.
+  variants: std::collections::HashMap<String, String>,
 }
 
 fn dir(app: &AppHandle) -> Result<PathBuf, PreferenceError> {

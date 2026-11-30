@@ -11,4 +11,6 @@ export interface Preferences {
   load: LoadSetting;
   /** Music is made on the processor even when a graphics card could help. */
   avoidGraphics: boolean;
+  /** The chosen size of each model family, by family. */
+  variants: Record<string, string>;
 }

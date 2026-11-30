@@ -1,5 +1,6 @@
 import { ALL, COPY, MAX_MODEL_BYTES } from "#lib/constants.js";
 import type { ModelFilter, ModelInfo, ModelSort } from "#lib/models/types.js";
+import { modelName } from "./families.js";
 import type { MusicMode } from "#lib/music/types.js";
 
 function compare(sort: ModelSort, sizeOf: (id: string) => number) {
@@ -16,23 +17,24 @@ export function filterModels(
   models: ModelInfo[],
   filter: ModelFilter,
   sizeOf: (id: string) => number,
-  isFavourite: (id: string) => boolean,
+  isFavourite: (model: ModelInfo) => boolean,
 ) {
   const search = filter.search.trim().toLowerCase();
   return models
     .filter(
       (model) =>
-        `${model.name} ${model.author}`.toLowerCase().includes(search) &&
+        `${model.name} ${modelName(model)} ${model.author}`.toLowerCase().includes(search) &&
         (filter.kind === ALL || model.kind === filter.kind) &&
         (filter.licence === ALL || model.licence === filter.licence) &&
         sizeOf(model.id) < MAX_MODEL_BYTES[filter.size] &&
-        (!filter.favourites || isFavourite(model.id)),
+        (!filter.favourites || isFavourite(model)),
     )
     .sort(compare(filter.sort, sizeOf));
 }
 
+/** One option per model; a family shows its own name. */
 export function toModelOptions(models: ModelInfo[]) {
-  return models.map(({ id, name }) => ({ value: id, label: name }));
+  return models.map((model) => ({ value: model.id, label: modelName(model) }));
 }
 
 /** What a music model makes, such as "Instrumentals, songs"; empty for voice models. */

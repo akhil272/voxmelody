@@ -14,6 +14,6 @@
 </script>
 
 <!-- With one model there is nothing to choose. -->
-{#if preferences.advanced || models.installed(kind, fits).length > 1}
+{#if preferences.advanced || models.installedFamilies(kind, fits).length > 1}
   <Field label={COPY.models.model}><ModelSelect {kind} {disabled} {fits} /></Field>
 {/if}
