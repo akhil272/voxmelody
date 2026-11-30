@@ -1,7 +1,17 @@
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, GutterMarker, gutter } from "@codemirror/view";
-import type { SentenceRange, SentenceState } from "#lib/projects/types.js";
+import {
+  Decoration,
+  EditorView,
+  GutterMarker,
+  MatchDecorator,
+  ViewPlugin,
+  gutter,
+  type DecorationSet,
+  type ViewUpdate,
+} from "@codemirror/view";
+import type { Rule, SentenceRange, SentenceState } from "#lib/projects/types.js";
 import { worstState } from "./sentences.js";
+import { ruleFor, wordPattern } from "./words.js";
 
 /** Pieces of the script editor built on CodeMirror. */
 
@@ -9,6 +19,7 @@ export const setRanges = StateEffect.define<SentenceRange[]>();
 export const setStates = StateEffect.define<Record<number, SentenceState>>();
 export const setPlaying = StateEffect.define<number | null>();
 export const setCounts = StateEffect.define<Record<number, number>>();
+export const setWords = StateEffect.define<Rule[]>();
 
 /** Sentence ranges, moved along as text is typed until the next save brings exact ones. */
 export const rangesField = StateField.define<SentenceRange[]>({
@@ -163,6 +174,40 @@ export function sentenceGutter(
   });
 }
 
+/** Underlines each word said another way, with how it is said on hover. Only visible lines are searched. */
+export function wordMarks(saidAs: (say: string) => string) {
+  const build = (rules: Rule[]) => {
+    const regexp = wordPattern(rules);
+    if (!regexp) return null;
+    return new MatchDecorator({
+      regexp,
+      decoration: (match) => {
+        const rule = ruleFor(rules, match[0]);
+        return Decoration.mark({ class: "cm-said-as", attributes: rule ? { title: saidAs(rule.say) } : {} });
+      },
+    });
+  };
+  return ViewPlugin.fromClass(
+    class {
+      decorator: MatchDecorator | null = null;
+      decorations: DecorationSet = Decoration.none;
+
+      update(update: ViewUpdate) {
+        const next = update.transactions.flatMap((transaction) =>
+          transaction.effects.filter((effect) => effect.is(setWords)),
+        );
+        if (next.length > 0) {
+          this.decorator = build(next[next.length - 1].value);
+          this.decorations = this.decorator?.createDeco(update.view) ?? Decoration.none;
+        } else if (this.decorator) {
+          this.decorations = this.decorator.updateDeco(update, this.decorations);
+        }
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+}
+
 /** The editor in the brand's colours, from the tokens in `layout.css`. */
 export const editorTheme = EditorView.theme({
   "&": { height: "100%", fontSize: "1rem", backgroundColor: "var(--card)", color: "var(--foreground)" },
@@ -177,5 +222,6 @@ export const editorTheme = EditorView.theme({
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "color-mix(in oklab, var(--primary) 22%, transparent) !important",
   },
+  ".cm-said-as": { textDecoration: "underline dotted", textDecorationColor: "var(--muted-foreground)", textUnderlineOffset: "0.25em" },
   ".cm-playing": { backgroundColor: "var(--accent)", borderRadius: "0.25rem", boxShadow: "0 0 0 2px var(--accent)" },
 });

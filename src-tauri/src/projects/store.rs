@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::split::{self, Segment};
+use super::words::{self, Rule, Words};
 use crate::library::names;
 use crate::models::manifest;
 
@@ -298,6 +299,15 @@ pub struct Project {
   /// Oldest first.
   #[serde(default)]
   pub versions: Vec<Version>,
+  /// Words said another way in this project; they win over words for every project.
+  #[serde(default)]
+  pub words: Vec<Rule>,
+  /// Headings of an imported script, kept as chapter markers for export.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub chapters: Vec<String>,
+  /// Words said another way in every project, read with the project and never saved in it.
+  #[serde(skip)]
+  pub common: Vec<Rule>,
 }
 
 /// What the studio and the Library need to know about a project.
@@ -340,7 +350,12 @@ impl Project {
 
   /// The key each sentence's audio should have now.
   pub fn keys(&self) -> Vec<String> {
-    self.sentences.iter().map(|sentence| take_key(&sentence.text, &self.settings_for(&sentence.own))).collect()
+    self.sentences.iter().map(|sentence| take_key(&self.spoken(&sentence.text), &self.settings_for(&sentence.own))).collect()
+  }
+
+  /// A sentence as the voice is asked to say it, with the project's words and then everyone's.
+  pub fn spoken(&self, text: &str) -> String {
+    words::apply(text, &[&self.words, &self.common])
   }
 
   /// Out-of-date sentences a render should try: those that did not just fail with the same key.
@@ -381,7 +396,7 @@ impl Project {
   }
 
   /// Plays the take each sentence chose for its text and settings now, where one exists.
-  fn follow_takes(&mut self) {
+  pub fn follow_takes(&mut self) {
     let keys = self.keys();
     for (sentence, key) in self.sentences.iter_mut().zip(keys) {
       if let Some(chosen) = resolve(&self.takes, &sentence.history, &key) {
@@ -421,7 +436,6 @@ impl Project {
   /// sentence, so it stays up to date; one with other text needs that text back in the script.
   pub fn choose(&mut self, id: u64, key: &str) -> bool {
     let Some(info) = self.takes.get(key).cloned() else { return false };
-    let base = base_of(&self.takes, key).unwrap_or(key).to_string();
     let project = self.voice.clone();
     let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) else { return false };
     if !sentence.history.iter().any(|other| other == key) {
@@ -436,7 +450,12 @@ impl Project {
         own.voice = (!same_voice).then(|| OwnVoice { model: settings.model.clone(), voice: settings.voice.clone() });
         own.speed = ((settings.speed - project.speed).abs() > SAME_SPEED).then_some(settings.speed);
         // Settings only the project has, such as steps, are kept by locking the sentence.
-        if take_key(&info.text, &settings_for(&project, own)) != base {
+        let now = settings_for(&project, own);
+        let same = now.model == settings.model
+          && now.voice == settings.voice
+          && (now.speed - settings.speed).abs() <= SAME_SPEED
+          && now.steps == settings.steps;
+        if !same {
           own.locked = Some(Settings { pause: project.pause, ..settings.clone() });
         }
       }
@@ -630,7 +649,9 @@ impl Project {
       self.title = names::title(script).map_or_else(|| UNTITLED.into(), |title| first_words(&title));
     }
     let segments = split::split(script);
-    self.sentences = reconcile(&self.sentences, &segments, &self.voice, &self.takes);
+    let spoken = |text: &str| self.spoken(text);
+    let sentences = reconcile(&self.sentences, &segments, &self.voice, &self.takes, spoken);
+    self.sentences = sentences;
     // A project-wide change reaches sentences whose take for it already exists, as after undo.
     self.follow_takes();
     self.updated_ms = now_ms();
@@ -669,12 +690,23 @@ fn first_words(title: &str) -> String {
   if words.len() > WORDS { format!("{short}…") } else { short }
 }
 
-fn reconcile(old: &[Sentence], segments: &[Segment], voice: &Settings, takes: &BTreeMap<String, TakeInfo>) -> Vec<Sentence> {
+fn reconcile(
+  old: &[Sentence],
+  segments: &[Segment],
+  voice: &Settings,
+  takes: &BTreeMap<String, TakeInfo>,
+  spoken: impl Fn(&str) -> String,
+) -> Vec<Sentence> {
   let mut used = vec![false; old.len()];
+  // Sentences by text, in order, so long scripts match in one pass.
+  let mut by_text: HashMap<&str, VecDeque<usize>> = HashMap::new();
+  for (index, sentence) in old.iter().enumerate() {
+    by_text.entry(sentence.text.as_str()).or_default().push_back(index);
+  }
   let mut matched: Vec<Option<usize>> = segments
     .iter()
     .map(|segment| {
-      let found = old.iter().enumerate().position(|(index, sentence)| !used[index] && sentence.text == segment.text)?;
+      let found = by_text.get_mut(segment.text.as_str())?.pop_front()?;
       used[found] = true;
       Some(found)
     })
@@ -701,7 +733,7 @@ fn reconcile(old: &[Sentence], segments: &[Segment], voice: &Settings, takes: &B
       );
       let own = previous.map(|sentence| sentence.own.clone()).unwrap_or_default();
       let history = previous.map(|sentence| sentence.history.clone()).unwrap_or_default();
-      let key = take_key(&segment.text, &settings_for(voice, &own));
+      let key = take_key(&spoken(&segment.text), &settings_for(voice, &own));
       let failed = previous.and_then(|sentence| sentence.failed.clone()).filter(|failed| *failed == key);
       let take = previous.and_then(|sentence| sentence.take.clone());
       let mut sentence = Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take, own, failed, history };
@@ -717,6 +749,8 @@ fn reconcile(old: &[Sentence], segments: &[Segment], voice: &Settings, takes: &B
 /// Projects in the app data folder, one folder each.
 pub struct Projects {
   dir: PathBuf,
+  /// Words for every project.
+  pub words: Words,
   /// Every change is read, changed and written under this lock, so a render and an edit never undo each other.
   lock: Mutex<()>,
 }
@@ -727,9 +761,10 @@ fn is_id(id: &str) -> bool {
 }
 
 impl Projects {
-  pub fn new(dir: PathBuf) -> std::io::Result<Self> {
+  /// Projects in `dir`; words for every project in `words`.
+  pub fn new(dir: PathBuf, words: PathBuf) -> std::io::Result<Self> {
     fs::create_dir_all(&dir)?;
-    Ok(Self { dir, lock: Mutex::new(()) })
+    Ok(Self { dir, words: Words::new(words), lock: Mutex::new(()) })
   }
 
   fn folder(&self, id: &str) -> Result<PathBuf, ProjectError> {
@@ -761,6 +796,9 @@ impl Projects {
       takes: BTreeMap::new(),
       current_render: None,
       versions: Vec::new(),
+      words: Vec::new(),
+      chapters: Vec::new(),
+      common: self.words.load(),
     };
     project.update(script, voice);
     fs::create_dir_all(self.folder(&project.id)?.join(TAKES))?;
@@ -843,6 +881,7 @@ impl Projects {
       fs::read(path).ok().map(|data| {
         serde_json::from_slice::<Project>(&data).map(|mut project| {
           project.migrate();
+          project.common = self.words.load();
           project
         })
       })
@@ -886,7 +925,7 @@ mod tests {
   }
 
   fn projects(dir: &tempfile::TempDir) -> Projects {
-    Projects::new(dir.path().into()).unwrap()
+    Projects::new(dir.path().into(), dir.path().into()).unwrap()
   }
 
   /// Pretends every out-of-date sentence was rendered.
@@ -995,6 +1034,30 @@ mod tests {
     assert_eq!(project.to_render().len(), 2);
     let change: OwnChange = serde_json::from_str(r#"{"voice":null,"speed":1.1}"#).unwrap();
     assert_eq!((change.voice, change.speed, change.pause_after), (Some(None), Some(Some(1.1)), None));
+  }
+
+  #[test]
+  fn words_change_only_sentences_that_have_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let projects = projects(&dir);
+    let project = projects.create("Try VoxMelody today. Nothing else.", voice()).unwrap();
+    let (project, _) = projects.change(&project.id, render).unwrap();
+    let rule = Rule { word: "voxmelody".into(), say: "Vox Melody".into(), match_case: false };
+    projects.words.change(|list| words::put(list, rule.clone())).unwrap();
+    // Words for every project reach it when it is read.
+    let changed = projects.load(&project.id).unwrap();
+    assert_eq!(changed.out_of_date().iter().map(|(index, _)| *index).collect::<Vec<_>>(), [0]);
+    assert_eq!(changed.spoken("Try VoxMelody today."), "Try Vox Melody today.");
+    // A project's own word wins; removing it goes back to the take that exists.
+    let (mut own, _) = projects
+      .change(&project.id, |project| project.words.push(Rule { say: "Voxmelodee".into(), ..rule.clone() }))
+      .unwrap();
+    assert_eq!(own.spoken("VoxMelody"), "Voxmelodee");
+    projects.words.change(Vec::clear).unwrap();
+    own.common.clear();
+    own.words.clear();
+    own.follow_takes();
+    assert!(own.out_of_date().is_empty());
   }
 
   #[test]
@@ -1142,5 +1205,29 @@ mod tests {
     assert_eq!(project.versions.len(), RECENT_VERSIONS);
     let json = serde_json::to_value(&project.versions[0].change).unwrap();
     assert_eq!(json["kind"], "edited");
+  }
+}
+
+#[cfg(test)]
+mod timing {
+  use super::*;
+
+  /// Run with `cargo test --release -- --ignored long_script_timing --nocapture`.
+  #[test]
+  #[ignore = "measures speed"]
+  fn long_script_timing() {
+    let dir = tempfile::tempdir().unwrap();
+    let projects = Projects::new(dir.path().into(), dir.path().into()).unwrap();
+    let sentence = "The river carried the old garden near the quiet engine at dawn. ";
+    let script: String = (0..7_500).map(|index| format!("{index} {sentence}")).collect();
+    let voice = Settings { model: "voice".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0 };
+    let project = projects.create(&script, voice.clone()).unwrap();
+    let edited = script.replacen("3750 The river", "3750 A river", 1);
+    let started = std::time::Instant::now();
+    let (project, _) = projects.change(&project.id, |project| project.update(&edited, voice.clone())).unwrap();
+    let saved = started.elapsed();
+    let started = std::time::Instant::now();
+    let view = serde_json::to_vec(&crate::projects::commands::ProjectView::from(&project)).unwrap();
+    println!("{} characters: save {saved:?}, view {:?} ({} bytes)", script.len(), started.elapsed(), view.len());
   }
 }

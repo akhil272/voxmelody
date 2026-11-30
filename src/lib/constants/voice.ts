@@ -1,4 +1,9 @@
-export const MAX_SCRIPT_LENGTH = 10_000;
+/** A project renders a sentence at a time, so it can be as long as a set of book chapters. */
+export const MAX_SCRIPT_LENGTH = 500_000;
+/** Longest selection offered for Pronunciation, in characters. */
+export const MAX_RESPELL_LENGTH = 60;
+/** File kinds Import reads. */
+export const IMPORT_TYPES = ".txt,.text,.md,.markdown";
 /** Milliseconds of quiet before a project saves; edited sentences render right after. */
 export const AUTOSAVE_DELAY = 900;
 /** Up to this many edited sentences render ahead of longer jobs. */

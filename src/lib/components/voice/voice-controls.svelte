@@ -3,6 +3,8 @@
   import VoiceActions from "#lib/components/voice/voice-actions.svelte";
   import VoiceAdvanced from "#lib/components/voice/voice-advanced.svelte";
   import VoiceField from "#lib/components/voice/voice-field.svelte";
+  import WordsList from "#lib/components/voice/words-list.svelte";
+  import Segmented from "#lib/components/ui/segmented/segmented.svelte";
   import Field from "#lib/components/shared/field.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
@@ -17,10 +19,19 @@
   const busy = $derived(voice.previewing);
   const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
   const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
+  let tab = $state("voice");
+  const tabs = [
+    { value: "voice", label: copy.panel.voice },
+    { value: "words", label: copy.panel.words },
+  ];
 </script>
 
 <Card class="max-h-full w-72 shrink-0 gap-5 self-start">
+  <Segmented label={copy.panel.label} value={tab} options={tabs} onchange={(next: string) => (tab = next)} />
   <div class="-mx-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
+    {#if tab === "words"}
+      <WordsList />
+    {:else}
     {#if voice.choices.length > 0}<VoiceField disabled={busy} />{/if}
     {#if ownVoices > 0}
       <!-- The project's voice reaches sentences without their own. -->
@@ -39,6 +50,7 @@
       </Field>
     {/if}
     {#if preferences.advanced}<VoiceAdvanced />{/if}
+    {/if}
   </div>
   <VoiceActions />
 </Card>

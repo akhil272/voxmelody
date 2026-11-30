@@ -31,6 +31,10 @@ export {
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
 export { formatClock, formatDate, formatMonth, formatTime } from "./utils/time.js";
+export { effectiveWords, isRespellable, ruleFor, sameWord, wordPattern, wordsIn } from "./utils/words.js";
+export { importScript, markdownToScript, textToScript } from "./utils/markdown.js";
+export type { ImportedScript } from "./utils/markdown.js";
+export { countWords, formatSpokenLength, projectSeconds, speakingSeconds } from "./utils/script.js";
 export { describeChange, formatAgo, formatTakeLength, readTakeClip, sameMoment, takeLabel } from "./utils/takes.js";
 export {
   countsField,
@@ -39,6 +43,8 @@ export {
   rangesField,
   sentenceGutter,
   setCounts,
+  setWords,
+  wordMarks,
   setPlaying,
   setRanges,
   setStates,

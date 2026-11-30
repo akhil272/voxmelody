@@ -4,11 +4,14 @@ use tauri::{AppHandle, Manager, State};
 
 use super::render::{Piece, join_files};
 use super::store::{Change, Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
+use super::words::{self, Rule};
 use crate::audio::wav;
 use crate::jobs::Submission;
 use crate::library::store::Library;
 use crate::voice::voices;
 
+/// A project can hold this many characters; it renders a sentence at a time.
+pub const MAX_PROJECT_CHARACTERS: usize = 500_000;
 /// Try 3 asks for this many.
 const MAX_NEW_TAKES: u32 = 3;
 /// New take on more sentences than this at once is refused.
@@ -129,14 +132,15 @@ pub struct SaveRequest {
 }
 
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-  app.manage(Projects::new(crate::models::commands::data_dir(app)?.join("projects"))?);
+  let data = crate::models::commands::data_dir(app)?;
+  app.manage(Projects::new(data.join("projects"), data)?);
   Ok(())
 }
 
 fn check(request: &SaveRequest) -> Result<(), ProjectError> {
   let voice = &request.voice;
   let valid = crate::voice::commands::is_valid_voicing(&voice.model, voice.speed, voice.pause, voice.steps)
-    && request.script.chars().count() <= crate::voice::commands::MAX_CHARACTERS;
+    && request.script.chars().count() <= MAX_PROJECT_CHARACTERS;
   if valid { Ok(()) } else { Err(ProjectError::Storage) }
 }
 
@@ -399,6 +403,136 @@ pub async fn read_version_audio(projects: State<'_, Projects>, id: String, versi
 pub async fn restore_version(projects: State<'_, Projects>, id: String, version: u64) -> Result<ProjectView, ProjectError> {
   let (project, restored) = projects.change(&id, |project| project.restore(version))?;
   if restored { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Missing) }
+}
+
+/// Where a word applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Scope {
+  Project,
+  All,
+}
+
+/// The words a project uses, and those for every project.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordsView {
+  pub project: Vec<Rule>,
+  pub all: Vec<Rule>,
+}
+
+#[tauri::command]
+pub async fn list_words(projects: State<'_, Projects>, id: Option<String>) -> Result<WordsView, ProjectError> {
+  let project = match id {
+    Some(id) => projects.load(&id)?.words,
+    None => Vec::new(),
+  };
+  Ok(WordsView { project, all: projects.words.load() })
+}
+
+/// The project as its words now say it, with sentences whose take for that exists playing it.
+fn reread(projects: &Projects, id: Option<&str>) -> Result<Option<ProjectView>, ProjectError> {
+  let Some(id) = id else { return Ok(None) };
+  let (project, ()) = projects.change(id, Project::follow_takes)?;
+  Ok(Some(ProjectView::from(&project)))
+}
+
+/// Saves how a word is said, in this project or every one. `previous` is the word being edited;
+/// the same word in the other list is removed, so the new one applies.
+#[tauri::command]
+pub async fn save_word(
+  projects: State<'_, Projects>,
+  id: Option<String>,
+  rule: Rule,
+  scope: Scope,
+  previous: Option<String>,
+) -> Result<Option<ProjectView>, ProjectError> {
+  if !rule.is_valid() || (scope == Scope::Project && id.is_none()) {
+    return Err(ProjectError::Storage);
+  }
+  let rule = Rule { word: rule.word.trim().to_string(), say: rule.say.trim().to_string(), ..rule };
+  let old = previous.map(|word| Rule { word, say: String::new(), match_case: false });
+  let forget = |list: &mut Vec<Rule>| {
+    list.retain(|other| !other.same_word(&rule) && old.as_ref().is_none_or(|old| !other.same_word(old)));
+  };
+  let saved = projects.words.change(|all| {
+    forget(all);
+    scope == Scope::Project || words::put(all, rule.clone())
+  })?;
+  if let Some(id) = &id {
+    let (_, kept) = projects.change(id, |project| {
+      forget(&mut project.words);
+      scope == Scope::All || words::put(&mut project.words, rule.clone())
+    })?;
+    if !kept {
+      return Err(ProjectError::Storage);
+    }
+  }
+  if !saved {
+    return Err(ProjectError::Storage);
+  }
+  reread(&projects, id.as_deref())
+}
+
+#[tauri::command]
+pub async fn remove_word(
+  projects: State<'_, Projects>,
+  id: Option<String>,
+  word: String,
+  scope: Scope,
+) -> Result<Option<ProjectView>, ProjectError> {
+  let rule = Rule { word, say: String::new(), match_case: false };
+  match (scope, &id) {
+    (Scope::All, _) => projects.words.change(|all| all.retain(|other| !other.same_word(&rule)))?,
+    (Scope::Project, Some(id)) => projects.change(id, |project| project.words.retain(|other| !other.same_word(&rule))).map(|_| ())?,
+    (Scope::Project, None) => return Err(ProjectError::Missing),
+  }
+  reread(&projects, id.as_deref())
+}
+
+/// Renders one sentence with a word said the new way, before it is saved, as a preview.
+#[tauri::command]
+pub fn hear_word(app: AppHandle, id: String, sentence: u64, rule: Rule) -> Result<u64, String> {
+  if !rule.is_valid() {
+    return Err("request".into());
+  }
+  let project = app.state::<Projects>().load(&id).map_err(|_| "request".to_string())?;
+  let found = project.sentences.iter().find(|item| item.id == sentence).ok_or("request")?;
+  let settings = project.settings_for(&found.own);
+  let text = words::apply(&found.text, &[std::slice::from_ref(&rule), &project.words, &project.common]);
+  let request = serde_json::json!({
+    "text": text,
+    "model": settings.model,
+    "voice": settings.voice,
+    "speed": settings.speed,
+    "preview": true,
+    "pause": 1.0,
+    "threads": 0,
+    "steps": settings.steps,
+  });
+  crate::jobs::commands::submit(&app, Submission::Speech, request)
+}
+
+/// Most chapter markers a project keeps.
+const MAX_CHAPTERS: usize = 10_000;
+
+/// Keeps the headings of an imported script as chapter markers, replacing or adding to them.
+#[tauri::command]
+pub async fn set_chapters(projects: State<'_, Projects>, id: String, chapters: Vec<String>, add: bool) -> Result<(), ProjectError> {
+  projects.change(&id, |project| {
+    if !add {
+      project.chapters.clear();
+    }
+    let room = MAX_CHAPTERS.saturating_sub(project.chapters.len());
+    project.chapters.extend(chapters.into_iter().map(|chapter| chapter.trim().to_string()).filter(|chapter| !chapter.is_empty()).take(room));
+  })?;
+  Ok(())
+}
+
+/// Seconds a voice takes per character at normal speed, once it has spoken here.
+#[tauri::command]
+pub fn speaking_rate(speeds: State<'_, crate::jobs::speeds::Speeds>, model: String, voice: String) -> Option<f64> {
+  speeds.rate(&crate::jobs::speeds::speaking_key(&model, &voice))
 }
 
 /// Deletes the projects of recordings deleted from the Library.

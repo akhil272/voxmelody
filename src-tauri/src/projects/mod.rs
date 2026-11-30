@@ -4,3 +4,4 @@ pub mod commands;
 pub mod render;
 pub mod split;
 pub mod store;
+pub mod words;
