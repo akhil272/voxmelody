@@ -17,7 +17,9 @@
   );
   const family = $derived(selected?.family ? COPY.models.families[selected.family] : undefined);
   // Each model family has its own controls.
-  const supertonic = $derived(models.selected("voice")?.voice?.family === "supertonic");
+  const supertonic = $derived(selected?.voice?.family === "supertonic");
+  // ZONOS3 speaks the whole script at once, so pause length has no effect.
+  const pauses = $derived(selected?.voice?.family !== "zonos3");
 </script>
 
 {#if selected?.family && family && sizes.length > 1}
@@ -35,7 +37,7 @@
   <Field label={copy.steps} hint={voice.steps === AUTO ? copy.auto : String(voice.steps)}>
     <Slider bind:value={voice.steps} {...VOICE_STEPS} label={copy.steps} disabled={busy} />
   </Field>
-{:else}
+{:else if pauses}
   <Field label={copy.pauses} hint={copy.speedValue(voice.pause)}>
     <Slider bind:value={voice.pause} {...PAUSE} label={copy.pauses} disabled={busy} />
   </Field>

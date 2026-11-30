@@ -1,5 +1,6 @@
 //! Runs against a real engine and voice pack when both are available:
-//! VOXMELODY_TEST_ENGINE and VOXMELODY_TEST_VOICE.
+//! VOXMELODY_TEST_ENGINE and VOXMELODY_TEST_VOICE, and for ZONOS3-Mini
+//! VOXMELODY_TEST_AUDIO_ENGINE and VOXMELODY_TEST_ZONOS3.
 
 use super::*;
 
@@ -10,7 +11,7 @@ fn plan() -> crate::load::Plan {
 fn setup() -> Option<(VoiceEngine, PathBuf, tempfile::TempDir)> {
   let engine = std::env::var_os("VOXMELODY_TEST_ENGINE")?;
   let pack = std::env::var_os("VOXMELODY_TEST_VOICE")?;
-  Some((VoiceEngine::new(engine.into()), pack.into(), tempfile::tempdir().ok()?))
+  Some((VoiceEngine::new(engine.into(), PathBuf::new()), pack.into(), tempfile::tempdir().ok()?))
 }
 
 fn request<'a>(text: &'a str, output: &'a Path) -> Request<'a> {
@@ -25,6 +26,7 @@ fn request<'a>(text: &'a str, output: &'a Path) -> Request<'a> {
     threads: 0,
     steps: 0,
     reference: None,
+    embedding: None,
     output,
   }
 }
@@ -32,7 +34,7 @@ fn request<'a>(text: &'a str, output: &'a Path) -> Request<'a> {
 #[tokio::test]
 async fn missing_engine_is_an_error() {
   let dir = tempfile::tempdir().unwrap();
-  let engine = VoiceEngine::new(dir.path().join("nope.exe"));
+  let engine = VoiceEngine::new(dir.path().join("nope.exe"), dir.path().join("nope.exe"));
   let output = dir.path().join("a.wav");
   let pack = dir.path().to_path_buf();
   let result = engine.speak(async { Ok(pack) }, &request("hi", &output), plan(), |_| {}).await;
@@ -78,4 +80,31 @@ async fn cancels_running_and_queued_requests() {
   assert!(started.elapsed() < Duration::from_secs(6));
   assert!(!first.exists() && !second.exists());
   assert!(engine.speak(async { Ok(pack.clone()) }, &request("After.", &second), plan(), |_| {}).await.is_ok());
+}
+
+#[test]
+fn keeps_the_natural_pace_at_normal_speed() {
+  assert_eq!(speaking_rate(1.0), 0.0);
+  assert!(speaking_rate(1.5) > speaking_rate(0.5));
+}
+
+#[tokio::test]
+async fn speaks_with_zonos3() {
+  let (Some(engine), Some(pack)) = (std::env::var_os("VOXMELODY_TEST_AUDIO_ENGINE"), std::env::var_os("VOXMELODY_TEST_ZONOS3"))
+  else {
+    return;
+  };
+  let engine = VoiceEngine::new(PathBuf::new(), engine.into());
+  let (dir, pack) = (tempfile::tempdir().unwrap(), PathBuf::from(pack));
+  let output = dir.path().join("é.wav");
+  let voice = crate::voice::voices::embedding(0).unwrap();
+  let request = Request {
+    family: "zonos3",
+    model: "gguf/backbone-ptq.gguf",
+    embedding: Some(&voice),
+    ..request("Chapter one. The morning train arrived beside the river.", &output)
+  };
+  let speech = engine.speak(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
+  assert!(speech.duration_ms > 2000 && !speech.peaks.is_empty() && output.exists());
+  assert!(!output.with_extension("raw").exists());
 }

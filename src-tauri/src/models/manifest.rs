@@ -92,6 +92,9 @@ pub struct PackInfo {
   pub recommended_memory: u64,
   #[serde(default)]
   pub runs_on: RunsOn,
+  /// Seconds of rendering per second of audio on the test PC's processor, where measured.
+  #[serde(default)]
+  pub processor_seconds: Option<f32>,
   /// Packs of one family differ only in size; the page shows them as one model.
   #[serde(default)]
   pub family: Option<String>,

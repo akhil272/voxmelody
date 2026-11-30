@@ -90,6 +90,26 @@ const SUPERTONIC: [(i32, &str); 10] = [
   (9, "Male 5"),
 ];
 
+/// ZONOS3-Mini's preset voices: speaker embedding files in the pack, the default first.
+const ZONOS3: [(&str, &str, &str); 10] = [
+  ("Imogen_en-British_F_1", "Imogen", "en-gb"),
+  ("Rupert_en-British_M_1", "Rupert", "en-gb"),
+  ("Cillian_en-Irish_M_1", "Cillian", "en-gb"),
+  ("Savannah_en-American_F_1", "Savannah", "en-us"),
+  ("Wyatt_en-American_M_1", "Wyatt", "en-us"),
+  ("Jett_en-energetic_M_1", "Jett", "en-us"),
+  ("Thaddeus_en-announcervoice_M_1", "Thaddeus", "en-us"),
+  ("Willow_en-asrm_F_1", "Willow", "en-us"),
+  ("Morgana_en-witch_F_1", "Morgana", "en-us"),
+  ("Sakura_en-anime_F_1", "Sakura", "en-us"),
+];
+
+/// The speaker embedding of a ZONOS3 voice, relative to the pack folder.
+pub fn embedding(speaker: i32) -> Option<String> {
+  let (file, _, _) = ZONOS3.get(usize::try_from(speaker).ok()?)?;
+  Some(format!("gguf/voices/English/{file}.embedding.npy"))
+}
+
 /// The voices of one model, the default first. Models for cloning have none of their own.
 pub fn of(model: &PackInfo) -> Vec<Voice> {
   let voice = |id: String, name: &str, language: &str, speaker| Voice {
@@ -109,6 +129,10 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
     Some("kokoro") => KOKORO.iter().map(|s| voice(s.id.into(), s.name, s.language, s.number)).collect(),
     Some("kitten") => every_language(&KITTEN),
     Some("supertonic") => every_language(&SUPERTONIC),
+    Some("zonos3") => (0..)
+      .zip(&ZONOS3)
+      .map(|(number, (_, name, language))| voice(name.to_lowercase(), name, language, number))
+      .collect(),
     _ => Vec::new(),
   }
 }
@@ -138,6 +162,16 @@ mod tests {
       let speakers: HashSet<_> = voices.iter().map(|voice| (&voice.language, voice.speaker)).collect();
       assert_eq!(speakers.len(), voices.len(), "{}", pack.id);
     }
+  }
+
+  #[test]
+  fn zonos3_voices_are_in_the_pack() {
+    let pack = manifest::find("zonos3-mini").unwrap();
+    for voice in of(pack) {
+      let file = embedding(voice.speaker).unwrap();
+      assert!(pack.files.iter().any(|entry| entry.path == file), "{file}");
+    }
+    assert!(embedding(-1).is_none() && embedding(10).is_none());
   }
 
   #[test]
