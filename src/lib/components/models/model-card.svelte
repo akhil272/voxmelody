@@ -9,7 +9,8 @@
   import { COPY, PACK_UI } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import type { ModelInfo } from "#lib/models/types.js";
-  import { cn, formatBytes, hasEnoughMemory, toPercent } from "#lib/utils.js";
+  import { preferences } from "#lib/preferences/store.svelte.js";
+  import { cn, formatBytes, modelFit, toPercent } from "#lib/utils.js";
 
   let { model, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
 
@@ -23,9 +24,9 @@
   const pack = $derived(models.packs[id]);
   const started = $derived(pack?.state === "downloading" || pack?.state === "paused");
   const moving = $derived((models.location?.movePercent ?? null) !== null);
-  const lowMemory = $derived(
-    pack && models.system && !hasEnoughMemory(models.system.memoryBytes, model.recommendedMemory),
-  );
+  const fit = $derived(modelFit(model, models.system, models.graphics, preferences.avoidGraphics));
+  // Simple mode shows the fit for the recommended model; Advanced for every model.
+  const showFit = $derived(!!fit && (detailed || recommended || fit === "memory"));
 </script>
 
 <Card class="text-left">
@@ -51,8 +52,8 @@
   {#if model.restricted}<p class="text-sm text-warning">{copy.restricted}</p>{/if}
   {#if pack?.error}
     <p role="alert" class="text-sm text-destructive">{copy.errors[pack.error]}</p>
-  {:else if lowMemory && pack?.state !== "installed"}
-    <p class="text-sm text-warning">{copy.lowMemory}</p>
+  {:else if fit && showFit}
+    <p class={cn("text-sm", fit === "well" ? "text-muted-foreground" : "text-warning")}>{copy.fits[fit]}</p>
   {/if}
 
   <div class="flex items-center justify-between gap-4">

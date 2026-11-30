@@ -87,7 +87,13 @@ export const COPY = {
       unknownPack: "This model is unavailable.",
       paused: "",
     },
-    lowMemory: "Generation may be slow on this computer.",
+    runsOnLabel: "Runs on",
+    runsOn: { processor: "Processor", either: "Graphics card or processor", graphics: "Graphics card recommended" },
+    fits: {
+      well: "Runs well on this computer",
+      slowly: "Runs slowly on this computer",
+      memory: "Needs more memory",
+    },
     progress: (done: string, total: string) => `${done} of ${total}`,
     download: "Download",
     pause: "Pause",
@@ -167,6 +173,9 @@ export const COPY = {
     stopped: (count: number) => (count === 1 ? "1 render was stopped." : `${count} renders were stopped.`),
     resume: "Resume",
     discard: "Discard",
+    estimate: (time: string) => `About ${time}`,
+    seconds: (count: number) => `${count} s`,
+    minutes: (count: number) => `${count} min`,
   },
   editor: {
     count: (length: number, limit: number) => `${length.toLocaleString()} / ${limit.toLocaleString()}`,
@@ -280,6 +289,22 @@ export const COPY = {
       storage: "Something went wrong. Try again.",
     },
   },
+  load: {
+    title: "Performance",
+    load: "Load",
+    loads: {
+      auto: { label: "Auto (Recommended)", description: "Adjusts to your computer and what is running." },
+      light: { label: "Light", description: "Keeps your computer responsive while you work." },
+      balanced: { label: "Balanced", description: "Good speed without slowing other apps." },
+      full: { label: "Full", description: "Finishes fastest; other apps may slow down." },
+    },
+    graphics: "Graphics card",
+    graphicsOptions: { use: "Use when helpful", avoid: "Don't use" },
+    graphicsDescriptions: {
+      use: "Music renders faster on a graphics card that can hold the model.",
+      avoid: "Music renders on the processor, which is slower.",
+    },
+  },
   rendering: {
     title: "Rendering",
     close: "When you close the window",
@@ -329,6 +354,9 @@ export const COPY = {
     graphics: "Graphics",
     freeSpace: "Free space",
     threads: (count: number) => `${count} threads`,
+    cores: (cores: number, threads: number) => `${cores} cores · ${threads} threads`,
+    graphicsMemory: (name: string, memory: string) => `${name} · ${memory}`,
+    sharedMemory: (name: string, memory: string) => `${name} · ${memory} shared memory`,
     unknown: "–",
   },
   about: {

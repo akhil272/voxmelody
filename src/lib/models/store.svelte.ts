@@ -2,13 +2,13 @@ import { isTauri } from "@tauri-apps/api/core";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import { toModelError } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
+import type { Graphics, LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
 
 class ModelStore {
   catalog = $state<ModelInfo[]>([]);
   packs = $state<Partial<Record<string, PackStatus>>>({});
   system = $state<SystemInfo | null>(null);
-  graphics = $state<string | null>(null);
+  graphics = $state<Graphics | null>(null);
   location = $state<LocationStatus | null>(null);
   locationError = $state<ModelError | null>(null);
 
@@ -66,7 +66,7 @@ class ModelStore {
   }
 
   async loadGraphics() {
-    if (isTauri()) this.graphics = await api.getGraphicsName();
+    if (isTauri()) this.graphics = await api.getGraphics();
   }
 
   download(id: string) {

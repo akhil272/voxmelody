@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { AUTO, DEFAULT_PAUSE, DEFAULT_SPEED, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
+import { estimateRender } from "#lib/jobs/api.js";
 import { jobs } from "#lib/jobs/store.svelte.js";
 import type { Job } from "#lib/jobs/types.js";
 import { exportRecording, loadRecording } from "#lib/library/api.js";
@@ -9,7 +10,7 @@ import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
 import { closestVoice, countCharacters, toVoiceError } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { Voice, VoiceError } from "./types.js";
+import type { SpeechRequest, Voice, VoiceError } from "./types.js";
 
 class VoiceStore {
   voices = $state<Voice[]>([]);
@@ -23,6 +24,8 @@ class VoiceStore {
   jobId = $state<number | null>(null);
   previewId = $state<number | null>(null);
   previewing = $state(false);
+  /** Seconds the script should take; null before the voice has run here. */
+  estimate = $state<number | null>(null);
   clip = $state<Clip | null>(null);
   error = $state<VoiceError | null>(null);
   exported = $state(false);
@@ -112,26 +115,37 @@ class VoiceStore {
     this.#preview = null;
   }
 
-  /** Queues the script and waits for it; null when it did not finish. */
-  async #speak(preview: boolean): Promise<Job | null> {
+  /** The request for the script as it stands. Hidden controls never change the result. */
+  #request(preview: boolean): SpeechRequest | null {
     const { voice } = this;
     if (!this.ready || !voice) return null;
     const { advanced } = preferences;
+    return {
+      text: this.script,
+      model: voice.model,
+      voice: voice.id,
+      speed: this.speed,
+      preview,
+      pause: advanced ? this.pause : DEFAULT_PAUSE,
+      threads: advanced ? this.threads : AUTO,
+      steps: advanced ? this.steps : AUTO,
+    };
+  }
+
+  async refreshEstimate() {
+    const request = this.#request(false);
+    this.estimate = request && isTauri() ? await estimateRender("speech", request).catch(() => null) : null;
+  }
+
+  /** Queues the script and waits for it; null when it did not finish. */
+  async #speak(preview: boolean): Promise<Job | null> {
+    const request = this.#request(preview);
+    if (!request) return null;
     this.#stopPreview();
     this.error = null;
     if (preview) this.previewing = true;
     try {
-      const id = await api.speak({
-        text: this.script,
-        model: voice.model,
-        voice: voice.id,
-        speed: this.speed,
-        preview,
-        // Hidden controls never change the result.
-        pause: advanced ? this.pause : DEFAULT_PAUSE,
-        threads: advanced ? this.threads : AUTO,
-        steps: advanced ? this.steps : AUTO,
-      });
+      const id = await api.speak(request);
       if (preview) this.previewId = id;
       else this.jobId = id;
       const job = await jobs.waitFor(id);

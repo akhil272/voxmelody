@@ -18,6 +18,7 @@
       { label: copy.creates, value: describeMusic(model) },
       { label: copy.languages, value: summariseLanguages(model.languages) },
       { label: copy.memory, value: formatMemory(model.recommendedMemory) },
+      { label: copy.runsOnLabel, value: copy.runsOn[model.runsOn] },
       { label: copy.parameters, value: model.parameters },
       { label: copy.precision, value: model.precision },
     ].filter(({ value }) => value),

@@ -2,9 +2,11 @@
 
 pub mod commands;
 pub mod queue;
+pub mod speeds;
 
 /// What a studio asks for; the kind of job follows from the request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Submission {
   Speech,
   Music,

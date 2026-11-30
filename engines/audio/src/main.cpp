@@ -155,6 +155,17 @@ class Creeper {
 };
 
 // Index of the largest GPU that can hold the model, or -1 for the CPU.
+// The app holds stdin open while it runs. When it closes, the app is gone,
+// so the engine stops at once instead of holding memory.
+static void exit_with_app() {
+    std::thread([] {
+        std::string rest;
+        while (std::getline(std::cin, rest)) {
+        }
+        std::_Exit(1);
+    }).detach();
+}
+
 static int find_gpu(size_t needed, std::string * name) {
     int    best = -1, index = 0;
     size_t best_memory = needed;
@@ -282,7 +293,9 @@ static int run(yyjson_val * root) {
     if (audiocpp_model_load(handles.registry, file.c_str(), &config, nullptr, &handles.model) != AUDIOCPP_OK) {
         return fail_runtime("model");
     }
-    const int               threads = (int) std::max(1u, std::thread::hardware_concurrency());
+    // The app sets threads from the load setting; half the logical cores otherwise.
+    const int64_t           asked   = yyjson_get_int(yyjson_obj_get(root, "threads"));
+    const int               threads = asked > 0 ? (int) asked : (int) std::max(1u, std::thread::hardware_concurrency() / 2);
     audiocpp_backend_config backend = { gpu >= 0 ? GPU_BACKEND : "cpu", std::max(gpu, 0), threads };
     handles.options                 = audiocpp_options_create();
     if (song) {
@@ -336,6 +349,7 @@ int main() {
 #endif
     std::string line;
     std::getline(std::cin, line);
+    exit_with_app();
     yyjson_doc * doc  = yyjson_read(line.data(), line.size(), 0);
     yyjson_val * root = yyjson_doc_get_root(doc);
     const int    code = yyjson_is_obj(root) ? run(root) : fail("request");

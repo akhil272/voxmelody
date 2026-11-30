@@ -3,13 +3,14 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{Child, ChildStdout};
+use tokio::process::{Child, ChildStdin, ChildStdout};
 use tokio::sync::{Mutex, MutexGuard, OnceCell, watch};
 
 use super::error::MusicError;
 use super::master;
 use crate::audio::{CHANNELS, wav};
 use crate::engine;
+use crate::load::{Plan, Priority};
 use crate::models::manifest::{MusicModel, MusicRuntime};
 
 /// A take that ends early is composed once more before it is extended.
@@ -88,15 +89,29 @@ enum Command<'a> {
     seed: Option<u32>,
     graphics_memory: u64,
     cpu_only: bool,
+    threads: u32,
+    mem_saver: bool,
     models: &'a Path,
     output: &'a Path,
   },
+}
+
+/// The graphics card in the hardware summary.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Graphics {
+  pub name: String,
+  pub memory_bytes: u64,
+  pub free_bytes: u64,
+  /// Built into the processor, sharing system memory.
+  pub integrated: bool,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "event", rename_all = "camelCase")]
 enum Event {
   Device { gpu: Option<String> },
+  Graphics { name: Option<String>, #[serde(default)] memory: u64, #[serde(default)] free: u64, #[serde(default)] integrated: bool },
   Progress { value: f32 },
   Done { rate: u32 },
   Error { code: MusicError },
@@ -111,6 +126,8 @@ pub struct Track {
 struct Process {
   child: Child,
   events: Lines<BufReader<ChildStdout>>,
+  /// Held open while the job runs; the engine exits when it closes, as when the app is gone.
+  _stdin: ChildStdin,
 }
 
 impl Process {
@@ -144,7 +161,7 @@ pub struct MusicEngine {
   audio: PathBuf,
   slot: Mutex<Slot>,
   cancel: watch::Sender<u64>,
-  graphics: OnceCell<Option<String>>,
+  graphics: OnceCell<Option<Graphics>>,
 }
 
 /// While held, the engine is stopped and cannot restart.
@@ -173,26 +190,31 @@ impl MusicEngine {
     Suspended(self.slot.lock().await)
   }
 
-  /// Name of the graphics card that makes music, if there is one.
-  pub async fn graphics_name(&self) -> Option<String> {
+  /// The computer's graphics card, if there is one. Asked once per run.
+  pub async fn graphics(&self) -> Option<Graphics> {
     self.graphics.get_or_init(|| self.find_graphics()).await.clone()
   }
 
-  async fn find_graphics(&self) -> Option<String> {
-    let mut process = self.start(&self.program, &Command::Devices).await.ok()?;
-    let event = process.next().await;
-    process.stop().await;
-    match event {
-      Some(Event::Device { gpu }) => gpu,
-      _ => None,
+  async fn find_graphics(&self) -> Option<Graphics> {
+    let mut process = self.start(&self.program, &Command::Devices, Priority::Normal).await.ok()?;
+    let mut found = None;
+    while let Some(event) = process.next().await {
+      if let Event::Graphics { name, memory, free, integrated } = event {
+        found = name.map(|name| Graphics { name, memory_bytes: memory, free_bytes: free, integrated });
+        break;
+      }
     }
+    process.stop().await;
+    found
   }
 
   /// `locate` runs once the engine is reserved and returns the music pack folder.
+  /// `plan` sets the engine's threads, priority and memory saving.
   pub async fn compose<F>(
     &self,
     locate: F,
     request: &Request<'_>,
+    plan: Plan,
     on_progress: impl Fn(f32),
   ) -> Result<Track, MusicError>
   where
@@ -206,20 +228,20 @@ impl MusicEngine {
     };
     let models = locate.await?;
     let raw = request.output.with_extension("raw");
-    let mut job = Job { engine: self, models: &models, raw: &raw, request, on_progress, cancelled };
+    let mut job = Job { engine: self, models: &models, raw: &raw, request, plan, on_progress, cancelled };
     let result = job.run(&mut slot).await;
     let _ = tokio::fs::remove_file(&raw).await;
     result
   }
 
-  async fn start(&self, program: &Path, command: &Command<'_>) -> Result<Process, MusicError> {
-    let mut child = engine::command(program).spawn()?;
+  async fn start(&self, program: &Path, command: &Command<'_>, priority: Priority) -> Result<Process, MusicError> {
+    let mut child = engine::command(program, priority).spawn()?;
     let mut stdin = child.stdin.take().ok_or(MusicError::Engine)?;
     let stdout = child.stdout.take().ok_or(MusicError::Engine)?;
     let mut line = serde_json::to_vec(command).map_err(|_| MusicError::Request)?;
     line.push(b'\n');
     stdin.write_all(&line).await?;
-    Ok(Process { child, events: BufReader::new(stdout).lines() })
+    Ok(Process { child, events: BufReader::new(stdout).lines(), _stdin: stdin })
   }
 }
 
@@ -228,6 +250,7 @@ struct Job<'a, P> {
   models: &'a Path,
   raw: &'a Path,
   request: &'a Request<'a>,
+  plan: Plan,
   on_progress: P,
   cancelled: watch::Receiver<u64>,
 }
@@ -304,6 +327,8 @@ impl<P: Fn(f32)> Job<'_, P> {
         seed,
         graphics_memory: model.graphics_memory,
         cpu_only,
+        threads: self.plan.threads,
+        mem_saver: self.plan.save_graphics_memory,
         models: self.models,
         output: self.raw,
       },
@@ -313,7 +338,7 @@ impl<P: Fn(f32)> Job<'_, P> {
   /// Runs one engine process and returns the sample rate of the raw audio.
   async fn process(&mut self, cpu_only: bool, attempt: u32, used_gpu: &mut bool) -> Result<u32, MusicError> {
     let program = self.engine.program(self.request.model.runtime);
-    let mut process = self.engine.start(program, &self.command(cpu_only, attempt)).await?;
+    let mut process = self.engine.start(program, &self.command(cpu_only, attempt), self.plan.priority).await?;
     (self.on_progress)(0.0);
     let result = loop {
       let event = tokio::select! {
@@ -325,6 +350,8 @@ impl<P: Fn(f32)> Job<'_, P> {
         Some(Event::Progress { value }) => (self.on_progress)(value),
         Some(Event::Done { rate }) => break Ok(rate),
         Some(Event::Error { code }) => break Err(code),
+        // Only the device listing reports the card itself.
+        Some(Event::Graphics { .. }) => {}
         None => {
           log::warn!("music engine stopped unexpectedly");
           break Err(MusicError::Engine);

@@ -5,8 +5,17 @@ use std::process::Stdio;
 
 use tokio::process::Command;
 
+use crate::load::Priority;
+
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+#[cfg(windows)]
+const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
+/// `nice` replaces itself with the engine, so the engine keeps its process.
+#[cfg(unix)]
+const NICE: &str = "/usr/bin/nice";
 
 /// Engines sit beside the app executable.
 pub fn path(name: &str) -> std::io::Result<PathBuf> {
@@ -26,10 +35,27 @@ pub fn path_in(folder: &str, name: &str) -> std::io::Result<PathBuf> {
 }
 
 /// A hidden process that takes requests on stdin and stops with the app.
-pub fn command(program: &Path) -> Command {
+pub fn command(program: &Path, priority: Priority) -> Command {
+  #[cfg(unix)]
+  let mut command = match priority {
+    Priority::Normal => Command::new(program),
+    Priority::BelowNormal | Priority::Low => {
+      let mut nice = Command::new(NICE);
+      nice.args(["-n", if priority == Priority::Low { "19" } else { "10" }]).arg(program);
+      nice
+    }
+  };
+  #[cfg(not(unix))]
   let mut command = Command::new(program);
   command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
   #[cfg(windows)]
-  command.creation_flags(CREATE_NO_WINDOW);
+  command.creation_flags(
+    CREATE_NO_WINDOW
+      | match priority {
+        Priority::Low => IDLE_PRIORITY_CLASS,
+        Priority::BelowNormal => BELOW_NORMAL_PRIORITY_CLASS,
+        Priority::Normal => 0,
+      },
+  );
   command
 }

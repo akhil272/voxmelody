@@ -80,10 +80,14 @@ pub fn check(request: &SpeechRequest) -> Result<(), VoiceError> {
   Ok(())
 }
 
+/// The text that is spoken: the opening alone for a preview.
+pub fn spoken(request: &SpeechRequest) -> &str {
+  if request.preview { preview_text(&request.text) } else { request.text.as_str() }
+}
+
 /// What the job is called in the activity list and the library.
 pub fn title(request: &SpeechRequest) -> String {
-  let text = if request.preview { preview_text(&request.text) } else { request.text.as_str() };
-  names::title(text).unwrap_or_default()
+  names::title(spoken(request)).unwrap_or_default()
 }
 
 /// Speaks a queued request; a finished recording goes to the library.
@@ -99,6 +103,7 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
     (voices::find(model, &request.voice).ok_or(VoiceError::Request)?, None)
   };
   let engine_model = model.voice.as_ref().ok_or(VoiceError::Request)?;
+  let plan = crate::load::current(app);
   let preview = request.preview;
   let text = if preview { preview_text(&request.text) } else { request.text.as_str() };
   let (id, output) = takes.reserve();
@@ -113,12 +118,13 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
     speaker: voice.speaker,
     speed: request.speed,
     pause: request.pause,
-    threads: request.threads,
+    // Advanced keeps its own choice; otherwise the load setting decides.
+    threads: if request.threads == 0 { plan.threads } else { request.threads },
     steps: request.steps,
     reference: reference.as_deref(),
     output: &output,
   };
-  match engine.speak(locate, &request, report).await {
+  match engine.speak(locate, &request, plan, report).await {
     Ok(speech) if preview => {
       takes.keep(id);
       Ok(Take { id, duration_ms: speech.duration_ms, peaks: speech.peaks })
