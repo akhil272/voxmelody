@@ -178,6 +178,11 @@ impl Queue {
     queue
   }
 
+  /// Whether a running job was asked to stop, for jobs that check between steps.
+  pub fn is_cancelling(&self, id: u64) -> bool {
+    self.lock().cancelling.contains(&id)
+  }
+
   fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
     self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
   }

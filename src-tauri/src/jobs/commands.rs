@@ -9,6 +9,8 @@ use super::Submission;
 use crate::mix::commands::{self as mix, MixRequest};
 use crate::music::commands::{self as music, MusicRequest};
 use crate::music::engine::MusicEngine;
+use crate::projects::render::{self as project, ProjectRequest};
+use crate::projects::store::Projects;
 use crate::voice::commands::{self as voice, SpeechRequest};
 use crate::voice::engine::VoiceEngine;
 
@@ -87,6 +89,14 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
       let (title, memory, units) = (music::title(&request), music::memory(&request), f64::from(music::seconds(&request)));
       Ok(Described { kind, lane, title, memory, model: request.model, units })
     }
+    Submission::Project => {
+      let request: ProjectRequest = parse(request)?;
+      let found = app.state::<Projects>().load(&request.project).map_err(|_| REQUEST.to_string())?;
+      let pending = found.out_of_date();
+      let units = pending.iter().map(|(index, _)| found.sentences[*index].text.chars().count()).sum::<usize>() as f64;
+      let (title, model) = (found.title.clone(), found.voice.model.clone());
+      Ok(Described { kind: JobKind::Voice, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model, units })
+    }
     Submission::Mix => {
       let request: MixRequest = parse(request)?;
       mix::check(&request).map_err(code)?;
@@ -97,8 +107,10 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
   }
 }
 
-fn submission(kind: JobKind) -> Submission {
+/// What a stored job asked for; a project render is a voice job with a project in its request.
+fn submission(kind: JobKind, request: &Value) -> Submission {
   match kind {
+    JobKind::Voice if request.get("project").is_some() => Submission::Project,
     JobKind::Preview | JobKind::Voice => Submission::Speech,
     JobKind::Music | JobKind::Song => Submission::Music,
     JobKind::Mix => Submission::Mix,
@@ -111,6 +123,7 @@ async fn run(app: &AppHandle, id: u64, submission: Submission, request: Value) -
   match submission {
     Submission::Speech => voice::render(app, parse(&request)?, report).await.map_err(code),
     Submission::Music => music::render(app, parse(&request)?, report).await.map_err(code),
+    Submission::Project => project::render(app, parse(&request)?, id, report).await.map_err(code),
     // A mix holds no engine, so it is simply dropped when cancelled.
     Submission::Mix => {
       let request = parse(&request)?;
@@ -174,7 +187,7 @@ pub fn stop_all(app: &AppHandle) {
 /// Queues a finished, failed or stopped job again.
 fn again(app: &AppHandle, id: u64) -> Result<u64, String> {
   let (kind, request) = app.state::<Queue>().take(id).ok_or_else(|| REQUEST.to_string())?;
-  submit(app, submission(kind), request)
+  submit(app, submission(kind, &request), request)
 }
 
 /// Seconds a request is expected to take, once its model has run on this computer.

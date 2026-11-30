@@ -1,4 +1,8 @@
 export const MAX_SCRIPT_LENGTH = 10_000;
+/** Milliseconds of quiet before a project saves. */
+export const AUTOSAVE_DELAY = 700;
+/** How many projects Recent lists. */
+export const RECENT_PROJECTS = 10;
 export const DEFAULT_SPEED = 1;
 export const SPEED = { min: 0.5, max: 1.5, step: 0.05 };
 

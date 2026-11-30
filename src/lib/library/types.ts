@@ -15,6 +15,8 @@ export interface Recording {
   available: boolean;
   /** The model that made it; absent for mixes and older recordings. */
   model?: string;
+  /** The voice project whose Current render this is. */
+  project?: string;
 }
 
 export type LibraryFilter = "all" | "voice" | "music" | "mix";

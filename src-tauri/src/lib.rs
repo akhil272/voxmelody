@@ -6,6 +6,7 @@ mod jobs;
 mod library;
 mod load;
 mod mcp;
+mod projects;
 mod mix;
 mod models;
 mod music;
@@ -36,6 +37,7 @@ pub fn run() {
       clones::commands::setup(app.handle())?;
       music::commands::setup(app.handle())?;
       voice::commands::setup(app.handle())?;
+      projects::commands::setup(app.handle())?;
       if !assistant {
         background::setup(app.handle());
       }
@@ -68,6 +70,12 @@ pub fn run() {
       models::commands::system_info,
       voice::commands::list_voices,
       voice::samples::read_voice_sample,
+      projects::commands::open_project,
+      projects::commands::save_project,
+      projects::commands::new_project,
+      projects::commands::rename_project,
+      projects::commands::list_projects,
+      projects::commands::render_project,
       voice::commands::speak,
       music::commands::compose,
       music::commands::graphics_info,

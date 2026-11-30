@@ -13,7 +13,7 @@ use crate::models::manager::ModelManager;
 use crate::models::manifest::{self, Pack, PackKind};
 use crate::takes::{Take, Takes};
 
-const MAX_CHARACTERS: usize = 10_000;
+pub const MAX_CHARACTERS: usize = 10_000;
 const PREVIEW_CHARACTERS: usize = 160;
 const SPEED: std::ops::RangeInclusive<f32> = 0.5..=1.5;
 const PAUSE: std::ops::RangeInclusive<f32> = 1.0..=5.0;
@@ -37,6 +37,12 @@ pub struct SpeechRequest {
   /// A voice sample: kept in the sample cache, never in the library.
   #[serde(default)]
   pub sample: bool,
+}
+
+/// Whether a voice's settings are in range, for a speech request or a project.
+pub fn is_valid_voicing(model: &str, speed: f32, pause: f32, steps: u32) -> bool {
+  let is_voice = manifest::find(model).is_some_and(|pack| pack.voice.is_some());
+  is_voice && SPEED.contains(&speed) && PAUSE.contains(&pause) && steps <= MAX_STEPS
 }
 
 impl SpeechRequest {
@@ -101,29 +107,35 @@ pub fn title(request: &SpeechRequest) -> String {
   names::title(spoken(request)).unwrap_or_default()
 }
 
-/// Speaks a queued request; a finished recording goes to the library.
-pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32)) -> Result<Take, VoiceError> {
-  check(&request)?;
-  let (engine, models, takes, clones) =
-    (app.state::<VoiceEngine>(), app.state::<ModelManager>(), app.state::<Takes>(), app.state::<Clones>());
-  let model = manifest::find(&request.model).ok_or(VoiceError::Request)?;
+/// The voice that speaks a text, as a request or a project sets it.
+pub struct Voicing<'a> {
+  pub model: &'a str,
+  pub voice: &'a str,
+  pub speed: f32,
+  pub pause: f32,
+  /// Zero lets the load setting decide.
+  pub threads: u32,
+  pub steps: u32,
+}
+
+/// Speaks `text` into `output`. True with the speech when it is in a cloned voice.
+pub async fn synthesize(
+  app: &AppHandle,
+  voicing: &Voicing<'_>,
+  text: &str,
+  output: &std::path::Path,
+  report: impl Fn(f32),
+) -> Result<(super::engine::Speech, bool), VoiceError> {
+  let (engine, models, clones) = (app.state::<VoiceEngine>(), app.state::<ModelManager>(), app.state::<Clones>());
+  let model = manifest::find(voicing.model).ok_or(VoiceError::Request)?;
   let (voice, reference) = if voices::can_clone(model) {
-    let clone = clones.find(&request.voice).map_err(|_| VoiceError::Reference)?;
+    let clone = clones.find(voicing.voice).map_err(|_| VoiceError::Reference)?;
     (clone.voice(model), Some(clones.path(&clone)))
   } else {
-    (voices::find(model, &request.voice).ok_or(VoiceError::Request)?, None)
+    (voices::find(model, voicing.voice).ok_or(VoiceError::Request)?, None)
   };
   let engine_model = model.voice.as_ref().ok_or(VoiceError::Request)?;
   let plan = crate::load::current(app);
-  let preview = request.is_preview();
-  let text = spoken(&request);
-  let sample = request.sample.then(|| SampleKey {
-    model: model.id.clone(),
-    voice: voice.id.clone(),
-    speed: request.speed,
-    text: request.text.clone(),
-  });
-  let (id, output) = takes.reserve();
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
   };
@@ -134,17 +146,43 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
     text,
     language: &voice.language,
     speaker: voice.speaker,
-    speed: request.speed,
-    pause: request.pause,
+    speed: voicing.speed,
+    pause: voicing.pause,
     // Advanced keeps its own choice; otherwise the load setting decides.
-    threads: if request.threads == 0 { plan.threads } else { request.threads },
-    steps: request.steps,
+    threads: if voicing.threads == 0 { plan.threads } else { voicing.threads },
+    steps: voicing.steps,
     reference: reference.as_deref(),
     embedding: embedding.as_deref(),
-    output: &output,
+    output,
   };
-  match engine.speak(locate, &request, plan, report).await {
-    Ok(speech) if preview => {
+  let speech = engine.speak(locate, &request, plan, report).await?;
+  Ok((speech, reference.is_some()))
+}
+
+/// Speaks a queued request; a finished recording goes to the library.
+pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32)) -> Result<Take, VoiceError> {
+  check(&request)?;
+  let takes = app.state::<Takes>();
+  let model = manifest::find(&request.model).ok_or(VoiceError::Request)?;
+  let preview = request.is_preview();
+  let text = spoken(&request);
+  let sample = request.sample.then(|| SampleKey {
+    model: model.id.clone(),
+    voice: request.voice.clone(),
+    speed: request.speed,
+    text: request.text.clone(),
+  });
+  let (id, output) = takes.reserve();
+  let voicing = Voicing {
+    model: &request.model,
+    voice: &request.voice,
+    speed: request.speed,
+    pause: request.pause,
+    threads: request.threads,
+    steps: request.steps,
+  };
+  match synthesize(app, &voicing, text, &output, report).await {
+    Ok((speech, _)) if preview => {
       // A sample that cannot be cached still plays; it is rendered again next time.
       if let Some(key) = &sample
         && let Err(error) = app.state::<Samples>().store(key, &output)
@@ -154,15 +192,16 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
       takes.keep(id);
       Ok(Take { id, duration_ms: speech.duration_ms, peaks: speech.peaks })
     }
-    Ok(speech) => {
+    Ok((speech, cloned)) => {
       let finished = library::Finished {
         kind: Kind::Voice,
         title: text,
         source: output.clone(),
         duration_ms: speech.duration_ms,
         peaks: speech.peaks,
-        cloned: reference.is_some(),
+        cloned,
         model: Some(model.id.clone()),
+        project: None,
       };
       library::keep(app, finished).await.map_err(|_| {
         takes.discard(id);

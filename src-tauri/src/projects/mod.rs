@@ -1,0 +1,6 @@
+//! Voice projects: a script that remembers its sentences, their takes and the joined Current render.
+
+pub mod commands;
+pub mod render;
+pub mod split;
+pub mod store;

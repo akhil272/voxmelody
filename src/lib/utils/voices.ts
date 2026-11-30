@@ -1,5 +1,6 @@
 import { ALL_LANGUAGES, COPY, LANGUAGE_LABELS, SAMPLE_FALLBACK, VOICE_SAMPLES } from "#lib/constants.js";
 import type { ModelInfo } from "#lib/models/types.js";
+import type { ProjectStatus, ProjectSummary } from "#lib/projects/types.js";
 import type { Voice, VoiceChoice } from "#lib/voice/types.js";
 import { familyKey } from "./families.js";
 
@@ -106,4 +107,10 @@ export function voiceSections(choices: VoiceChoice[], recent: string[], filter: 
     { id: "all", choices: rest },
   ];
   return sections.filter(({ choices }) => choices.length > 0);
+}
+
+/** What Generate does for a project: everything, the changed sentences, or nothing. */
+export function projectStatus(project: ProjectSummary | null): ProjectStatus {
+  if (!project || project.libraryId === null) return "generate";
+  return project.outOfDate > 0 || project.renderOutOfDate ? "update" : "upToDate";
 }

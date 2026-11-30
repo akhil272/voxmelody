@@ -11,4 +11,6 @@ pub enum Submission {
   Speech,
   Music,
   Mix,
+  /// A voice project's out-of-date sentences and its Current render.
+  Project,
 }
