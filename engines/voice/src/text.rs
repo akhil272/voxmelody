@@ -1,16 +1,6 @@
-/// Abbreviations whose full stop would otherwise end the sentence.
-const ENGLISH_ABBREVIATIONS: [(&str, &str); 10] = [
-  ("Dr.", "Doctor"),
-  ("Mr.", "Mister"),
-  ("Mrs.", "Missus"),
-  ("Ms.", "Miz"),
-  ("Prof.", "Professor"),
-  ("vs.", "versus"),
-  ("etc.", "et cetera"),
-  ("e.g.", "for example"),
-  ("i.e.", "that is"),
-  ("approx.", "approximately"),
-];
+#[path = "../../../shared/abbreviations.rs"]
+mod abbreviations;
+use abbreviations::ENGLISH_ABBREVIATIONS;
 
 pub fn is_english(language: &str) -> bool {
   language == "en" || language.starts_with("en-")

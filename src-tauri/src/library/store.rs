@@ -45,6 +45,9 @@ struct Entry {
   /// The model that made it; absent for mixes and for recordings from before 1.1.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   model: Option<String>,
+  /// The voice project whose Current render this is.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  project: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -70,6 +73,9 @@ pub struct Recording {
   /// The model that made it, when known.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub model: Option<String>,
+  /// The voice project it belongs to, for a Current render.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub project: Option<String>,
 }
 
 pub struct NewRecording<'a> {
@@ -80,6 +86,7 @@ pub struct NewRecording<'a> {
   pub peaks: Vec<f32>,
   pub cloned: bool,
   pub model: Option<String>,
+  pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -169,6 +176,7 @@ impl Library {
       created_ms: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64),
       cloned: new.cloned,
       model: new.model,
+      project: new.project,
     };
     index.next_id = entry.id + 1;
     index.entries.push(entry.clone());
@@ -212,15 +220,37 @@ impl Library {
     self.save(&index)
   }
 
-  /// Deletes the recording and its file. A missing file is not an error.
-  pub fn delete(&self, id: u64) -> Result<(), LibraryError> {
+  /// Replaces a recording's audio in place, keeping its id and file name, as a project's
+  /// Current render does when its sentences change. `Missing` when it is gone.
+  pub fn replace(&self, id: u64, new: NewRecording) -> Result<Recording, LibraryError> {
+    let title = names::title(new.title).unwrap_or_else(|| "VoxMelody".into());
     let _lock = self.lock()?;
     let mut index = self.load()?;
-    if let Some(path) = self.locate(find(&index, id)?) {
-      fs::remove_file(path)?;
-    }
-    index.entries.retain(|entry| entry.id != id);
-    self.save(&index)
+    let path = self.locate(find(&index, id)?).ok_or(LibraryError::Missing)?;
+    let temporary = path.with_extension("part");
+    fs::copy(new.source, &temporary)?;
+    fs::rename(&temporary, &path)?;
+    let entry = find_mut(&mut index, id)?;
+    entry.path = path;
+    entry.fingerprint = Fingerprint::of(&entry.path)?;
+    entry.title = title;
+    entry.duration_ms = new.duration_ms;
+    entry.peaks = new.peaks;
+    entry.cloned = new.cloned;
+    entry.model = new.model;
+    entry.project = new.project;
+    entry.created_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64);
+    let recording = self.recording(entry);
+    self.save(&index)?;
+    let _ = fs::remove_file(new.source);
+    Ok(recording)
+  }
+
+  /// The projects of these recordings, for deleting them together.
+  pub fn projects_of(&self, ids: &[u64]) -> Result<Vec<String>, LibraryError> {
+    let _lock = self.lock()?;
+    let index = self.load()?;
+    Ok(index.entries.iter().filter(|entry| ids.contains(&entry.id)).filter_map(|entry| entry.project.clone()).collect())
   }
 
   /// Deletes several recordings and their files in one go. Each file that cannot be
@@ -271,6 +301,7 @@ impl Library {
       cloned: entry.cloned,
       available: self.is_available(entry),
       model: entry.model.clone(),
+      project: entry.project.clone(),
     }
   }
 

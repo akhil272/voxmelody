@@ -16,12 +16,12 @@
   let { children }: LayoutProps = $props();
 
   onMount(() => {
-    void preferences.init();
+    // The studio opens the last project, which sets the model, once preferences are read.
+    void preferences.init().then(() => voice.init());
     void models.init();
     void library.init();
     void jobs.init();
     if (isTauri()) void setBackgroundCopy();
-    void voice.init();
   });
 </script>
 

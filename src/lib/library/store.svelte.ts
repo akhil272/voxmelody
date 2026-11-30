@@ -4,6 +4,8 @@ import { music } from "#lib/music/store.svelte.js";
 import { toLibraryError } from "#lib/utils.js";
 import { voice } from "#lib/voice/store.svelte.js";
 import * as api from "./api.js";
+import * as projects from "#lib/projects/api.js";
+import type { ProjectSummary } from "#lib/projects/types.js";
 import type { LibraryError, Recording, SaveFolder } from "./types.js";
 
 /** Something that happened to one recording. */
@@ -21,6 +23,8 @@ class LibraryStore {
   loadError = $state<LibraryError | null>(null);
   saveFolder = $state<SaveFolder | null>(null);
   saveFolderError = $state<LibraryError | null>(null);
+  /** Voice projects by id, for their cards. */
+  projects = $state<Record<string, ProjectSummary>>({});
 
   voices = $derived(this.recordings.filter(({ kind, available }) => kind === "voice" && available));
   tracks = $derived(this.recordings.filter(({ kind, available }) => kind === "music" && available));
@@ -36,6 +40,8 @@ class LibraryStore {
     try {
       this.recordings = await api.listRecordings();
       this.loadError = null;
+      const list = await projects.listProjects().catch(() => []);
+      this.projects = Object.fromEntries(list.map((project) => [project.id, project]));
     } catch (error) {
       this.loadError = toLibraryError(error);
     }

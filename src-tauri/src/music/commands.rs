@@ -123,6 +123,7 @@ pub async fn render(app: &AppHandle, request: MusicRequest, report: impl Fn(f32)
         peaks: track.peaks,
         cloned: false,
         model: Some(pack.id.clone()),
+        project: None,
       };
       library::keep(app, finished).await.map_err(|_| {
         takes.discard(id);

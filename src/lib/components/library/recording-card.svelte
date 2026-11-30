@@ -1,5 +1,7 @@
 <script lang="ts">
   import DownloadIcon from "@lucide/svelte/icons/download";
+  import FileTextIcon from "@lucide/svelte/icons/file-text";
+  import { goto } from "$app/navigation";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlayIcon from "@lucide/svelte/icons/play";
   import TrashIcon from "@lucide/svelte/icons/trash-2";
@@ -11,11 +13,12 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { Checkbox } from "#lib/components/ui/checkbox/index.js";
-  import { COPY, RECORDING_UI } from "#lib/constants.js";
+  import { COPY, RECORDING_UI, ROUTES } from "#lib/constants.js";
   import { library } from "#lib/library/store.svelte.js";
   import type { Recording } from "#lib/library/types.js";
   import { models } from "#lib/models/store.svelte.js";
   import { formatDate, formatTime, recordingModel } from "#lib/utils.js";
+  import { voice } from "#lib/voice/store.svelte.js";
 
   interface Props {
     recording: Recording;
@@ -36,6 +39,13 @@
   const url = $derived(library.playing?.id === id ? library.playing.value : null);
   const error = $derived(library.error?.id === id ? library.error.value : null);
   const model = $derived(recordingModel(models.catalog, recording));
+  const project = $derived(recording.project ? library.projects[recording.project] : undefined);
+
+  async function openProject() {
+    if (!recording.project) return;
+    await voice.openProject(recording.project);
+    await goto(ROUTES.voice);
+  }
   const details = $derived(
     copy.details(ui.title, formatTime(recording.durationMs / 1000), formatDate(recording.createdMs)),
   );
@@ -74,6 +84,7 @@
       {/if}
       <p class="truncate text-sm text-muted-foreground tabular-nums">{details}</p>
     </div>
+    {#if project?.renderOutOfDate}<Badge tone="warning">{copy.outOfDate}</Badge>{/if}
     {#if model}<span title={copy.madeWith(model)}><Badge>{model}</Badge></span>{/if}
     {#if recording.cloned}<Badge>{copy.cloned}</Badge>{/if}
     {#if !recording.available}
@@ -83,6 +94,11 @@
       <Badge tone="success">{COPY.clip.exported}</Badge>
     {/if}
     <div class={["flex shrink-0", selecting && "invisible"]}>
+      {#if project}
+        <Button variant="ghost" size="icon" aria-label={copy.openProject} title={copy.openProject} onclick={openProject}>
+          <FileTextIcon />
+        </Button>
+      {/if}
       {#if recording.available}
         <Button variant="ghost" size="icon" aria-label={copy.export} title={copy.export} onclick={() => library.export(recording)}>
           <DownloadIcon />
@@ -106,8 +122,8 @@
 
 <AlertDialog
   bind:open={confirming}
-  title={copy.deleteTitle}
-  description={copy.deleteDescription}
+  title={project ? copy.deleteProjectTitle : copy.deleteTitle}
+  description={project ? copy.deleteProjectDescription : copy.deleteDescription}
   confirm={copy.delete}
   cancel={copy.keep}
   onconfirm={() => {

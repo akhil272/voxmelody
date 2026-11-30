@@ -49,21 +49,46 @@ pub struct Finished<'a> {
   pub cloned: bool,
   /// The model that made it; none for a mix.
   pub model: Option<String>,
+  /// The project whose Current render it is.
+  pub project: Option<String>,
 }
 
 /// Keeps a finished take for good.
 pub async fn keep(app: &AppHandle, finished: Finished<'_>) -> Result<Take, LibraryError> {
-  let Finished { kind, source, duration_ms, peaks, cloned, model, .. } = finished;
+  let Finished { kind, source, duration_ms, peaks, cloned, model, project, .. } = finished;
   let title = finished.title.to_string();
   let recording = run(&app.state::<Library>(), move |library| {
     if cloned {
       wav::add_comment(&source, CLONED_COMMENT)?;
     }
-    library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model })
+    library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model, project })
   })
   .await?;
   let _ = app.emit(CHANGED_EVENT, ());
   Ok(Take { id: recording.id, duration_ms: recording.duration_ms, peaks: recording.peaks })
+}
+
+/// Puts a project's Current render in the library: in place of `current` when it is still there.
+pub async fn keep_current(app: &AppHandle, current: Option<u64>, finished: Finished<'_>) -> Result<Take, LibraryError> {
+  let Some(id) = current else { return keep(app, finished).await };
+  let Finished { kind, source, duration_ms, peaks, cloned, model, project, .. } = finished;
+  let title = finished.title.to_string();
+  let replaced = run(&app.state::<Library>(), move |library| {
+    if cloned {
+      wav::add_comment(&source, CLONED_COMMENT)?;
+    }
+    let new = NewRecording { kind, title: &title, source: &source, duration_ms, peaks: peaks.clone(), cloned, model: model.clone(), project: project.clone() };
+    match library.replace(id, new) {
+      // The card was deleted on its own; the render becomes a new one.
+      Err(LibraryError::Missing) => {
+        library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model, project })
+      }
+      result => result,
+    }
+  })
+  .await?;
+  let _ = app.emit(CHANGED_EVENT, ());
+  Ok(Take { id: replaced.id, duration_ms: replaced.duration_ms, peaks: replaced.peaks })
 }
 
 /// Waits for a system dialog. `None` when the user closes it.
@@ -91,18 +116,38 @@ pub async fn read_recording(library: State<'_, Library>, id: u64) -> Result<Resp
 }
 
 #[tauri::command]
-pub async fn rename_recording(library: State<'_, Library>, id: u64, title: String) -> Result<(), LibraryError> {
-  run(&library, move |library| library.rename(id, &title)).await
+pub async fn rename_recording(
+  app: AppHandle,
+  library: State<'_, Library>,
+  id: u64,
+  title: String,
+) -> Result<(), LibraryError> {
+  let name = title.clone();
+  run(&library, move |library| library.rename(id, &name)).await?;
+  // A project's card and the project share one title.
+  for project in run(&library, move |library| library.projects_of(&[id])).await? {
+    crate::projects::commands::rename_with(&app, &project, &title);
+  }
+  Ok(())
 }
 
 #[tauri::command]
-pub async fn delete_recording(library: State<'_, Library>, id: u64) -> Result<(), LibraryError> {
-  run(&library, move |library| library.delete(id)).await
+pub async fn delete_recording(app: AppHandle, library: State<'_, Library>, id: u64) -> Result<(), LibraryError> {
+  delete(&app, &library, vec![id]).await
+}
+
+/// Deleting a project's card deletes the project and its takes too.
+async fn delete(app: &AppHandle, library: &Library, ids: Vec<u64>) -> Result<(), LibraryError> {
+  let listed = ids.clone();
+  let projects = run(library, move |library| library.projects_of(&listed)).await?;
+  let result = run(library, move |library| library.delete_many(&ids)).await;
+  crate::projects::commands::delete_with(app, &projects);
+  result
 }
 
 #[tauri::command]
-pub async fn delete_recordings(library: State<'_, Library>, ids: Vec<u64>) -> Result<(), LibraryError> {
-  run(&library, move |library| library.delete_many(&ids)).await
+pub async fn delete_recordings(app: AppHandle, library: State<'_, Library>, ids: Vec<u64>) -> Result<(), LibraryError> {
+  delete(&app, &library, ids).await
 }
 
 /// Returns false when the user closes the save dialog.

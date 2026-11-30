@@ -22,6 +22,7 @@ export {
   closestVoice,
   describeVoice,
   languageLabel,
+  projectStatus,
   sampleText,
   summariseLanguages,
   toLanguageOptions,

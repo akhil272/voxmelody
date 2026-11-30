@@ -22,6 +22,7 @@
   // Only recordings on screen count, so a filter never hides what Delete removes.
   const chosen = $derived(shown.filter(({ id }) => selected.has(id)).map(({ id }) => id));
   const allChosen = $derived(shown.length > 0 && chosen.length === shown.length);
+  const withProjects = $derived(shown.some(({ id, project }) => project && selected.has(id)));
 
   onMount(() => {
     void library.refresh();
@@ -99,7 +100,7 @@
 <AlertDialog
   bind:open={confirming}
   title={copy.deleteManyTitle(chosen.length)}
-  description={copy.deleteDescription}
+  description={withProjects ? copy.deleteManyProjectsDescription : copy.deleteDescription}
   confirm={copy.delete}
   cancel={copy.keep}
   onconfirm={() => void deleteChosen()}
