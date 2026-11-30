@@ -13,6 +13,7 @@ class PreferenceStore {
     keepAwake: false,
     load: "auto",
     avoidGraphics: false,
+    variants: {},
   });
 
   advanced = $derived(this.#values.advanced);
@@ -53,13 +54,28 @@ class PreferenceStore {
     this.#change(kind === "voice" ? { voiceModel: id } : { musicModel: id });
   }
 
-  isFavourite(id: string) {
-    return this.#values.favourites.includes(id);
+  /** `aliases` are older ids for the same model, such as one size of a family. */
+  isFavourite(id: string, aliases: string[] = []) {
+    return [id, ...aliases].some((item) => this.#values.favourites.includes(item));
   }
 
-  toggleFavourite(id: string) {
+  toggleFavourite(id: string, aliases: string[] = []) {
     const { favourites } = this.#values;
-    this.#change({ favourites: this.isFavourite(id) ? favourites.filter((item) => item !== id) : [...favourites, id] });
+    const ids = [id, ...aliases];
+    const next = this.isFavourite(id, aliases) ? favourites.filter((item) => !ids.includes(item)) : [...favourites, id];
+    this.#change({ favourites: next });
+  }
+
+  /** The chosen size of a family, if one was chosen. */
+  variant(family: string): string | undefined {
+    return this.#values.variants[family];
+  }
+
+  /** Chooses a family's size. `follow` moves the studio to it, when the studio uses that family. */
+  setVariant(kind: ModelKind, family: string, id: string, follow: boolean) {
+    const variants = { ...this.#values.variants, [family]: id };
+    const model = kind === "voice" ? { voiceModel: id } : { musicModel: id };
+    this.#change(follow ? { variants, ...model } : { variants });
   }
 
   #change(values: Partial<Preferences>) {

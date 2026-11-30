@@ -92,6 +92,13 @@ pub struct PackInfo {
   pub recommended_memory: u64,
   #[serde(default)]
   pub runs_on: RunsOn,
+  /// Packs of one family differ only in size; the page shows them as one model.
+  #[serde(default)]
+  pub family: Option<String>,
+  #[serde(default)]
+  pub variant: Option<String>,
+  #[serde(default)]
+  pub variant_order: Option<u32>,
   pub voice: Option<VoiceModel>,
   pub music: Option<MusicModel>,
 }

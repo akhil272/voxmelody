@@ -276,6 +276,9 @@
     {
       "id": "kitten-mini",
       "kind": "voice",
+      "family": "kitten",
+      "variant": "mini",
+      "variantOrder": 2,
       "name": "Kitten Mini 0.8",
       "author": "KittenML",
       "released": "2026-02-19",
@@ -387,6 +390,9 @@
     {
       "id": "kitten-micro",
       "kind": "voice",
+      "family": "kitten",
+      "variant": "micro",
+      "variantOrder": 1,
       "name": "Kitten Micro 0.8",
       "author": "KittenML",
       "released": "2026-02-19",
@@ -498,6 +504,9 @@
     {
       "id": "kitten-nano",
       "kind": "voice",
+      "family": "kitten",
+      "variant": "nano",
+      "variantOrder": 0,
       "name": "Kitten Nano 0.8",
       "author": "KittenML",
       "released": "2026-02-19",
