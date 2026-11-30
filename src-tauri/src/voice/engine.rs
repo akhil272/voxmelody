@@ -121,6 +121,15 @@ impl VoiceEngine {
     Suspended(slot)
   }
 
+  /// Unloads the model when no request is using it, to make room for a larger job.
+  /// Returns whether a loaded engine was stopped.
+  pub async fn release_idle(&self) -> bool {
+    let Ok(mut slot) = self.slot.try_lock() else { return false };
+    let loaded = slot.process.is_some();
+    stop(&mut slot).await;
+    loaded
+  }
+
   /// `locate` runs once the engine is reserved and returns the voice pack folder.
   /// `plan` sets the engine's priority and how long it stays loaded.
   pub async fn speak<F>(

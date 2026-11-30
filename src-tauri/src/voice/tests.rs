@@ -82,6 +82,16 @@ async fn cancels_running_and_queued_requests() {
   assert!(engine.speak(async { Ok(pack.clone()) }, &request("After.", &second), plan(), |_| {}).await.is_ok());
 }
 
+#[tokio::test]
+async fn releases_only_an_idle_engine() {
+  let dir = tempfile::tempdir().unwrap();
+  let engine = VoiceEngine::new(dir.path().join("nope.exe"), dir.path().join("nope.exe"));
+  assert!(!engine.release_idle().await);
+  let busy = engine.slot.lock().await;
+  assert!(!engine.release_idle().await);
+  drop(busy);
+}
+
 #[test]
 fn keeps_the_natural_pace_at_normal_speed() {
   assert_eq!(speaking_rate(1.0), 0.0);

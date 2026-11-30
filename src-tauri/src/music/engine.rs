@@ -75,6 +75,8 @@ enum Command<'a> {
     dit: &'a str,
     graphics_memory: u64,
     cpu_only: bool,
+    /// Plans on the processor and makes the sound on the card: about 1 GB less graphics memory, but slower.
+    planner_on_processor: bool,
     models: &'a Path,
     output: &'a Path,
   },
@@ -315,6 +317,7 @@ impl<P: Fn(f32)> Job<'_, P> {
         dit: &model.dit,
         graphics_memory: model.graphics_memory,
         cpu_only,
+        planner_on_processor: self.plan.save_graphics_memory,
         models: self.models,
         output: self.raw,
       },
