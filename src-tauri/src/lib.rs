@@ -1,11 +1,14 @@
 mod audio;
+mod background;
 mod clones;
 mod engine;
+mod jobs;
 mod library;
 mod mcp;
 mod mix;
 mod models;
 mod music;
+mod power;
 mod preferences;
 mod takes;
 mod voice;
@@ -20,6 +23,7 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_notification::init())
     .setup(move |app| {
       // The log uses stdout, which belongs to the assistant.
       if cfg!(debug_assertions) && !assistant {
@@ -31,6 +35,10 @@ pub fn run() {
       clones::commands::setup(app.handle())?;
       music::commands::setup(app.handle())?;
       voice::commands::setup(app.handle())?;
+      if !assistant {
+        background::setup(app.handle());
+      }
+      jobs::commands::setup(app.handle(), !assistant)?;
       if assistant {
         #[cfg(target_os = "macos")]
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -38,7 +46,14 @@ pub fn run() {
       }
       Ok(())
     })
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        background::on_close(window, api);
+      }
+    })
     .invoke_handler(tauri::generate_handler![
+      background::set_background_copy,
+      background::close_window,
       preferences::read_preferences,
       preferences::save_preferences,
       models::commands::list_models,
@@ -52,11 +67,14 @@ pub fn run() {
       models::commands::system_info,
       voice::commands::list_voices,
       voice::commands::speak,
-      voice::commands::cancel_speech,
       music::commands::compose,
-      music::commands::cancel_music,
       music::commands::graphics_name,
       mix::commands::create_mix,
+      jobs::commands::list_jobs,
+      jobs::commands::cancel_job,
+      jobs::commands::retry_job,
+      jobs::commands::resume_jobs,
+      jobs::commands::discard_jobs,
       clones::commands::list_clones,
       clones::commands::check_sample,
       clones::commands::read_sample,
@@ -77,6 +95,11 @@ pub fn run() {
       library::commands::change_save_folder,
       library::commands::restore_save_folder,
     ])
-    .run(context)
-    .expect("error while building tauri application");
+    .build(context)
+    .expect("error while building tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        background::on_exit(app);
+      }
+    });
 }

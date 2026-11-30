@@ -23,6 +23,8 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | llama.cpp tokenizer code, as bundled with audio.cpp | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/llama_tokenizer |
 | Microsoft OpenMP runtime (`vcomp140.dll`, Windows) | Microsoft Visual C++ redistributable | https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
+| Tauri tray icon support (tray-icon, muda) | MIT or Apache-2.0 | https://github.com/tauri-apps/tray-icon, https://github.com/tauri-apps/muda |
+| Tauri notification plugin (notify-rust, tauri-winrt-notification, mac-notification-sys) | MIT or Apache-2.0 | https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/notification |
 | Svelte | MIT | https://github.com/sveltejs/svelte |
 | shadcn-svelte, Bits UI | MIT | https://github.com/huntabyte/shadcn-svelte |
 | Lucide | ISC | https://github.com/lucide-icons/lucide |

@@ -15,6 +15,16 @@ pub enum PreferenceError {
   Storage,
 }
 
+/// What closing the window does while something renders.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CloseAction {
+  #[default]
+  Ask,
+  Background,
+  Quit,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
@@ -22,6 +32,9 @@ pub struct Preferences {
   voice_model: String,
   music_model: String,
   favourites: Vec<String>,
+  pub close_action: CloseAction,
+  /// Keeps the system from sleeping while a job runs.
+  pub keep_awake: bool,
 }
 
 fn dir(app: &AppHandle) -> Result<PathBuf, PreferenceError> {
@@ -38,9 +51,14 @@ fn store(dir: &Path, preferences: &Preferences) -> std::io::Result<()> {
   std::fs::rename(dir.join(TEMPORARY), dir.join(FILE))
 }
 
+/// The saved preferences, or the defaults when there are none.
+pub fn read(app: &AppHandle) -> Preferences {
+  dir(app).map(|dir| load(&dir)).unwrap_or_default()
+}
+
 /// The chosen model of one kind; empty when none was chosen.
 pub fn model(app: &AppHandle, kind: PackKind) -> String {
-  let preferences = dir(app).map(|dir| load(&dir)).unwrap_or_default();
+  let preferences = read(app);
   match kind {
     PackKind::Voice => preferences.voice_model,
     PackKind::Music => preferences.music_model,
@@ -57,7 +75,9 @@ pub fn save_preferences(app: AppHandle, preferences: Preferences) -> Result<(), 
   store(&dir(&app)?, &preferences).map_err(|error| {
     log::warn!("preferences not saved: {error}");
     PreferenceError::Storage
-  })
+  })?;
+  crate::background::refresh(&app);
+  Ok(())
 }
 
 #[cfg(test)]

@@ -20,5 +20,6 @@ export { formatDate, formatMonth, formatTime } from "./utils/time.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
+export { isActiveJob, isDoneJob, jobsProgress, mergeJob } from "./utils/jobs.js";
 export { waveBand, waveformHeights, wavePath } from "./utils/wave.js";
 export type { WithElementRef, WithoutChild, WithoutChildren, WithoutChildrenOrChild } from "./utils/types.js";

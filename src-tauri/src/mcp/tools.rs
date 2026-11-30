@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
+use crate::jobs::Submission;
 use crate::library::store::{Library, Recording};
 use crate::mix::commands::MixRequest;
 use crate::models::manager::{ModelManager, PackState};
@@ -115,14 +116,20 @@ fn explain(code: impl Serialize) -> String {
 }
 
 /// Fills in what the assistant left out. Only documented arguments count, and
-/// their values are checked by the same commands the app uses.
-fn arguments<T: DeserializeOwned>(tool: &str, mut defaults: Value, given: Value) -> Result<T, String> {
+/// their values are checked by the same commands the app uses. Returns the request for `T`.
+fn arguments<T: DeserializeOwned>(tool: &str, mut defaults: Value, given: Value) -> Result<Value, String> {
   let documented = definitions().into_iter().find(|definition| definition["name"] == tool).unwrap_or_default();
   let is_documented = |name: &str| documented["inputSchema"]["properties"].get(name).is_some();
   if let (Some(values), Value::Object(given)) = (defaults.as_object_mut(), given) {
     values.extend(given.into_iter().filter(|(name, value)| is_documented(name) && !value.is_null()));
   }
-  serde_json::from_value(defaults).map_err(|error| format!("Check the arguments: {error}"))
+  serde_json::from_value::<T>(defaults.clone()).map_err(|error| format!("Check the arguments: {error}"))?;
+  Ok(defaults)
+}
+
+/// Runs through the same queue as the app's studios.
+async fn render(app: &AppHandle, submission: Submission, request: Value) -> Result<Take, String> {
+  crate::jobs::commands::render(app, submission, request).await.map_err(explain)
 }
 
 async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
@@ -165,9 +172,8 @@ async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
   let defaults = json!({
     "text": "", "model": model.id, "voice": voice, "speed": 1, "preview": false, "pause": 1, "threads": 0, "steps": 0
   });
-  let request: SpeechRequest = arguments(SPEECH, defaults, given)?;
-  let take = crate::voice::commands::speak(app.clone(), app.state(), app.state(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let request = arguments::<SpeechRequest>(SPEECH, defaults, given)?;
+  saved(app, render(app, Submission::Speech, request).await?)
 }
 
 async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, String> {
@@ -184,15 +190,13 @@ async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, S
     "model": model.id, "prompt": "", "seconds": seconds, "song": song, "bpm": 0, "key": "",
     "options": { "seed": null, "steps": 0, "guidance": 0, "creativity": 0, "cpuOnly": false }
   });
-  let request: MusicRequest = arguments(tool, defaults, given)?;
-  let take = crate::music::commands::compose(app.clone(), app.state(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let request = arguments::<MusicRequest>(tool, defaults, given)?;
+  saved(app, render(app, Submission::Music, request).await?)
 }
 
 async fn mix(app: &AppHandle, given: Value) -> Result<Value, String> {
-  let request: MixRequest = arguments(MIX, json!({ "volume": 0.5, "intro": 2, "outro": 3 }), given)?;
-  let take = crate::mix::commands::create_mix(app.clone(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let request = arguments::<MixRequest>(MIX, json!({ "volume": 0.5, "intro": 2, "outro": 3 }), given)?;
+  saved(app, render(app, Submission::Mix, request).await?)
 }
 
 fn recordings(app: &AppHandle) -> Result<Value, String> {
@@ -235,7 +239,8 @@ mod tests {
     let defaults = json!({
       "text": "", "model": "m", "voice": "v", "speed": 1, "preview": false, "pause": 1, "threads": 0, "steps": 0
     });
-    let request: SpeechRequest = arguments(SPEECH, defaults, given).unwrap();
+    let request = arguments::<SpeechRequest>(SPEECH, defaults, given).unwrap();
+    let request: SpeechRequest = serde_json::from_value(request).unwrap();
     assert!(!request.preview && request.text == "Hi");
   }
 

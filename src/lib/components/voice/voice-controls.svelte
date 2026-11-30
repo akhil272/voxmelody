@@ -14,7 +14,7 @@
   import { voice } from "#lib/voice/store.svelte.js";
 
   const copy = COPY.voice;
-  const busy = $derived(voice.activity !== "idle");
+  const busy = $derived(voice.previewing);
   const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
   const languages = $derived(toLanguageOptions(voice.available));
   const voices = $derived(

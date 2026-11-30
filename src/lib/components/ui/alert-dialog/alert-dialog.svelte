@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AlertDialog as Primitive } from "bits-ui";
+  import type { Snippet } from "svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.js";
 
   interface Props {
@@ -9,9 +10,24 @@
     confirm: string;
     cancel: string;
     onconfirm: () => void;
+    /** Runs when the cancel button is chosen, not when the dialog is dismissed. */
+    oncancel?: () => void;
+    /** Destructive for actions that remove something. */
+    tone?: "destructive" | "default";
+    children?: Snippet;
   }
 
-  let { open = $bindable(), title, description, confirm, cancel, onconfirm }: Props = $props();
+  let {
+    open = $bindable(),
+    title,
+    description,
+    confirm,
+    cancel,
+    onconfirm,
+    oncancel,
+    tone = "destructive",
+    children,
+  }: Props = $props();
 </script>
 
 <Primitive.Root bind:open>
@@ -23,9 +39,10 @@
     >
       <Primitive.Title class="font-heading text-lg font-semibold">{title}</Primitive.Title>
       <Primitive.Description class="text-sm text-muted-foreground">{description}</Primitive.Description>
+      {@render children?.()}
       <div class="mt-4 flex justify-end gap-2">
-        <Primitive.Cancel class={buttonVariants({ variant: "outline" })}>{cancel}</Primitive.Cancel>
-        <Primitive.Action class={buttonVariants({ variant: "destructive" })} onclick={onconfirm}>
+        <Primitive.Cancel class={buttonVariants({ variant: "outline" })} onclick={oncancel}>{cancel}</Primitive.Cancel>
+        <Primitive.Action class={buttonVariants({ variant: tone })} onclick={onconfirm}>
           {confirm}
         </Primitive.Action>
       </div>

@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import MixControls from "#lib/components/mix/mix-controls.svelte";
   import MixSources from "#lib/components/mix/mix-sources.svelte";
+  import RenderBar from "#lib/components/activity/render-bar.svelte";
   import ClipCard from "#lib/components/shared/clip-card.svelte";
   import EmptyPage from "#lib/components/shared/empty-page.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
@@ -28,6 +29,7 @@
       <MixControls {voice} {music} />
     </div>
     <ClipCard clip={mix.clip} exported={mix.exported} onexport={() => mix.export()} />
+    <RenderBar />
   </div>
 {:else if library.loadError}
   <p role="alert" class="p-8 text-sm text-destructive">{COPY.library.errors[library.loadError]}</p>

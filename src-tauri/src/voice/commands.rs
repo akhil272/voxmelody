@@ -1,17 +1,17 @@
 use serde::Deserialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::engine::{Request, VoiceEngine};
 use super::error::VoiceError;
 use super::voices::{self, Voice};
 use crate::clones::store::Clones;
 use crate::library::commands as library;
+use crate::library::names;
 use crate::library::store::Kind;
 use crate::models::manager::ModelManager;
 use crate::models::manifest::{self, Pack, PackKind};
 use crate::takes::{Take, Takes};
 
-const PROGRESS_EVENT: &str = "voice://progress";
 const MAX_CHARACTERS: usize = 10_000;
 const PREVIEW_CHARACTERS: usize = 160;
 const SPEED: std::ops::RangeInclusive<f32> = 0.5..=1.5;
@@ -68,19 +68,30 @@ pub fn list_voices(clones: State<'_, Clones>) -> Vec<Voice> {
   manifest::packs().iter().flat_map(of).collect()
 }
 
-#[tauri::command]
-pub async fn speak(
-  app: AppHandle,
-  engine: State<'_, VoiceEngine>,
-  models: State<'_, ModelManager>,
-  takes: State<'_, Takes>,
-  clones: State<'_, Clones>,
-  request: SpeechRequest,
-) -> Result<Take, VoiceError> {
+/// Refuses a request before it is queued.
+pub fn check(request: &SpeechRequest) -> Result<(), VoiceError> {
   let model = manifest::find(&request.model).ok_or(VoiceError::Request)?;
-  if !request.is_valid() {
+  if !request.is_valid() || model.voice.is_none() {
     return Err(VoiceError::Request);
   }
+  if request.text.chars().count() > MAX_CHARACTERS {
+    return Err(VoiceError::TooLong);
+  }
+  Ok(())
+}
+
+/// What the job is called in the activity list and the library.
+pub fn title(request: &SpeechRequest) -> String {
+  let text = if request.preview { preview_text(&request.text) } else { request.text.as_str() };
+  names::title(text).unwrap_or_default()
+}
+
+/// Speaks a queued request; a finished recording goes to the library.
+pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32)) -> Result<Take, VoiceError> {
+  check(&request)?;
+  let (engine, models, takes, clones) =
+    (app.state::<VoiceEngine>(), app.state::<ModelManager>(), app.state::<Takes>(), app.state::<Clones>());
+  let model = manifest::find(&request.model).ok_or(VoiceError::Request)?;
   let (voice, reference) = if voices::can_clone(model) {
     let clone = clones.find(&request.voice).map_err(|_| VoiceError::Reference)?;
     (clone.voice(model), Some(clones.path(&clone)))
@@ -88,9 +99,6 @@ pub async fn speak(
     (voices::find(model, &request.voice).ok_or(VoiceError::Request)?, None)
   };
   let engine_model = model.voice.as_ref().ok_or(VoiceError::Request)?;
-  if request.text.chars().count() > MAX_CHARACTERS {
-    return Err(VoiceError::TooLong);
-  }
   let preview = request.preview;
   let text = if preview { preview_text(&request.text) } else { request.text.as_str() };
   let (id, output) = takes.reserve();
@@ -110,9 +118,6 @@ pub async fn speak(
     reference: reference.as_deref(),
     output: &output,
   };
-  let report = |value: f32| {
-    let _ = app.emit(PROGRESS_EVENT, value);
-  };
   match engine.speak(locate, &request, report).await {
     Ok(speech) if preview => {
       takes.keep(id);
@@ -127,7 +132,7 @@ pub async fn speak(
         peaks: speech.peaks,
         cloned: reference.is_some(),
       };
-      library::keep(&app, finished).await.map_err(|_| {
+      library::keep(app, finished).await.map_err(|_| {
         takes.discard(id);
         VoiceError::Output
       })
@@ -139,9 +144,10 @@ pub async fn speak(
   }
 }
 
+/// Queues speech and returns the job.
 #[tauri::command]
-pub fn cancel_speech(engine: State<'_, VoiceEngine>) {
-  engine.cancel();
+pub fn speak(app: AppHandle, request: serde_json::Value) -> Result<u64, String> {
+  crate::jobs::commands::submit(&app, crate::jobs::Submission::Speech, request)
 }
 
 #[cfg(test)]

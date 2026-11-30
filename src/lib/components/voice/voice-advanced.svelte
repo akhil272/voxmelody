@@ -6,7 +6,7 @@
   import { voice } from "#lib/voice/store.svelte.js";
 
   const copy = COPY.voice;
-  const busy = $derived(voice.activity !== "idle");
+  const busy = $derived(voice.previewing);
   const threads = $derived({ min: AUTO, max: models.system?.cpuThreads ?? 1, step: 1 });
   // Each model family has its own controls.
   const supertonic = $derived(models.selected("voice")?.voice?.family === "supertonic");

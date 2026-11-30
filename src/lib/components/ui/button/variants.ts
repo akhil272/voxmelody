@@ -15,6 +15,7 @@ export const buttonVariants = tv({
     size: {
       default: "h-10 gap-2 px-4 text-sm",
       lg: "h-11 gap-3 px-5 text-sm",
+      sm: "h-8 gap-1.5 px-3 text-xs",
       inline: "gap-1.5 text-xs",
       icon: "size-9",
       round: "size-11 rounded-full",

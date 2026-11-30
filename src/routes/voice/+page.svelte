@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RenderBar from "#lib/components/activity/render-bar.svelte";
   import ClipCard from "#lib/components/shared/clip-card.svelte";
   import PageHeader from "#lib/components/shared/page-header.svelte";
   import StudioPage from "#lib/components/shared/studio-page.svelte";
@@ -23,5 +24,6 @@
       <VoiceControls />
     </div>
     <ClipCard clip={voice.clip} exported={voice.exported} onexport={() => voice.export()} />
+    <RenderBar job={voice.job} label={COPY.voice.generating} />
   </div>
 </StudioPage>
