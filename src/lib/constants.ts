@@ -47,13 +47,18 @@ export { RECORDING_UI } from "./constants/recordings.js";
 export { ALL, DEFAULT_FILTER, KIND_OPTIONS, MAX_MODEL_BYTES, SIZE_OPTIONS, SORT_OPTIONS } from "./constants/models.js";
 export { MODEL_KINDS, PACK_UI } from "./constants/packs.js";
 export {
+  ALL_LANGUAGES,
   AUTO,
   DEFAULT_PAUSE,
   DEFAULT_SPEED,
   LANGUAGE_LABELS,
   MAX_SCRIPT_LENGTH,
   PAUSE,
+  RECENT_VOICES,
+  SAMPLE_FALLBACK,
   SPEED,
+  VOICE_FILTERS,
+  VOICE_SAMPLES,
   VOICE_STEPS,
 } from "./constants/voice.js";
 export { FOOTER_NAV, MAIN_NAV, ROUTES } from "./constants/navigation.js";

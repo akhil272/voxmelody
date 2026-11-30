@@ -1,5 +1,7 @@
-import { LANGUAGE_LABELS } from "#lib/constants.js";
-import type { Voice } from "#lib/voice/types.js";
+import { ALL_LANGUAGES, COPY, LANGUAGE_LABELS, SAMPLE_FALLBACK, VOICE_SAMPLES } from "#lib/constants.js";
+import type { ModelInfo } from "#lib/models/types.js";
+import type { Voice, VoiceChoice } from "#lib/voice/types.js";
+import { familyKey } from "./families.js";
 
 function baseLanguage(language: string) {
   return language.split("-")[0];
@@ -33,4 +35,75 @@ export function toLanguageOptions(voices: Voice[]) {
 export function summariseLanguages(languages: string[]) {
   const names = new Set(languages.map((language) => languageLabel(language).replace(/ \(.*\)$/, "")));
   return names.size === 0 ? "" : names.size === 1 ? [...names][0] : String(names.size);
+}
+
+/** The sentence a voice reads as its sample. */
+export function sampleText(language: string) {
+  return VOICE_SAMPLES[language] ?? VOICE_SAMPLES[baseLanguage(language)] ?? VOICE_SAMPLES[SAMPLE_FALLBACK];
+}
+
+/** Stays the same across the sizes of a family, such as Kitten Nano and Mini. */
+export function voiceKey(model: ModelInfo, voice: Voice) {
+  return `${familyKey(model)}/${voice.id}`;
+}
+
+/** Gender and accent, such as "Female · UK"; `language` leads with the language instead of the accent. */
+export function describeVoice({ voice, cloned }: VoiceChoice, language = false) {
+  const { genders, accents, picker } = COPY.voice;
+  const gender = voice.gender && genders[voice.gender];
+  const accent = voice.accent && accents[voice.accent];
+  const parts = cloned
+    ? [languageLabel(voice.language), picker.cloned]
+    : language
+      ? [languageLabel(voice.language), gender]
+      : [gender, accent ?? (voice.accent ? undefined : languageLabel(voice.language))];
+  return parts.filter(Boolean).join(" · ");
+}
+
+export interface VoiceFilter {
+  search: string;
+  /** A language, or `ALL_LANGUAGES`. */
+  language: string;
+  favourites: boolean;
+  isFavourite: (key: string) => boolean;
+}
+
+export interface VoiceSection {
+  id: "mine" | "recent" | "all" | "favourites";
+  choices: VoiceChoice[];
+}
+
+function matches(choice: VoiceChoice, { search, favourites, isFavourite }: VoiceFilter) {
+  // Every word must match, in any order, so "uk male" finds George.
+  const text = `${choice.voice.name} ${describeVoice(choice)} ${describeVoice(choice, true)} ${choice.modelName}`;
+  // Words match from their start, so "male" never finds "Female".
+  const known = text.toLowerCase().split(/[\s·()]+/);
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.every((word) => known.some((item) => item.startsWith(word)));
+  return found && (!favourites || isFavourite(choice.key));
+}
+
+/**
+ * The picker's sections: cloned voices, then recent ones, then the rest, each once.
+ * Cloned voices ignore the language filter, since people look for them by name.
+ * A search that finds nothing in the chosen language finds it in the others.
+ */
+export function voiceSections(choices: VoiceChoice[], recent: string[], filter: VoiceFilter): VoiceSection[] {
+  const shown = choices.filter((choice) => matches(choice, filter));
+  const mine = shown.filter(({ cloned }) => cloned);
+  const builtIn = shown.filter(({ cloned }) => !cloned);
+  const inLanguage = builtIn.filter(({ voice }) => filter.language === ALL_LANGUAGES || voice.language === filter.language);
+  // A search with no match in the chosen language looks in every language, so "uk male" works from US English.
+  const speaking = inLanguage.length > 0 || !filter.search.trim() ? inLanguage : builtIn;
+  if (filter.favourites) {
+    return [{ id: "favourites" as const, choices: [...mine, ...speaking] }].filter(({ choices }) => choices.length);
+  }
+  const recents = recent.flatMap((key) => speaking.filter((choice) => choice.key === key));
+  const rest = speaking.filter((choice) => !recents.includes(choice));
+  const sections: VoiceSection[] = [
+    { id: "mine", choices: mine },
+    { id: "recent", choices: recents },
+    { id: "all", choices: rest },
+  ];
+  return sections.filter(({ choices }) => choices.length > 0);
 }

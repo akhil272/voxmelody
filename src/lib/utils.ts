@@ -18,7 +18,17 @@ export { countCharacters, toFileName } from "./utils/text.js";
 export { addSection, hasLyrics } from "./utils/lyrics.js";
 export { describeMusic, filterModels, makesMusic, toModelOptions } from "./utils/models.js";
 export { isSeed, parseSeed } from "./utils/seed.js";
-export { closestVoice, summariseLanguages, toLanguageOptions } from "./utils/voices.js";
+export {
+  closestVoice,
+  describeVoice,
+  languageLabel,
+  sampleText,
+  summariseLanguages,
+  toLanguageOptions,
+  voiceKey,
+  voiceSections,
+} from "./utils/voices.js";
+export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
 export { formatDate, formatMonth, formatTime } from "./utils/time.js";
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";

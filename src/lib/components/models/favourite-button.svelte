@@ -6,7 +6,7 @@
   import { cn } from "#lib/utils.js";
 
   /** `aliases` are older ids of the same model, such as one size of a family. */
-  let { id, aliases = [] }: { id: string; aliases?: string[] } = $props();
+  let { id, aliases = [], tabindex }: { id: string; aliases?: string[]; tabindex?: number } = $props();
 
   const favourite = $derived(preferences.isFavourite(id, aliases));
   const label = $derived(favourite ? COPY.models.unfavourite : COPY.models.favourite);
@@ -18,6 +18,7 @@
   aria-label={label}
   aria-pressed={favourite}
   title={label}
+  {tabindex}
   onclick={() => preferences.toggleFavourite(id, aliases)}
 >
   <StarIcon class={cn(favourite && "fill-warning text-warning")} />

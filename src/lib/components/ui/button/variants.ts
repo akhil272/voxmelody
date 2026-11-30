@@ -4,7 +4,9 @@ export const buttonVariants = tv({
   base: "inline-flex shrink-0 items-center justify-center rounded-md border border-transparent font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   variants: {
     variant: {
-      default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+      // Disabled reads as unavailable, not as a faded brand button.
+      default:
+        "bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
       secondary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover focus-visible:ring-secondary/40",
       outline: "border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground",
       ghost: "text-foreground hover:bg-muted",

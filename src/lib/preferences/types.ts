@@ -13,4 +13,6 @@ export interface Preferences {
   avoidGraphics: boolean;
   /** The chosen size of each model family, by family. */
   variants: Record<string, string>;
+  /** Voices chosen in Voice Studio, newest first, as `family/voice`. */
+  recentVoices: string[];
 }

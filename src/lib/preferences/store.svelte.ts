@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { RECENT_VOICES } from "#lib/constants.js";
 import type { ModelKind } from "#lib/models/types.js";
 import * as api from "./api.js";
 import type { CloseAction, LoadSetting, Preferences } from "./types.js";
@@ -14,6 +15,7 @@ class PreferenceStore {
     load: "auto",
     avoidGraphics: false,
     variants: {},
+    recentVoices: [],
   });
 
   advanced = $derived(this.#values.advanced);
@@ -21,6 +23,7 @@ class PreferenceStore {
   keepAwake = $derived(this.#values.keepAwake);
   load = $derived(this.#values.load);
   avoidGraphics = $derived(this.#values.avoidGraphics);
+  recentVoices = $derived(this.#values.recentVoices);
 
   async init() {
     if (isTauri()) this.#values = await api.readPreferences();
@@ -76,6 +79,12 @@ class PreferenceStore {
     const variants = { ...this.#values.variants, [family]: id };
     const model = kind === "voice" ? { voiceModel: id } : { musicModel: id };
     this.#change(follow ? { variants, ...model } : { variants });
+  }
+
+  /** Moves a voice to the front of the recent voices. */
+  useVoice(key: string) {
+    const recentVoices = [key, ...this.#values.recentVoices.filter((item) => item !== key)].slice(0, RECENT_VOICES);
+    this.#change({ recentVoices });
   }
 
   #change(values: Partial<Preferences>) {

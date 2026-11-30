@@ -14,6 +14,26 @@ export interface Voice {
   name: string;
   model: string;
   language: string;
+  gender?: "female" | "male";
+  /** A region code such as "us" or "ie". */
+  accent?: string;
+}
+
+/** A voice as the picker shows it, with the model that speaks it. */
+export interface VoiceChoice {
+  voice: Voice;
+  /** Stays the same across sizes of a family, for favourites and recent voices. */
+  key: string;
+  modelName: string;
+  cloned: boolean;
+}
+
+/** One voice sample, rendered once and kept. */
+export interface SampleKey {
+  model: string;
+  voice: string;
+  speed: number;
+  text: string;
 }
 
 export interface SpeechRequest {
@@ -25,4 +45,5 @@ export interface SpeechRequest {
   pause: number;
   threads: number;
   steps: number;
+  sample?: boolean;
 }
