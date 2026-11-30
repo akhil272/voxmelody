@@ -47,17 +47,19 @@ pub struct Finished<'a> {
   pub peaks: Vec<f32>,
   /// True when it contains a cloned voice.
   pub cloned: bool,
+  /// The model that made it; none for a mix.
+  pub model: Option<String>,
 }
 
 /// Keeps a finished take for good.
 pub async fn keep(app: &AppHandle, finished: Finished<'_>) -> Result<Take, LibraryError> {
-  let Finished { kind, source, duration_ms, peaks, cloned, .. } = finished;
+  let Finished { kind, source, duration_ms, peaks, cloned, model, .. } = finished;
   let title = finished.title.to_string();
   let recording = run(&app.state::<Library>(), move |library| {
     if cloned {
       wav::add_comment(&source, CLONED_COMMENT)?;
     }
-    library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned })
+    library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model })
   })
   .await?;
   let _ = app.emit(CHANGED_EVENT, ());
@@ -96,6 +98,11 @@ pub async fn rename_recording(library: State<'_, Library>, id: u64, title: Strin
 #[tauri::command]
 pub async fn delete_recording(library: State<'_, Library>, id: u64) -> Result<(), LibraryError> {
   run(&library, move |library| library.delete(id)).await
+}
+
+#[tauri::command]
+pub async fn delete_recordings(library: State<'_, Library>, ids: Vec<u64>) -> Result<(), LibraryError> {
+  run(&library, move |library| library.delete_many(&ids)).await
 }
 
 /// Returns false when the user closes the save dialog.

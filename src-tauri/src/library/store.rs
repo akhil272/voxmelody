@@ -42,6 +42,9 @@ struct Entry {
   created_ms: u64,
   #[serde(default)]
   cloned: bool,
+  /// The model that made it; absent for mixes and for recordings from before 1.1.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  model: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -64,6 +67,9 @@ pub struct Recording {
   pub cloned: bool,
   /// False when the file was moved or deleted outside the app.
   pub available: bool,
+  /// The model that made it, when known.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub model: Option<String>,
 }
 
 pub struct NewRecording<'a> {
@@ -73,6 +79,7 @@ pub struct NewRecording<'a> {
   pub duration_ms: u64,
   pub peaks: Vec<f32>,
   pub cloned: bool,
+  pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -161,6 +168,7 @@ impl Library {
       peaks: new.peaks,
       created_ms: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64),
       cloned: new.cloned,
+      model: new.model,
     };
     index.next_id = entry.id + 1;
     index.entries.push(entry.clone());
@@ -215,6 +223,24 @@ impl Library {
     self.save(&index)
   }
 
+  /// Deletes several recordings and their files in one go. Each file that cannot be
+  /// deleted keeps its entry, and the first such error is returned after the rest are gone.
+  pub fn delete_many(&self, ids: &[u64]) -> Result<(), LibraryError> {
+    let _lock = self.lock()?;
+    let mut index = self.load()?;
+    let mut failed = None;
+    let mut deleted = Vec::new();
+    for entry in index.entries.iter().filter(|entry| ids.contains(&entry.id)) {
+      match self.locate(entry).map(fs::remove_file) {
+        Some(Err(error)) => failed = failed.or(Some(error)),
+        _ => deleted.push(entry.id),
+      }
+    }
+    index.entries.retain(|entry| !deleted.contains(&entry.id));
+    self.save(&index)?;
+    failed.map_or(Ok(()), |error| Err(error.into()))
+  }
+
   /// Points a recording at its moved file, along with any others moved beside it.
   pub fn relink(&self, id: u64, chosen: &Path) -> Result<(), LibraryError> {
     let _lock = self.lock()?;
@@ -244,6 +270,7 @@ impl Library {
       created_ms: entry.created_ms,
       cloned: entry.cloned,
       available: self.is_available(entry),
+      model: entry.model.clone(),
     }
   }
 

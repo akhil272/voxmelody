@@ -162,6 +162,7 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
         duration_ms: speech.duration_ms,
         peaks: speech.peaks,
         cloned: reference.is_some(),
+        model: Some(model.id.clone()),
       };
       library::keep(app, finished).await.map_err(|_| {
         takes.discard(id);

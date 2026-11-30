@@ -20,6 +20,10 @@ export function deleteRecording(id: number) {
   return invoke<void>("delete_recording", { id });
 }
 
+export function deleteRecordings(ids: number[]) {
+  return invoke<void>("delete_recordings", { ids });
+}
+
 /** Resolves to false when the user closes the save dialog. */
 export function exportRecording(id: number, title: string) {
   return invoke<boolean>("export_recording", { id, name: `${toFileName(title)}.wav` });

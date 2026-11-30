@@ -13,6 +13,8 @@ export interface Recording {
   /** True when it contains a cloned voice. */
   cloned: boolean;
   available: boolean;
+  /** The model that made it; absent for mixes and older recordings. */
+  model?: string;
 }
 
 export type LibraryFilter = "all" | "voice" | "music" | "mix";

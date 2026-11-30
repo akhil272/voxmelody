@@ -108,6 +108,24 @@ class LibraryStore {
     });
   }
 
+  /** Deletes several recordings at once; an error is reported against the first. */
+  async deleteMany(ids: number[]) {
+    if (this.playing && ids.includes(this.playing.id)) this.stop();
+    await this.#run(ids[0] ?? 0, async () => {
+      try {
+        await api.deleteRecordings(ids);
+      } finally {
+        // Studios let go of every clip that is now gone, even after a partial failure.
+        const left = new Set((await api.listRecordings()).map(({ id }) => id));
+        for (const id of ids.filter((id) => !left.has(id))) {
+          voice.forget(id);
+          music.forget(id);
+          mix.forget(id);
+        }
+      }
+    });
+  }
+
   async #run(id: number, action: () => Promise<unknown>) {
     this.error = null;
     try {
