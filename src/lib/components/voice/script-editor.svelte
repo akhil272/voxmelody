@@ -6,12 +6,14 @@
   import { COPY, PLAY_SHORTCUT } from "#lib/constants.js";
   import type { SentenceRange, SentenceState } from "#lib/projects/types.js";
   import {
+    countsField,
     editorTheme,
     playingField,
     rangesField,
     sentenceAt,
     sentenceGutter,
     sentencesBetween,
+    setCounts,
     setPlaying,
     setRanges,
     setStates,
@@ -26,6 +28,8 @@
     document: string;
     ranges: SentenceRange[];
     states: Record<number, SentenceState>;
+    /** How many takes each sentence has; more than one shows a count that opens them. */
+    counts: Record<number, number>;
     /** The sentence being spoken, highlighted while it plays. */
     playing: number | null;
     oninput: () => void;
@@ -35,6 +39,7 @@
     onselect: (ids: number[], anchor: { left: number; top: number } | null) => void;
     onplay: (ids: number[]) => void;
     onplayshortcut: () => void;
+    ontakes: (id: number) => void;
   }
 
   let {
@@ -44,12 +49,14 @@
     document: documentId,
     ranges,
     states,
+    counts,
     playing,
     oninput,
     oncaret,
     onselect,
     onplay,
     onplayshortcut,
+    ontakes,
   }: Props = $props();
 
   const copy = COPY.voice.editor;
@@ -88,8 +95,9 @@
         hint(placeholder),
         rangesField,
         statesField,
+        countsField,
         playingField,
-        sentenceGutter(copy, onplay),
+        sentenceGutter(copy, onplay, ontakes),
         editorTheme,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -119,7 +127,7 @@
     shown = id;
     loaded = text;
     view.setState(create(text));
-    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states)] });
+    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts)] });
   });
 
   $effect(() => {
@@ -128,6 +136,10 @@
 
   $effect(() => {
     view?.dispatch({ effects: setStates.of(states) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setCounts.of(counts) });
   });
 
   $effect(() => {
@@ -199,6 +211,24 @@
     border-radius: 0.15rem;
     inset: 0.35rem;
     transform: rotate(45deg);
+  }
+  .script-editor :global(.cm-take-count) {
+    margin-top: 0.125rem;
+    min-width: 1.125rem;
+    border-radius: 9999px;
+    padding: 0 0.25rem;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    cursor: pointer;
+  }
+  .script-editor :global(.cm-take-count:hover),
+  .script-editor :global(.cm-take-count:focus-visible) {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    outline: none;
   }
   @keyframes spin {
     to {

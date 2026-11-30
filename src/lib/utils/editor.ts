@@ -8,6 +8,7 @@ import { worstState } from "./sentences.js";
 export const setRanges = StateEffect.define<SentenceRange[]>();
 export const setStates = StateEffect.define<Record<number, SentenceState>>();
 export const setPlaying = StateEffect.define<number | null>();
+export const setCounts = StateEffect.define<Record<number, number>>();
 
 /** Sentence ranges, moved along as text is typed until the next save brings exact ones. */
 export const rangesField = StateField.define<SentenceRange[]>({
@@ -24,6 +25,15 @@ export const statesField = StateField.define<Record<number, SentenceState>>({
   create: () => ({}),
   update(value, transaction) {
     for (const effect of transaction.effects) if (effect.is(setStates)) return effect.value;
+    return value;
+  },
+});
+
+/** How many takes each sentence has. */
+export const countsField = StateField.define<Record<number, number>>({
+  create: () => ({}),
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setCounts)) return effect.value;
     return value;
   },
 });
@@ -49,6 +59,13 @@ export const playingField = StateField.define<number | null>({
 export interface GutterLabels {
   play: string;
   states: Record<SentenceState, string>;
+  takes: (count: number) => string;
+}
+
+/** A sentence on the line with more than one take, and how many. */
+interface TakeCount {
+  id: number;
+  count: number;
 }
 
 /** The gutter mark for one line: the most important state among the sentences that start on it. */
@@ -56,19 +73,43 @@ class LineMark extends GutterMarker {
   state: SentenceState;
   ids: number[];
   labels: GutterLabels;
+  takes: TakeCount | null;
 
-  constructor(state: SentenceState, ids: number[], labels: GutterLabels) {
+  constructor(state: SentenceState, ids: number[], labels: GutterLabels, takes: TakeCount | null) {
     super();
     this.state = state;
     this.ids = ids;
     this.labels = labels;
+    this.takes = takes;
   }
 
   eq(other: LineMark) {
-    return other.state === this.state && other.ids.join() === this.ids.join();
+    return (
+      other.state === this.state &&
+      other.ids.join() === this.ids.join() &&
+      other.takes?.id === this.takes?.id &&
+      other.takes?.count === this.takes?.count
+    );
   }
 
   toDOM() {
+    const marks = document.createElement("div");
+    marks.className = "cm-line-marks";
+    marks.append(this.#play());
+    if (this.takes) {
+      const count = document.createElement("button");
+      count.type = "button";
+      count.className = "cm-take-count";
+      count.textContent = String(this.takes.count);
+      count.title = this.labels.takes(this.takes.count);
+      count.setAttribute("aria-label", count.title);
+      count.dataset.takes = String(this.takes.id);
+      marks.append(count);
+    }
+    return marks;
+  }
+
+  #play() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `cm-line-mark is-${this.state}`;
@@ -82,7 +123,11 @@ class LineMark extends GutterMarker {
 }
 
 /** A play button and state mark beside each line that starts a sentence. */
-export function sentenceGutter(labels: GutterLabels, onplay: (ids: number[]) => void): Extension {
+export function sentenceGutter(
+  labels: GutterLabels,
+  onplay: (ids: number[]) => void,
+  ontakes: (id: number) => void,
+): Extension {
   return gutter({
     class: "cm-sentence-gutter",
     lineMarker(view, line) {
@@ -92,15 +137,23 @@ export function sentenceGutter(labels: GutterLabels, onplay: (ids: number[]) => 
       if (starting.length === 0) return null;
       const known = view.state.field(statesField);
       const ids = starting.map(({ id }) => id);
-      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels);
+      const counts = view.state.field(countsField);
+      const many = ids.find((id) => (counts[id] ?? 0) > 1);
+      const takes = many === undefined ? null : { id: many, count: counts[many] };
+      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels, takes);
     },
     lineMarkerChange: (update) =>
       update.docChanged ||
       update.transactions.some((transaction) =>
-        transaction.effects.some((effect) => effect.is(setRanges) || effect.is(setStates)),
+        transaction.effects.some((effect) => effect.is(setRanges) || effect.is(setStates) || effect.is(setCounts)),
       ),
     domEventHandlers: {
       mousedown(_view, _line, event) {
+        const count = (event.target as HTMLElement).closest<HTMLElement>(".cm-take-count");
+        if (count?.dataset.takes) {
+          ontakes(Number(count.dataset.takes));
+          return true;
+        }
         const target = (event.target as HTMLElement).closest<HTMLElement>(".cm-line-mark");
         if (!target?.dataset.ids) return false;
         onplay(target.dataset.ids.split(",").map(Number));
@@ -120,6 +173,7 @@ export const editorTheme = EditorView.theme({
   ".cm-placeholder": { color: "var(--muted-foreground)" },
   ".cm-gutters": { backgroundColor: "transparent", border: "none" },
   ".cm-sentence-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "center", width: "2rem" },
+  ".cm-line-marks": { display: "flex", flexDirection: "column", alignItems: "center" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "color-mix(in oklab, var(--primary) 22%, transparent) !important",
   },

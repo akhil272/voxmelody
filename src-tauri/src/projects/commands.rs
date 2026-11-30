@@ -2,9 +2,17 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 
-use super::store::{Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
+use super::render::{Piece, join_files};
+use super::store::{Change, Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
+use crate::audio::wav;
 use crate::jobs::Submission;
 use crate::library::store::Library;
+use crate::voice::voices;
+
+/// Try 3 asks for this many.
+const MAX_NEW_TAKES: u32 = 3;
+/// New take on more sentences than this at once is refused.
+const MAX_TAKE_SENTENCES: usize = 50;
 
 /// A sentence as the editor shows it.
 #[derive(Debug, Serialize)]
@@ -22,6 +30,44 @@ pub struct SentenceView {
   pub duration_ms: u64,
   pub peaks: Vec<f32>,
   pub own: Own,
+  /// How many takes it has to choose from.
+  pub take_count: usize,
+  /// Its voice reads differently each time, so New take is offered.
+  pub new_take: bool,
+}
+
+/// One of a sentence's takes, as the take list shows it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeView {
+  pub key: String,
+  /// Counted from the oldest, from 1.
+  pub number: usize,
+  pub duration_ms: u64,
+  pub created_ms: u64,
+  pub in_use: bool,
+  pub keep: bool,
+  pub silent: bool,
+  /// What it says; differs from the sentence when the text was edited since.
+  pub text: String,
+  /// How it was spoken; none for takes made before this was recorded.
+  pub settings: Option<Settings>,
+  /// Made by New take or Try 3, not by a change.
+  pub retake: bool,
+}
+
+/// A version as the Versions list shows it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionView {
+  pub id: u64,
+  pub created_ms: u64,
+  pub change: Change,
+  pub exported: bool,
+  /// Every take it used is still there, so it can be played and restored.
+  pub available: bool,
+  /// Matches the project as it is now.
+  pub current: bool,
 }
 
 /// A project as Voice Studio shows it.
@@ -57,6 +103,8 @@ impl From<&Project> for ProjectView {
           duration_ms: take.map_or(0, |take| take.duration_ms),
           peaks: take.map(|take| take.peaks.clone()).unwrap_or_default(),
           own: sentence.own.clone(),
+          take_count: project.takes_of(sentence.id).len(),
+          new_take: varies(&project.settings_for(&sentence.own).model),
         }
       })
       .collect();
@@ -193,6 +241,164 @@ pub async fn list_projects(projects: State<'_, Projects>) -> Result<Vec<Summary>
 pub fn render_project(app: AppHandle, id: String, interactive: bool) -> Result<u64, String> {
   let request = serde_json::json!({ "project": id, "interactive": interactive });
   crate::jobs::commands::submit(&app, Submission::Project, request)
+}
+
+fn varies(model: &str) -> bool {
+  crate::models::manifest::find(model).is_some_and(|pack| voices::varies_each_take(pack))
+}
+
+/// A sentence's takes, oldest first.
+#[tauri::command]
+pub async fn list_takes(projects: State<'_, Projects>, id: String, sentence: u64) -> Result<Vec<TakeView>, ProjectError> {
+  let project = projects.load(&id)?;
+  let in_use = project.sentences.iter().find(|item| item.id == sentence).and_then(|item| item.take.clone());
+  Ok(
+    project
+      .takes_of(sentence)
+      .into_iter()
+      .enumerate()
+      .map(|(index, (key, take))| TakeView {
+        key: key.to_string(),
+        number: index + 1,
+        duration_ms: take.duration_ms,
+        created_ms: take.created_ms,
+        in_use: in_use.as_deref() == Some(key),
+        keep: take.keep,
+        silent: take.silent,
+        text: take.text.clone(),
+        settings: take.settings.clone(),
+        retake: take.run > 0,
+      })
+      .collect(),
+  )
+}
+
+/// Plays one of a sentence's takes, bringing back the settings it was made with.
+#[tauri::command]
+pub async fn choose_take(projects: State<'_, Projects>, id: String, sentence: u64, key: String) -> Result<ProjectView, ProjectError> {
+  let (project, chosen) = projects.change(&id, |project| project.choose(sentence, &key))?;
+  if chosen { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Missing) }
+}
+
+/// Removes a take from a sentence's list; the one in use cannot be removed.
+#[tauri::command]
+pub async fn remove_take(projects: State<'_, Projects>, id: String, sentence: u64, key: String) -> Result<ProjectView, ProjectError> {
+  let (project, removed) = projects.change(&id, |project| project.remove_take(sentence, &key))?;
+  if removed { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Missing) }
+}
+
+/// Marks a take Keep, so tidying never removes it.
+#[tauri::command]
+pub async fn keep_take(projects: State<'_, Projects>, id: String, key: String, keep: bool) -> Result<ProjectView, ProjectError> {
+  let (project, found) = projects.change(&id, |project| project.keep_take(&key, keep))?;
+  if found { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Missing) }
+}
+
+/// The takes as pieces to join, leaving out silent and missing ones.
+fn pieces(projects: &Projects, project: &Project, takes: impl IntoIterator<Item = (u64, String, bool, f32)>) -> Vec<Piece> {
+  takes
+    .into_iter()
+    .filter(|(_, key, _, _)| project.takes.get(key).is_some_and(|take| !take.silent))
+    .filter_map(|(id, key, paragraph, pause_after)| Some((id, projects.take_path(&project.id, &key).ok()?, paragraph, pause_after)))
+    .filter(|(_, path, _, _)| path.exists())
+    .collect()
+}
+
+/// Joins pieces into a mono WAV in memory.
+async fn joined(pieces: Vec<Piece>, pause: f32) -> Result<(Vec<u8>, Vec<Span>), ProjectError> {
+  let work = move || -> Result<(Vec<u8>, Vec<Span>), ProjectError> {
+    let (mono, rate, spans) = join_files(pieces, pause).map_err(|_| ProjectError::Missing)?;
+    Ok((wav::mono(&mono, rate)?, spans))
+  };
+  tauri::async_runtime::spawn_blocking(work).await.map_err(|_| ProjectError::Storage)?
+}
+
+/// One take, with the sentences either side when `context` is set. The first 16 bytes are where
+/// the take starts and ends in the clip, in milliseconds as little-endian u64; the WAV follows.
+#[tauri::command]
+pub async fn read_take_clip(
+  projects: State<'_, Projects>,
+  id: String,
+  sentence: u64,
+  key: String,
+  context: bool,
+) -> Result<Response, ProjectError> {
+  let project = projects.load(&id)?;
+  let index = project.sentences.iter().position(|item| item.id == sentence).ok_or(ProjectError::Missing)?;
+  let range = if context { index.saturating_sub(1)..=(index + 1).min(project.sentences.len() - 1) } else { index..=index };
+  let takes = project.sentences[range].iter().filter_map(|item| {
+    let take = if item.id == sentence { Some(key.clone()) } else { item.take.clone() };
+    Some((item.id, take?, item.paragraph, item.own.pause_after.unwrap_or_default()))
+  });
+  let pieces = pieces(&projects, &project, takes);
+  if !pieces.iter().any(|(item, _, _, _)| *item == sentence) {
+    return Err(ProjectError::Missing);
+  }
+  let (data, spans) = joined(pieces, project.voice.pause).await?;
+  let span = spans.iter().find(|span| span.id == sentence).ok_or(ProjectError::Missing)?;
+  let mut clip = Vec::with_capacity(data.len() + 16);
+  clip.extend(span.start_ms.to_le_bytes());
+  clip.extend(span.end_ms.to_le_bytes());
+  clip.extend(data);
+  Ok(Response::new(clip))
+}
+
+/// Queues new readings of some sentences: one plays at once, more wait to be compared.
+#[tauri::command]
+pub fn new_takes(app: AppHandle, id: String, sentences: Vec<u64>, count: u32) -> Result<u64, String> {
+  if sentences.is_empty() || sentences.len() > MAX_TAKE_SENTENCES || !(1..=MAX_NEW_TAKES).contains(&count) {
+    return Err("request".into());
+  }
+  let request = serde_json::json!({ "project": id, "interactive": true, "takes": { "sentences": sentences, "count": count } });
+  crate::jobs::commands::submit(&app, Submission::Project, request)
+}
+
+/// The project's versions, newest first.
+#[tauri::command]
+pub async fn list_versions(projects: State<'_, Projects>, id: String) -> Result<Vec<VersionView>, ProjectError> {
+  let project = projects.load(&id)?;
+  let now: Vec<Option<&String>> = project.sentences.iter().map(|sentence| sentence.take.as_ref()).collect();
+  let newest = project.versions.last().map(|version| version.id);
+  Ok(
+    project
+      .versions
+      .iter()
+      .rev()
+      .map(|version| {
+        let takes: Vec<Option<&String>> = version.sentences.iter().map(|kept| kept.take.as_ref()).collect();
+        VersionView {
+          id: version.id,
+          created_ms: version.created_ms,
+          change: version.change.clone(),
+          exported: version.exported,
+          available: takes.iter().flatten().all(|key| project.takes.contains_key(*key)),
+          current: Some(version.id) == newest && version.script == project.script && takes == now,
+        }
+      })
+      .collect(),
+  )
+}
+
+/// A version joined as it sounded, to play before restoring it.
+#[tauri::command]
+pub async fn read_version_audio(projects: State<'_, Projects>, id: String, version: u64) -> Result<Response, ProjectError> {
+  let project = projects.load(&id)?;
+  let version = project.versions.iter().find(|item| item.id == version).ok_or(ProjectError::Missing)?;
+  let takes = version.sentences.iter().filter_map(|kept| {
+    Some((kept.id, kept.take.clone()?, kept.paragraph, kept.own.pause_after.unwrap_or_default()))
+  });
+  let pieces = pieces(&projects, &project, takes);
+  if pieces.is_empty() {
+    return Err(ProjectError::Missing);
+  }
+  Ok(Response::new(joined(pieces, version.voice.pause).await?.0))
+}
+
+/// Brings back a version as a new one. The project as it was stays in the list.
+#[tauri::command]
+pub async fn restore_version(projects: State<'_, Projects>, id: String, version: u64) -> Result<ProjectView, ProjectError> {
+  let (project, restored) = projects.change(&id, |project| project.restore(version))?;
+  if restored { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Missing) }
 }
 
 /// Deletes the projects of recordings deleted from the Library.

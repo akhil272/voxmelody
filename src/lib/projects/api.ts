@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { toAudioUrl } from "#lib/utils.js";
-import type { OwnChange, Project, ProjectSummary, ProjectVoice } from "./types.js";
+import { readTakeClip, toAudioUrl } from "#lib/utils.js";
+import type { OwnChange, Project, ProjectSummary, ProjectVoice, TakeClip, TakeView, VersionView } from "./types.js";
 
 /** The given project, or the last one; null when there is none. */
 export function openProject(id: string | null) {
@@ -48,6 +48,49 @@ export function retrySentences(id: string, ids: number[] = []) {
 /** A playable address for one sentence's take. Revoke it after use. */
 export async function loadSentence(id: string, key: string) {
   return toAudioUrl(await invoke<ArrayBuffer>("read_sentence_take", { id, key }));
+}
+
+/** A sentence's takes, oldest first. */
+export function listTakes(id: string, sentence: number) {
+  return invoke<TakeView[]>("list_takes", { id, sentence });
+}
+
+/** Plays one of a sentence's takes, bringing back the settings it was made with. */
+export function chooseTake(id: string, sentence: number, key: string) {
+  return invoke<Project>("choose_take", { id, sentence, key });
+}
+
+export function removeTake(id: string, sentence: number, key: string) {
+  return invoke<Project>("remove_take", { id, sentence, key });
+}
+
+export function keepTake(id: string, key: string, keep: boolean) {
+  return invoke<Project>("keep_take", { id, key, keep });
+}
+
+/** One take, with the sentences either side when `context` is set. Revoke its address after use. */
+export async function loadTakeClip(id: string, sentence: number, key: string, context: boolean): Promise<TakeClip> {
+  return readTakeClip(await invoke<ArrayBuffer>("read_take_clip", { id, sentence, key, context }));
+}
+
+/** Queues new readings of some sentences; one plays at once, more wait to be compared. */
+export function newTakes(id: string, sentences: number[], count: number) {
+  return invoke<number>("new_takes", { id, sentences, count });
+}
+
+/** Newest first. */
+export function listVersions(id: string) {
+  return invoke<VersionView[]>("list_versions", { id });
+}
+
+/** A playable address for a version as it sounded. Revoke it after use. */
+export async function loadVersion(id: string, version: number) {
+  return toAudioUrl(await invoke<ArrayBuffer>("read_version_audio", { id, version }));
+}
+
+/** Brings back a version as a new one; the project as it was stays in the list. */
+export function restoreVersion(id: string, version: number) {
+  return invoke<Project>("restore_version", { id, version });
 }
 
 /** Runs when a project's sentences or render change, with its id. */

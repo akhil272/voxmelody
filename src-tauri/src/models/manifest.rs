@@ -22,6 +22,9 @@ pub struct VoiceModel {
   pub family: String,
   /// Main model file, where the family has one.
   pub file: String,
+  /// Reads the same text differently each time, measured before it is set.
+  #[serde(default, rename = "variesEachTake")]
+  pub varies_each_take: bool,
 }
 
 /// The engine process a music model runs in.

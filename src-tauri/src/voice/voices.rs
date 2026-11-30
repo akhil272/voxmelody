@@ -169,6 +169,11 @@ pub fn can_clone(model: &PackInfo) -> bool {
   model.voice.as_ref().is_some_and(|voice| voice.family == CLONING)
 }
 
+/// Reads a sentence differently each time, so another take is worth asking for.
+pub fn varies_each_take(model: &PackInfo) -> bool {
+  model.voice.as_ref().is_some_and(|voice| voice.varies_each_take)
+}
+
 pub fn find(model: &PackInfo, id: &str) -> Option<Voice> {
   of(model).into_iter().find(|voice| voice.id == id)
 }

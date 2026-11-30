@@ -149,7 +149,8 @@ const PACKS = [
     parameters: "99M",
     precision: "8-bit",
     languages: SUPERTONIC_LANGUAGES,
-    voice: { family: "supertonic", file: "" },
+    // Two runs differ by 113 cents median pitch, so another take is worth hearing.
+    voice: { family: "supertonic", file: "", variesEachTake: true },
     repo: "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
     commit: "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
     recommendedMemory: 4 * GIB,
@@ -199,7 +200,8 @@ const PACKS = [
     parameters: "100M",
     precision: "8-bit",
     languages: ["en-us"],
-    voice: { family: "pocket", file: "" },
+    // Two runs differ by 203 cents and up to 0.25 s in length.
+    voice: { family: "pocket", file: "", variesEachTake: true },
     repo: "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
     commit: "4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3",
     recommendedMemory: 4 * GIB,

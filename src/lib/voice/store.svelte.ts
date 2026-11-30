@@ -224,13 +224,17 @@ class VoiceStore {
     await this.#render(project.id, waiting <= INTERACTIVE_SENTENCES);
   }
 
-  /** Runs one render of the project and shows its result; edits made meanwhile render next. */
-  async #render(id: string, interactive: boolean) {
+  /**
+   * Runs one render of the project and shows its result; edits made meanwhile render next.
+   * `start` queues it, and `extra` counts takes asked for on top of out-of-date sentences.
+   */
+  async #render(id: string, interactive: boolean, start = () => projects.renderProject(id, interactive), extra = 0) {
     this.error = null;
     this.rendering = true;
-    this.renderTotal = this.project?.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length ?? 0;
+    const waiting = this.project?.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length ?? 0;
+    this.renderTotal = waiting + extra;
     try {
-      const job = await projects.renderProject(id, interactive);
+      const job = await start();
       this.jobId = job;
       const done = await jobs.waitFor(job);
       if (done.state === "failed" && done.id === this.jobId) this.error = toVoiceError(done.error);
@@ -245,6 +249,28 @@ class VoiceStore {
     await this.#loadRender();
     // Cancelling stops here; anything edited during the render goes next.
     if (this.job?.state !== "cancelled") void this.#autoRender();
+  }
+
+  /** New readings of some sentences: one plays at once, more wait in the take list to be compared. */
+  async newTakes(ids: number[], count: number) {
+    await this.save();
+    const project = this.project;
+    if (!project || ids.length === 0 || this.rendering) return;
+    await this.#render(project.id, true, () => projects.newTakes(project.id, ids, count), ids.length * count);
+  }
+
+  /** Shows a project Rust changed, keeping the script being typed, and renders what that needs. */
+  adopt(project: Project) {
+    if (this.project?.id !== project.id) return;
+    this.project = { ...project, script: this.project.script };
+    void this.#autoRender();
+  }
+
+  /** Shows a restored version and joins its takes again. */
+  async restored(project: Project) {
+    this.#apply(project);
+    await this.#loadRender();
+    void this.#autoRender();
   }
 
   /** Renders every out-of-date sentence after a change to the whole project's voice. */
@@ -270,9 +296,7 @@ class VoiceStore {
     const project = this.project;
     if (!project || ids.length === 0) return;
     const changed = await projects.changeSentences(project.id, ids, change).catch(() => null);
-    if (!changed || this.project?.id !== project.id) return;
-    this.project = { ...changed, script: this.project.script };
-    void this.#autoRender();
+    if (changed) this.adopt(changed);
   }
 
   /** Clears every sentence's own voice and lock. */
@@ -304,6 +328,11 @@ class VoiceStore {
 
   async refresh() {
     this.voices = await api.listVoices();
+  }
+
+  /** A voice's name from its model and id; the id when the voice is gone. */
+  voiceName(model: string, id: string) {
+    return this.voices.find((item) => item.model === model && item.id === id)?.name ?? id;
   }
 
   /** Selects a cloned voice and its model. False when the model is not installed. */

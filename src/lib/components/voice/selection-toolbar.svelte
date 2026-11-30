@@ -2,12 +2,14 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import PlayIcon from "@lucide/svelte/icons/play";
+  import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import VoicePicker from "#lib/components/voice/voice-picker.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
   import { COPY, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
   import type { OwnChange } from "#lib/projects/types.js";
   import { voice } from "#lib/voice/store.svelte.js";
+  import { takes } from "#lib/voice/takes.svelte.js";
   import type { VoiceChoice } from "#lib/voice/types.js";
 
   interface Props {
@@ -22,6 +24,13 @@
   const chosen = $derived(voice.project?.sentences.filter(({ id }) => ids.includes(id)) ?? []);
   const locked = $derived(chosen.length > 0 && chosen.every(({ own }) => own.locked));
   const cloned = $derived(!!voice.current?.cloned && chosen.every(({ own }) => !own.voice));
+  /** Every selected sentence's voice reads differently each time. */
+  const retake = $derived(chosen.length > 0 && chosen.every(({ newTake }) => newTake));
+
+  function showTakes() {
+    open = null;
+    takes.open(ids[0]);
+  }
 
   async function change(next: OwnChange) {
     open = null;
@@ -51,6 +60,12 @@
     <PlayIcon />
     {copy.play}
   </Button>
+  {#if retake}
+    <Button variant="ghost" size="sm" disabled={voice.rendering} onclick={() => voice.newTakes(ids, 1)}>
+      <RefreshCwIcon />
+      {copy.newTake}
+    </Button>
+  {/if}
   <Popover open={open === "voice"} onOpenChange={(next) => setOpen("voice", next)}>
     <PopoverTrigger>
       {#snippet child({ props })}
@@ -110,6 +125,9 @@
       <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ reset: true })}>
         {copy.reset}
       </Button>
+      {#if ids.length === 1}
+        <Button variant="ghost" size="sm" class="w-full justify-start" onclick={showTakes}>{copy.takes}</Button>
+      {/if}
       <Button variant="ghost" size="sm" class="w-full justify-start" onclick={copyText}>{copy.copy}</Button>
     </PopoverContent>
   </Popover>
