@@ -1,7 +1,9 @@
 export { cn } from "cn";
 export { closeWindow, minimizeWindow, toggleMaximizeWindow } from "./utils/window.js";
 export { formatBytes, formatMemory, toPercent } from "./utils/format.js";
+export { describeGraphics, describeProcessor } from "./utils/hardware.js";
 export { hasEnoughMemory } from "./utils/memory.js";
+export { modelFit } from "./utils/fit.js";
 export { toModelError } from "./utils/model-error.js";
 export { toCloneError } from "./utils/clone-error.js";
 export { Recorder } from "./utils/recorder.js";
@@ -17,6 +19,7 @@ export { describeMusic, filterModels, makesMusic, toModelOptions } from "./utils
 export { isSeed, parseSeed } from "./utils/seed.js";
 export { closestVoice, summariseLanguages, toLanguageOptions } from "./utils/voices.js";
 export { formatDate, formatMonth, formatTime } from "./utils/time.js";
+export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";

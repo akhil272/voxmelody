@@ -74,6 +74,9 @@ pub struct Job {
   pub result: Option<Take>,
   pub created_ms: u64,
   pub finished_ms: Option<u64>,
+  /// System memory the job is expected to use.
+  #[serde(default)]
+  pub memory: u64,
 }
 
 /// A job with what it needs to run again.
@@ -94,6 +97,11 @@ struct Inner {
 impl Inner {
   fn get(&mut self, id: u64) -> Option<&mut Job> {
     self.records.iter_mut().map(|record| &mut record.job).find(|job| job.id == id)
+  }
+
+  /// True when the other lane is running a job.
+  fn other_lane_busy(&self, lane: Lane) -> bool {
+    self.records.iter().any(|record| record.job.lane != lane && record.job.state == JobState::Running)
   }
 
   /// The job that may start next in a lane, if the lane is free.
@@ -128,12 +136,18 @@ impl Inner {
 }
 
 pub type Listener = Box<dyn Fn(&Job) + Send + Sync>;
+/// Decides whether a job may start while the other lane is busy. Never touches the queue.
+pub type Gate = Box<dyn Fn(&Job) -> bool + Send + Sync>;
+
+/// How often a job held back for memory looks again.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub struct Queue {
   inner: Mutex<Inner>,
   changed: Notify,
   file: Option<PathBuf>,
   listener: Listener,
+  gate: Gate,
 }
 
 fn now_ms() -> u64 {
@@ -146,7 +160,7 @@ fn load(file: &Path) -> Vec<Record> {
 
 impl Queue {
   /// `dir` keeps jobs across restarts; jobs that were running are marked stopped.
-  pub fn new(dir: Option<&Path>, listener: Listener) -> Self {
+  pub fn new(dir: Option<&Path>, listener: Listener, gate: Gate) -> Self {
     let file = dir.map(|dir| dir.join(FILE));
     let mut records = file.as_deref().map(load).unwrap_or_default();
     for record in &mut records {
@@ -156,7 +170,7 @@ impl Queue {
       }
     }
     let next = records.iter().map(|record| record.job.id).max().unwrap_or(0) + 1;
-    let queue = Self { inner: Mutex::new(Inner { records, next, cancelling: HashSet::new() }), changed: Notify::new(), file, listener };
+    let queue = Self { inner: Mutex::new(Inner { records, next, cancelling: HashSet::new() }), changed: Notify::new(), file, listener, gate };
     if let Ok(mut inner) = queue.inner.lock() {
       inner.prune();
       queue.save(&inner);
@@ -192,7 +206,7 @@ impl Queue {
     self.changed.notify_waiters();
   }
 
-  pub fn add(&self, kind: JobKind, lane: Lane, title: &str, request: Value) -> u64 {
+  pub fn add(&self, kind: JobKind, lane: Lane, memory: u64, title: &str, request: Value) -> u64 {
     let mut inner = self.lock();
     let id = inner.next;
     inner.next += 1;
@@ -207,13 +221,15 @@ impl Queue {
       result: None,
       created_ms: now_ms(),
       finished_ms: None,
+      memory,
     };
     inner.records.push(Record { job, request });
     self.changed(&mut inner, id, true);
     id
   }
 
-  /// Waits for the job's turn in its lane. False when it was cancelled first.
+  /// Waits for the job's turn in its lane, and for room beside the other lane.
+  /// False when it was cancelled first. A job alone never waits for memory.
   pub async fn start(&self, id: u64) -> bool {
     loop {
       let notified = self.changed.notified();
@@ -226,7 +242,9 @@ impl Queue {
           return false;
         }
         let lane = job.lane;
-        if inner.next_in(lane) == Some(id) {
+        let turn = inner.next_in(lane) == Some(id);
+        let room = !inner.other_lane_busy(lane) || inner.get(id).is_some_and(|job| (self.gate)(job));
+        if turn && room {
           if let Some(job) = inner.get(id) {
             job.state = JobState::Running;
           }
@@ -234,7 +252,11 @@ impl Queue {
           return true;
         }
       }
-      notified.await;
+      // Free memory changes without the queue knowing.
+      tokio::select! {
+        () = &mut notified => {}
+        () = tokio::time::sleep(RECHECK) => {}
+      }
     }
   }
 
@@ -376,7 +398,7 @@ mod tests {
   use super::*;
 
   fn queue(dir: Option<&Path>) -> Arc<Queue> {
-    Arc::new(Queue::new(dir, Box::new(|_| {})))
+    Arc::new(Queue::new(dir, Box::new(|_| {}), Box::new(|_| true)))
   }
 
   fn take() -> Take {
@@ -390,9 +412,9 @@ mod tests {
   #[tokio::test]
   async fn runs_one_job_per_lane() {
     let queue = queue(None);
-    let first = queue.add(JobKind::Voice, Lane::Processor, "One", Value::Null);
-    let second = queue.add(JobKind::Voice, Lane::Processor, "Two", Value::Null);
-    let music = queue.add(JobKind::Music, Lane::Graphics, "Song", Value::Null);
+    let first = queue.add(JobKind::Voice, Lane::Processor, 0, "One", Value::Null);
+    let second = queue.add(JobKind::Voice, Lane::Processor, 0, "Two", Value::Null);
+    let music = queue.add(JobKind::Music, Lane::Graphics, 0, "Song", Value::Null);
     assert!(queue.start(first).await);
     assert!(queue.start(music).await);
     let waiting = tokio::spawn({
@@ -407,12 +429,28 @@ mod tests {
   }
 
   #[tokio::test]
+  async fn holds_the_other_lane_without_room() {
+    let queue = Arc::new(Queue::new(None, Box::new(|_| {}), Box::new(|_| false)));
+    let music = queue.add(JobKind::Music, Lane::Graphics, 0, "Song", Value::Null);
+    assert!(queue.start(music).await, "a job alone never waits for memory");
+    let voice = queue.add(JobKind::Voice, Lane::Processor, 0, "Voice", Value::Null);
+    let held = tokio::spawn({
+      let queue = queue.clone();
+      async move { queue.start(voice).await }
+    });
+    tokio::task::yield_now().await;
+    assert_eq!(state(&queue, voice), JobState::Waiting);
+    queue.finish(music, Ok(take()));
+    assert!(held.await.unwrap());
+  }
+
+  #[tokio::test]
   async fn previews_go_first() {
     let queue = queue(None);
-    let running = queue.add(JobKind::Voice, Lane::Processor, "Long", Value::Null);
+    let running = queue.add(JobKind::Voice, Lane::Processor, 0, "Long", Value::Null);
     assert!(queue.start(running).await);
-    let bulk = queue.add(JobKind::Voice, Lane::Processor, "Bulk", Value::Null);
-    let preview = queue.add(JobKind::Preview, Lane::Processor, "Sample", Value::Null);
+    let bulk = queue.add(JobKind::Voice, Lane::Processor, 0, "Bulk", Value::Null);
+    let preview = queue.add(JobKind::Preview, Lane::Processor, 0, "Sample", Value::Null);
     queue.finish(running, Ok(take()));
     assert_eq!(queue.lock().next_in(Lane::Processor), Some(preview));
     assert!(queue.start(preview).await);
@@ -423,8 +461,8 @@ mod tests {
   #[tokio::test]
   async fn cancels_waiting_and_reports_running() {
     let queue = queue(None);
-    let running = queue.add(JobKind::Music, Lane::Graphics, "A", Value::Null);
-    let waiting = queue.add(JobKind::Music, Lane::Graphics, "B", Value::Null);
+    let running = queue.add(JobKind::Music, Lane::Graphics, 0, "A", Value::Null);
+    let waiting = queue.add(JobKind::Music, Lane::Graphics, 0, "B", Value::Null);
     assert!(queue.start(running).await);
     assert_eq!(queue.cancel(waiting), None);
     assert!(!queue.start(waiting).await);
@@ -440,28 +478,28 @@ mod tests {
     let request = serde_json::json!({ "text": "Hello" });
     {
       let queue = queue(Some(dir.path()));
-      let done = queue.add(JobKind::Voice, Lane::Processor, "Done", Value::Null);
+      let done = queue.add(JobKind::Voice, Lane::Processor, 0, "Done", Value::Null);
       assert!(queue.start(done).await);
       queue.finish(done, Ok(take()));
-      let running = queue.add(JobKind::Voice, Lane::Processor, "Running", request.clone());
+      let running = queue.add(JobKind::Voice, Lane::Processor, 0, "Running", request.clone());
       assert!(queue.start(running).await);
-      queue.add(JobKind::Voice, Lane::Processor, "Waiting", Value::Null);
+      queue.add(JobKind::Voice, Lane::Processor, 0, "Waiting", Value::Null);
     }
     let queue = queue(Some(dir.path()));
     let stopped = queue.stopped();
     assert_eq!(stopped.len(), 2);
     assert_eq!(queue.take(stopped[0]), Some((JobKind::Voice, request)));
-    let next = queue.add(JobKind::Voice, Lane::Processor, "New", Value::Null);
+    let next = queue.add(JobKind::Voice, Lane::Processor, 0, "New", Value::Null);
     assert!(next > stopped[1]);
     std::fs::write(dir.path().join(FILE), "{broken").unwrap();
-    assert!(Queue::new(Some(dir.path()), Box::new(|_| {})).list().is_empty());
+    assert!(Queue::new(Some(dir.path()), Box::new(|_| {}), Box::new(|_| true)).list().is_empty());
   }
 
   #[tokio::test]
   async fn keeps_ten_finished_and_no_previews() {
     let queue = queue(None);
     for kind in [JobKind::Preview].into_iter().chain(std::iter::repeat_n(JobKind::Voice, 12)) {
-      let id = queue.add(kind, Lane::Processor, "Job", Value::Null);
+      let id = queue.add(kind, Lane::Processor, 0, "Job", Value::Null);
       assert!(queue.start(id).await);
       queue.finish(id, Err("engine".into()));
     }

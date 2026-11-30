@@ -25,7 +25,13 @@ export interface MusicModel {
   tempo: boolean;
   language: boolean;
   creativity: boolean;
+  /** Graphics memory below which the processor is used. */
+  graphicsMemory: number;
 }
+
+export type RunsOn = "processor" | "either" | "graphics";
+/** How a model suits this computer. */
+export type ModelFit = "well" | "slowly" | "memory";
 
 export interface ModelInfo {
   id: string;
@@ -41,6 +47,7 @@ export interface ModelInfo {
   precision: string;
   languages: string[];
   recommendedMemory: number;
+  runsOn: RunsOn;
   voice: VoiceModel | null;
   music: MusicModel | null;
 }
@@ -68,4 +75,13 @@ export interface SystemInfo {
   memoryBytes: number;
   freeDiskBytes: number | null;
   cpuThreads: number;
+  physicalCores: number;
+}
+
+export interface Graphics {
+  name: string;
+  memoryBytes: number;
+  freeBytes: number;
+  /** Built into the processor, sharing system memory. */
+  integrated: boolean;
 }

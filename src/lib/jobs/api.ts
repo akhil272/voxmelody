@@ -2,6 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Job } from "./types.js";
 
+/** Seconds a request should take, once its model has run on this computer. */
+export function estimateRender(submission: "speech" | "music", request: object) {
+  return invoke<number | null>("estimate_render", { submission, request });
+}
+
 export function listJobs() {
   return invoke<Job[]>("list_jobs");
 }

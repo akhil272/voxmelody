@@ -8,9 +8,7 @@ use tokio::process::{Child, ChildStdin, ChildStdout};
 use tokio::sync::{Mutex, MutexGuard, watch};
 
 use super::error::VoiceError;
-
-/// Frees the model's memory after a quiet period.
-const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+use crate::load::{Plan, Priority};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +47,7 @@ struct Process {
   stdin: ChildStdin,
   stdout: Lines<BufReader<ChildStdout>>,
   dir: PathBuf,
+  priority: Priority,
 }
 
 #[derive(Default)]
@@ -86,10 +85,12 @@ impl VoiceEngine {
   }
 
   /// `locate` runs once the engine is reserved and returns the voice pack folder.
+  /// `plan` sets the engine's priority and how long it stays loaded.
   pub async fn speak<F>(
     &self,
     locate: F,
     request: &Request<'_>,
+    plan: Plan,
     on_progress: impl Fn(f32),
   ) -> Result<Speech, VoiceError>
   where
@@ -103,14 +104,14 @@ impl VoiceEngine {
     };
     let dir = locate.await?;
     let result = tokio::select! {
-      result = self.run(&mut slot, &dir, request, &on_progress) => result,
+      result = self.run(&mut slot, &dir, request, plan.priority, &on_progress) => result,
       _ = cancelled.changed() => Err(VoiceError::Cancelled),
     };
     slot.uses += 1;
     if matches!(result, Err(VoiceError::Cancelled | VoiceError::Engine)) {
       stop(&mut slot).await;
     } else {
-      self.stop_when_idle(slot.uses);
+      self.stop_when_idle(slot.uses, plan.voice_idle);
     }
     result
   }
@@ -120,15 +121,16 @@ impl VoiceEngine {
     slot: &mut Slot,
     dir: &Path,
     request: &Request<'_>,
+    priority: Priority,
     on_progress: &impl Fn(f32),
   ) -> Result<Speech, VoiceError> {
     let running = match &mut slot.process {
-      Some(process) => process.dir == dir && process.child.try_wait()?.is_none(),
+      Some(process) => process.dir == dir && process.priority == priority && process.child.try_wait()?.is_none(),
       None => false,
     };
     if !running {
       stop(slot).await;
-      slot.process = Some(self.spawn(dir)?);
+      slot.process = Some(self.spawn(dir, priority)?);
     }
     let process = slot.process.as_mut().ok_or(VoiceError::Engine)?;
     let mut line = serde_json::to_vec(request).map_err(|_| VoiceError::Request)?;
@@ -148,17 +150,17 @@ impl VoiceEngine {
     Err(VoiceError::Engine)
   }
 
-  fn spawn(&self, dir: &Path) -> Result<Process, VoiceError> {
-    let mut child = crate::engine::command(&self.program).current_dir(dir).spawn()?;
+  fn spawn(&self, dir: &Path, priority: Priority) -> Result<Process, VoiceError> {
+    let mut child = crate::engine::command(&self.program, priority).current_dir(dir).spawn()?;
     let stdin = child.stdin.take().ok_or(VoiceError::Engine)?;
     let stdout = child.stdout.take().ok_or(VoiceError::Engine)?;
-    Ok(Process { child, stdin, stdout: BufReader::new(stdout).lines(), dir: dir.into() })
+    Ok(Process { child, stdin, stdout: BufReader::new(stdout).lines(), dir: dir.into(), priority })
   }
 
-  fn stop_when_idle(&self, uses: u64) {
+  fn stop_when_idle(&self, uses: u64, idle: Duration) {
     let slot = self.slot.clone();
     tauri::async_runtime::spawn(async move {
-      tokio::time::sleep(IDLE_TIMEOUT).await;
+      tokio::time::sleep(idle).await;
       let mut slot = slot.lock().await;
       if slot.uses == uses {
         stop(&mut slot).await;

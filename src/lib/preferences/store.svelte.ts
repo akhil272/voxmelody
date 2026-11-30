@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import type { ModelKind } from "#lib/models/types.js";
 import * as api from "./api.js";
-import type { CloseAction, Preferences } from "./types.js";
+import type { CloseAction, LoadSetting, Preferences } from "./types.js";
 
 class PreferenceStore {
   #values = $state<Preferences>({
@@ -11,11 +11,15 @@ class PreferenceStore {
     favourites: [],
     closeAction: "ask",
     keepAwake: false,
+    load: "auto",
+    avoidGraphics: false,
   });
 
   advanced = $derived(this.#values.advanced);
   closeAction = $derived(this.#values.closeAction);
   keepAwake = $derived(this.#values.keepAwake);
+  load = $derived(this.#values.load);
+  avoidGraphics = $derived(this.#values.avoidGraphics);
 
   async init() {
     if (isTauri()) this.#values = await api.readPreferences();
@@ -31,6 +35,14 @@ class PreferenceStore {
 
   setKeepAwake(keepAwake: boolean) {
     this.#change({ keepAwake });
+  }
+
+  setLoad(load: LoadSetting) {
+    this.#change({ load });
+  }
+
+  setAvoidGraphics(avoidGraphics: boolean) {
+    this.#change({ avoidGraphics });
   }
 
   model(kind: ModelKind) {

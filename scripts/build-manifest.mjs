@@ -22,6 +22,7 @@ const SUPERTONIC_LANGUAGES =
 const APACHE = { licence: "Apache-2.0", restricted: false };
 const ACE_STEP = {
   kind: "music",
+  runsOn: "either",
   author: "ACE-Step",
   licence: "MIT",
   restricted: false,
@@ -66,6 +67,7 @@ const magenta = (size, details) => ({
   released: "2026-05-28",
   licence: "CC-BY-4.0",
   restricted: false,
+  runsOn: "either",
   page: "google/magenta-realtime-2",
   precision: "8-bit",
   languages: [],
@@ -245,6 +247,8 @@ const PACKS = [
   {
     id: "heartmula-3b",
     kind: "music",
+    // The processor is a very slow fallback.
+    runsOn: "graphics",
     name: "HeartMuLa 3B",
     author: "HeartMuLa",
     released: "2026-01-14",
@@ -303,7 +307,9 @@ for (const { repo, commit, page, files: paths, ...info } of PACKS) {
     if (!entry) throw new Error(`Missing ${path} in ${repo}`);
     files.push(await describeFile(base, entry));
   }
-  packs.push({ ...info, pageUrl: `${HOST}/${page}`, sources: [base], files });
+  // Where a model runs: "processor", "either" (graphics card or processor) or "graphics" (recommended).
+  const runsOn = info.runsOn ?? "processor";
+  packs.push({ ...info, runsOn, pageUrl: `${HOST}/${page}`, sources: [base], files });
 }
 
 writeFileSync(new URL("../src-tauri/models.json", import.meta.url), `${JSON.stringify({ packs }, null, 2)}\n`);

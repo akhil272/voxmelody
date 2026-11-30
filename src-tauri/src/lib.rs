@@ -4,6 +4,7 @@ mod clones;
 mod engine;
 mod jobs;
 mod library;
+mod load;
 mod mcp;
 mod mix;
 mod models;
@@ -68,9 +69,10 @@ pub fn run() {
       voice::commands::list_voices,
       voice::commands::speak,
       music::commands::compose,
-      music::commands::graphics_name,
+      music::commands::graphics_info,
       mix::commands::create_mix,
       jobs::commands::list_jobs,
+      jobs::commands::estimate_render,
       jobs::commands::cancel_job,
       jobs::commands::retry_job,
       jobs::commands::resume_jobs,

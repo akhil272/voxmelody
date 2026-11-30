@@ -61,6 +61,18 @@ pub struct MusicModel {
   pub graphics_memory: u64,
 }
 
+/// Where a model runs well.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RunsOn {
+  #[default]
+  Processor,
+  /// A graphics card when one can hold it, otherwise the processor.
+  Either,
+  /// The processor is a very slow fallback.
+  Graphics,
+}
+
 /// What people see about a model.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +90,8 @@ pub struct PackInfo {
   pub precision: String,
   pub languages: Vec<String>,
   pub recommended_memory: u64,
+  #[serde(default)]
+  pub runs_on: RunsOn,
   pub voice: Option<VoiceModel>,
   pub music: Option<MusicModel>,
 }

@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -100,6 +101,44 @@ static ggml_backend_dev_t find_gpu(size_t needed) {
         }
     }
     return best;
+}
+
+// The graphics card people see in the hardware summary: the largest one, built in or not.
+static std::string describe_gpu() {
+    ggml_backend_dev_t best  = nullptr;
+    size_t             total = 0, free_memory = 0;
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t   dev  = ggml_backend_dev_get(i);
+        const auto           type = ggml_backend_dev_type(dev);
+        size_t               dev_free = 0, dev_total = 0;
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) {
+            continue;
+        }
+        ggml_backend_dev_memory(dev, &dev_free, &dev_total);
+        if (dev_total > total) {
+            best        = dev;
+            total       = dev_total;
+            free_memory = dev_free;
+        }
+    }
+    if (!best) {
+        return "{\"event\":\"graphics\",\"name\":null}";
+    }
+    const bool integrated = ggml_backend_dev_type(best) == GGML_BACKEND_DEVICE_TYPE_IGPU;
+    return "{\"event\":\"graphics\",\"name\":" + quote(ggml_backend_dev_description(best)) + ",\"memory\":" +
+           std::to_string(total) + ",\"free\":" + std::to_string(free_memory) +
+           ",\"integrated\":" + (integrated ? "true" : "false") + "}";
+}
+
+// The app holds stdin open while it runs. When it closes, the app is gone,
+// so the engine stops at once instead of holding memory.
+static void exit_with_app() {
+    std::thread([] {
+        std::string rest;
+        while (std::getline(std::cin, rest)) {
+        }
+        std::_Exit(1);
+    }).detach();
 }
 
 static std::vector<std::string> split_codes(const std::string & text) {
@@ -257,6 +296,7 @@ static int run(yyjson_val * root) {
     ggml_backend_dev_t gpu = yyjson_get_bool(yyjson_obj_get(root, "cpuOnly")) ? nullptr : find_gpu((size_t) yyjson_get_uint(yyjson_obj_get(root, "graphicsMemory")));
     if (op == "devices") {
         emit("{\"event\":\"device\",\"gpu\":" + (gpu ? quote(ggml_backend_dev_description(gpu)) : std::string("null")) + "}");
+        emit(describe_gpu());
         return 0;
     }
 
@@ -330,6 +370,7 @@ int main() {
 #endif
     std::string line;
     std::getline(std::cin, line);
+    exit_with_app();
     yyjson_doc * doc  = yyjson_read(line.data(), line.size(), 0);
     yyjson_val * root = yyjson_doc_get_root(doc);
     const int    code = yyjson_is_obj(root) ? run(root) : fail("request");

@@ -24,6 +24,7 @@
         "file": "model.onnx"
       },
       "recommendedMemory": 4294967296,
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/hexgrad/Kokoro-82M",
       "sources": [
         "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/resolve/f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b/"
@@ -229,6 +230,7 @@
         "file": ""
       },
       "recommendedMemory": 4294967296,
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/Supertone/supertonic-3",
       "sources": [
         "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/"
@@ -289,6 +291,7 @@
         "family": "kitten",
         "file": "model.onnx"
       },
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/KittenML/kitten-tts-mini-0.8",
       "sources": [
         "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/"
@@ -399,6 +402,7 @@
         "family": "kitten",
         "file": "model.onnx"
       },
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/KittenML/kitten-tts-micro-0.8",
       "sources": [
         "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/"
@@ -509,6 +513,7 @@
         "family": "kitten",
         "file": "model.fp32.onnx"
       },
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/KittenML/kitten-tts-nano-0.8-fp32",
       "sources": [
         "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-fp32/resolve/eb4fe4f70801b2eb1c3f45be046ccd553c7575e7/"
@@ -619,6 +624,7 @@
         "file": ""
       },
       "recommendedMemory": 4294967296,
+      "runsOn": "processor",
       "pageUrl": "https://huggingface.co/kyutai/pocket-tts",
       "sources": [
         "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/"
@@ -668,6 +674,7 @@
     },
     {
       "kind": "music",
+      "runsOn": "either",
       "author": "ACE-Step",
       "licence": "MIT",
       "restricted": false,
@@ -725,6 +732,7 @@
     },
     {
       "kind": "music",
+      "runsOn": "either",
       "author": "ACE-Step",
       "licence": "MIT",
       "restricted": false,
@@ -782,6 +790,7 @@
     },
     {
       "kind": "music",
+      "runsOn": "either",
       "author": "ACE-Step",
       "licence": "MIT",
       "restricted": false,
@@ -839,6 +848,7 @@
     },
     {
       "kind": "music",
+      "runsOn": "either",
       "author": "ACE-Step",
       "licence": "MIT",
       "restricted": false,
@@ -902,6 +912,7 @@
       "released": "2026-05-28",
       "licence": "CC-BY-4.0",
       "restricted": false,
+      "runsOn": "either",
       "precision": "8-bit",
       "languages": [],
       "parameters": "2.4B",
@@ -939,6 +950,7 @@
       "released": "2026-05-28",
       "licence": "CC-BY-4.0",
       "restricted": false,
+      "runsOn": "either",
       "precision": "8-bit",
       "languages": [],
       "parameters": "230M",
@@ -971,6 +983,7 @@
     {
       "id": "heartmula-3b",
       "kind": "music",
+      "runsOn": "graphics",
       "name": "HeartMuLa 3B",
       "author": "HeartMuLa",
       "released": "2026-01-14",

@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, State};
 
-use super::engine::{MusicEngine, Options, Request, Song};
+use super::engine::{Graphics, MusicEngine, Options, Request, Song};
 use super::error::MusicError;
 use super::song::{self, SongRequest};
 use crate::library::commands as library;
@@ -75,6 +75,16 @@ pub fn check(request: &MusicRequest) -> Result<(), MusicError> {
   if request.is_valid() && suits { Ok(()) } else { Err(MusicError::Request) }
 }
 
+/// System memory a track is expected to use: about half the model's recommended memory.
+pub fn memory(request: &MusicRequest) -> u64 {
+  manifest::find(&request.model).map_or(0, |pack| pack.info.recommended_memory / 2)
+}
+
+/// The length of the track; a song without one fits its lyrics.
+pub fn seconds(request: &MusicRequest) -> u32 {
+  request.song.as_ref().filter(|_| request.seconds == 0).map_or(request.seconds, SongRequest::seconds)
+}
+
 pub fn title(request: &MusicRequest) -> String {
   names::title(&request.prompt).unwrap_or_default()
 }
@@ -90,17 +100,20 @@ pub async fn render(app: &AppHandle, request: MusicRequest, report: impl Fn(f32)
     models.installed(&pack.id, PackKind::Music).await.map(|(dir, _)| dir).ok_or(MusicError::NotInstalled)
   };
   let song = request.song.as_ref();
+  let mut options = request.options;
+  // "Don't use the graphics card" on the Models page applies to every track.
+  options.cpu_only |= crate::preferences::read(app).avoid_graphics;
   let request = Request {
     prompt: request.prompt.trim(),
-    seconds: song.filter(|_| request.seconds == 0).map_or(request.seconds, SongRequest::seconds),
+    seconds: seconds(&request),
     song: song.map(|song| Song { lyrics: song.lyrics.trim(), language: &song.language }),
     bpm: request.bpm,
     key: &request.key,
-    options: request.options,
+    options,
     model,
     output: &output,
   };
-  match engine.compose(locate, &request, report).await {
+  match engine.compose(locate, &request, crate::load::current(app), report).await {
     Ok(track) => {
       let finished = library::Finished {
         kind: if song.is_some() { Kind::Song } else { Kind::Music },
@@ -129,8 +142,8 @@ pub fn compose(app: AppHandle, request: serde_json::Value) -> Result<u64, String
 }
 
 #[tauri::command]
-pub async fn graphics_name(engine: State<'_, MusicEngine>) -> Result<Option<String>, MusicError> {
-  Ok(engine.graphics_name().await)
+pub async fn graphics_info(engine: State<'_, MusicEngine>) -> Result<Option<Graphics>, MusicError> {
+  Ok(engine.graphics().await)
 }
 
 #[cfg(test)]

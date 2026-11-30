@@ -12,6 +12,8 @@ import {
   MAX_LYRICS_LENGTH,
   MAX_PROMPT_LENGTH,
 } from "#lib/constants.js";
+import { isTauri } from "@tauri-apps/api/core";
+import { estimateRender } from "#lib/jobs/api.js";
 import { jobs } from "#lib/jobs/store.svelte.js";
 import { exportRecording, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
@@ -19,7 +21,15 @@ import { preferences } from "#lib/preferences/store.svelte.js";
 import type { Clip } from "#lib/takes/types.js";
 import { countCharacters, hasLyrics, isSeed, makesMusic, parseSeed, toMusicError } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { LengthMode, MusicError, MusicMode, MusicOptions, Processor, TempoMode } from "./types.js";
+import type {
+  LengthMode,
+  MusicError,
+  MusicMode,
+  MusicOptions,
+  MusicRequest,
+  Processor,
+  TempoMode,
+} from "./types.js";
 
 class MusicStore {
   mode = $state<MusicMode>("instrumental");
@@ -41,6 +51,8 @@ class MusicStore {
   /** The render shown in the studio; earlier ones keep going in the queue. */
   jobId = $state<number | null>(null);
   clip = $state<Clip | null>(null);
+  /** Seconds the track should take; null before the model has run here. */
+  estimate = $state<number | null>(null);
   error = $state<MusicError | null>(null);
   exported = $state(false);
 
@@ -94,20 +106,32 @@ class MusicStore {
     return { lyrics: this.lyrics.trim(), language: auto ? "" : this.language };
   }
 
-  async generate() {
+  /** The request for the track as it stands. */
+  #request(): MusicRequest | null {
     const { model } = this;
-    if (!this.ready || !model) return;
+    if (!this.ready || !model) return null;
+    return {
+      model: model.id,
+      prompt: this.prompt.trim(),
+      seconds: this.#seconds(),
+      song: this.#song(),
+      bpm: this.features?.tempo && this.tempo === "custom" ? this.bpm : AUTO_BPM,
+      key: this.features?.tempo && this.key !== AUTO_KEY ? this.key : "",
+      options: this.#options(),
+    };
+  }
+
+  async refreshEstimate() {
+    const request = this.#request();
+    this.estimate = request && isTauri() ? await estimateRender("music", request).catch(() => null) : null;
+  }
+
+  async generate() {
+    const request = this.#request();
+    if (!request) return;
     this.error = null;
     try {
-      const id = await api.compose({
-        model: model.id,
-        prompt: this.prompt.trim(),
-        seconds: this.#seconds(),
-        song: this.#song(),
-        bpm: this.features?.tempo && this.tempo === "custom" ? this.bpm : AUTO_BPM,
-        key: this.features?.tempo && this.key !== AUTO_KEY ? this.key : "",
-        options: this.#options(),
-      });
+      const id = await api.compose(request);
       this.jobId = id;
       const job = await jobs.waitFor(id);
       // A newer track has taken the studio's place.

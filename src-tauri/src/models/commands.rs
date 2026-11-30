@@ -22,6 +22,7 @@ pub struct SystemInfo {
   memory_bytes: u64,
   free_disk_bytes: Option<u64>,
   cpu_threads: usize,
+  physical_cores: u32,
 }
 
 /// Debug builds accept an override so tests never touch real user data.
@@ -140,5 +141,6 @@ pub async fn system_info(manager: State<'_, ModelManager>) -> Result<SystemInfo,
     memory_bytes: system.total_memory(),
     free_disk_bytes: manager.free_space().ok(),
     cpu_threads: std::thread::available_parallelism().map_or(1, usize::from),
+    physical_cores: crate::load::Computer::now().physical_cores,
   })
 }

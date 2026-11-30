@@ -35,6 +35,9 @@ pub struct Preferences {
   pub close_action: CloseAction,
   /// Keeps the system from sleeping while a job runs.
   pub keep_awake: bool,
+  pub load: crate::load::LoadSetting,
+  /// Music is made on the processor even when a graphics card could help.
+  pub avoid_graphics: bool,
 }
 
 fn dir(app: &AppHandle) -> Result<PathBuf, PreferenceError> {

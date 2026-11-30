@@ -4,6 +4,10 @@
 
 use super::*;
 
+fn plan() -> crate::load::Plan {
+  crate::load::plan(crate::load::LoadSetting::Balanced, crate::load::Computer::now())
+}
+
 const MAGENTA: &str = "magenta-rt2-small";
 
 fn setup() -> Option<(MusicEngine, PathBuf, tempfile::TempDir)> {
@@ -42,10 +46,10 @@ async fn missing_engine_is_an_error() {
   let pack = dir.path().to_path_buf();
   for id in ["music", MAGENTA] {
     let output = dir.path().join("a.wav");
-    let result = engine.compose(async { Ok(pack.clone()) }, &Request { model: model(id), ..request(&output) }, |_| {}).await;
+    let result = engine.compose(async { Ok(pack.clone()) }, &Request { model: model(id), ..request(&output) }, plan(), |_| {}).await;
     assert_eq!(result.unwrap_err(), MusicError::Engine, "{id}");
   }
-  assert_eq!(engine.graphics_name().await, None);
+  assert_eq!(engine.graphics().await, None);
 }
 
 #[tokio::test]
@@ -56,7 +60,7 @@ async fn composes_background_music_with_audio_cpp() {
     let options = Options { cpu_only, ..Default::default() };
     let request = Request { options, model: model(MAGENTA), ..request(&output) };
     let progress = std::sync::Mutex::new(Vec::new());
-    let track = engine.compose(async { Ok(pack.clone()) }, &request, |value| progress.lock().unwrap().push(value)).await.unwrap();
+    let track = engine.compose(async { Ok(pack.clone()) }, &request, plan(), |value| progress.lock().unwrap().push(value)).await.unwrap();
     assert_eq!(track.duration_ms, 10_000);
     assert_eq!(std::fs::metadata(&output).unwrap().len(), 44 + 10 * 48_000 * 4);
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
@@ -72,7 +76,7 @@ async fn composes_on_every_device() {
   for cpu_only in [false, true] {
     let output = dir.path().join("é.wav");
     let options = Options { cpu_only, ..Default::default() };
-    let track = engine.compose(async { Ok(pack.clone()) }, &Request { options, ..request(&output) }, |_| {}).await.unwrap();
+    let track = engine.compose(async { Ok(pack.clone()) }, &Request { options, ..request(&output) }, plan(), |_| {}).await.unwrap();
     assert_eq!(track.duration_ms, 10_000);
     // Exactly ten seconds of 16-bit stereo, and no leftover files.
     assert_eq!(std::fs::metadata(&output).unwrap().len(), 44 + 10 * 48_000 * 4);
@@ -86,7 +90,7 @@ async fn sings() {
   let output = dir.path().join("é.wav");
   let song = Some(Song { lyrics: "[Verse]\nMorning light is on the water\nLittle boats are coming home", language: "en" });
   let request = Request { seconds: 30, song, ..request(&output) };
-  let track = engine.compose(async { Ok(pack.clone()) }, &request, |_| {}).await.unwrap();
+  let track = engine.compose(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
   assert!((10_000..=38_000).contains(&track.duration_ms), "{}", track.duration_ms);
   assert_eq!(std::fs::metadata(&output).unwrap().len() / (48 * 4), track.duration_ms);
 }
@@ -95,7 +99,7 @@ async fn sings() {
 async fn reports_missing_models() {
   let Some((engine, _, dir)) = setup() else { return };
   let (output, empty) = (dir.path().join("a.wav"), dir.path().to_path_buf());
-  let result = engine.compose(async { Ok(empty) }, &request(&output), |_| {}).await;
+  let result = engine.compose(async { Ok(empty) }, &request(&output), plan(), |_| {}).await;
   assert_eq!(result.unwrap_err(), MusicError::Model);
 }
 
@@ -106,8 +110,8 @@ async fn cancels_running_and_queued_requests() {
   let (first_request, second_request) = (request(&first), request(&second));
   let started = std::time::Instant::now();
   let (running, queued, ()) = tokio::join!(
-    engine.compose(async { Ok(pack.clone()) }, &first_request, |_| {}),
-    engine.compose(async { Ok(pack.clone()) }, &second_request, |_| {}),
+    engine.compose(async { Ok(pack.clone()) }, &first_request, plan(), |_| {}),
+    engine.compose(async { Ok(pack.clone()) }, &second_request, plan(), |_| {}),
     async {
       tokio::time::sleep(std::time::Duration::from_secs(3)).await;
       engine.cancel();
