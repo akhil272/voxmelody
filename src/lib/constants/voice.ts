@@ -15,6 +15,8 @@ export const PAUSE_AFTER_OPTIONS = [
   { label: "normal", value: null },
   { label: "longer", value: 0.5 },
 ] as const;
+/** Try 3 makes this many takes to compare. */
+export const MAX_NEW_TAKES = 3;
 /** How many projects Recent lists. */
 export const RECENT_PROJECTS = 10;
 export const DEFAULT_SPEED = 1;

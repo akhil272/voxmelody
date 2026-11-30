@@ -67,6 +67,64 @@ export interface Sentence {
   durationMs: number;
   peaks: number[];
   own: Own;
+  /** How many takes it has to choose from. */
+  takeCount: number;
+  /** Its voice reads differently each time, so New take is offered. */
+  newTake: boolean;
+}
+
+/** One of a sentence's takes. */
+export interface TakeView {
+  key: string;
+  /** Counted from the oldest, from 1. */
+  number: number;
+  durationMs: number;
+  createdMs: number;
+  inUse: boolean;
+  keep: boolean;
+  silent: boolean;
+  /** What it says; differs from the sentence when the text was edited since. */
+  text: string;
+  /** How it was spoken; null for takes made before this was recorded. */
+  settings: ProjectVoice | null;
+  /** Made by New take or Try 3, not by a change. */
+  retake: boolean;
+}
+
+/** What made a take differ from the sentence as it is now, to label it. */
+export type TakeLabel =
+  | { kind: "text" }
+  | { kind: "voice"; model: string; voice: string }
+  | { kind: "speed"; speed: number }
+  | { kind: "time"; createdMs: number };
+
+/** What changed since the version before. */
+export type VersionChange =
+  | { kind: "first" }
+  | { kind: "edited"; count: number }
+  | { kind: "voice"; model: string; voice: string }
+  | { kind: "speed"; speed: number }
+  | { kind: "takes"; count: number }
+  | { kind: "settings" }
+  | { kind: "restored"; fromMs: number }
+  | { kind: "exported"; format: string };
+
+export interface VersionView {
+  id: number;
+  createdMs: number;
+  change: VersionChange;
+  exported: boolean;
+  /** Every take it used is still there, so it can be played and restored. */
+  available: boolean;
+  /** Matches the project as it is now. */
+  current: boolean;
+}
+
+/** A take ready to play, and where the sentence sits in it. */
+export interface TakeClip {
+  url: string;
+  startMs: number;
+  endMs: number;
 }
 
 /** Where a sentence sits in the Current render. */

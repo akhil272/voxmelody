@@ -228,7 +228,8 @@
       ],
       "voice": {
         "family": "supertonic",
-        "file": ""
+        "file": "",
+        "variesEachTake": true
       },
       "recommendedMemory": 4294967296,
       "runsOn": "processor",
@@ -635,7 +636,8 @@
       ],
       "voice": {
         "family": "pocket",
-        "file": ""
+        "file": "",
+        "variesEachTake": true
       },
       "recommendedMemory": 4294967296,
       "runsOn": "processor",

@@ -5,13 +5,15 @@
   import ProjectTransport from "#lib/components/voice/project-transport.svelte";
   import ScriptEditor from "#lib/components/voice/script-editor.svelte";
   import SelectionToolbar from "#lib/components/voice/selection-toolbar.svelte";
+  import TakesPanel from "#lib/components/voice/takes-panel.svelte";
   import VoiceControls from "#lib/components/voice/voice-controls.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { COPY, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
   import type { SentenceState } from "#lib/projects/types.js";
   import { cn, locateSentences, sentenceState, spanAt } from "#lib/utils.js";
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
+  import { takes } from "#lib/voice/takes.svelte.js";
 
   let selected = $state<number[]>([]);
   let anchor = $state<{ left: number; top: number } | null>(null);
@@ -29,6 +31,7 @@
     playback.sentence ?? (playback.playing ? (spanAt(spans, playback.positionMs)?.id ?? null) : null),
   );
   const over = $derived(voice.length > MAX_SCRIPT_LENGTH);
+  const counts = $derived(Object.fromEntries(sentences.map(({ id, takeCount }) => [id, takeCount])));
 
   // Scripts save on their own: after a pause in typing, and when the page closes.
   $effect(() => {
@@ -39,11 +42,20 @@
   onMount(() => () => {
     void voice.save();
     playback.pause();
+    takes.close();
+  });
+
+  // Another project closes the take list.
+  const projectId = $derived(voice.project?.id ?? null);
+  $effect(() => {
+    void projectId;
+    untrack(() => takes.close());
   });
 
   /** Clicking into a sentence moves the playhead to it, or jumps there while playing. */
   function caret(id: number | null) {
     voice.leaveSentence();
+    if (id !== null && takes.sentence !== null) takes.open(id);
     const span = spans.find((item) => item.id === id);
     if (!span) return;
     playback.clearRange();
@@ -63,6 +75,7 @@
           document={voice.project?.id ?? "new"}
           {ranges}
           {states}
+          {counts}
           {playing}
           oninput={() => voice.clearError()}
           oncaret={caret}
@@ -72,6 +85,7 @@
           }}
           onplay={(ids: number[]) => voice.playSentences(ids)}
           onplayshortcut={() => (selected.length > 0 ? voice.playSentences(selected) : playback.toggle())}
+          ontakes={(id: number) => takes.open(id)}
         />
         {#if anchor && selected.length > 0 && voice.project}
           <SelectionToolbar ids={selected} {anchor} />
@@ -80,7 +94,7 @@
           {COPY.editor.count(voice.length, MAX_SCRIPT_LENGTH)}
         </p>
       </div>
-      <VoiceControls />
+      {#if takes.sentence !== null}<TakesPanel />{:else}<VoiceControls />{/if}
     </div>
     <ProjectTransport {selected} />
     <RenderBar job={voice.job} label={COPY.voice.generating} />

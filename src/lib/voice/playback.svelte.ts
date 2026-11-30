@@ -6,6 +6,13 @@ interface Range {
   endMs: number;
 }
 
+/** A take or version playing on its own: what it is, and where its sentence sits in it. */
+interface Clip {
+  owner: string;
+  startMs: number;
+  endMs: number;
+}
+
 /**
  * Plays the project's Current render and single sentences. Positions are in milliseconds,
  * the unit of the sentence spans from the join.
@@ -21,6 +28,9 @@ class Playback {
   range = $state<Range | null>(null);
   /** The sentence playing on its own, from its take. */
   sentence = $state<number | null>(null);
+  clip = $state<Clip | null>(null);
+  /** Where the clip is playing. */
+  clipMs = $state(0);
   #audio: HTMLAudioElement | null = null;
   #single: HTMLAudioElement | null = null;
   #frame = 0;
@@ -104,6 +114,38 @@ class Playback {
     await audio.play().catch(done);
   }
 
+  /** Plays a take or version on its own from `fromMs`; `sentence` is highlighted meanwhile. */
+  async playClip(clip: Clip & { url: string; sentence: number | null; fromMs: number }) {
+    this.pause();
+    this.#stopSingle();
+    const audio = new Audio(clip.url);
+    this.#single = audio;
+    this.sentence = clip.sentence;
+    this.clip = { owner: clip.owner, startMs: clip.startMs, endMs: clip.endMs };
+    this.clipMs = clip.fromMs;
+    audio.currentTime = clip.fromMs / 1000;
+    const done = () => {
+      if (this.#single === audio) this.#stopSingle();
+    };
+    const step = () => {
+      if (this.#single !== audio) return;
+      this.clipMs = audio.currentTime * 1000;
+      this.#frame = requestAnimationFrame(step);
+    };
+    audio.addEventListener("ended", done);
+    try {
+      await audio.play();
+      this.#frame = requestAnimationFrame(step);
+    } catch {
+      done();
+    }
+  }
+
+  /** Stops a take or version playing on its own. */
+  stopClip() {
+    this.#stopSingle();
+  }
+
   unload() {
     this.#stopAll();
     if (this.url) URL.revokeObjectURL(this.url);
@@ -118,6 +160,8 @@ class Playback {
     URL.revokeObjectURL(this.#single.src);
     this.#single = null;
     this.sentence = null;
+    this.clip = null;
+    cancelAnimationFrame(this.#frame);
   }
 
   #stopAll() {

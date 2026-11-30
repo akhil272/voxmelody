@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::store::{CurrentRender, Project, Projects, Settings, Span, TakeInfo, now_ms};
-use crate::audio::{CHANNELS, resample, wav};
+use super::store::{CurrentRender, Project, Projects, Settings, Span, TakeInfo, now_ms, run_key};
+use crate::audio::limiter::CEILING;
+use crate::audio::{CHANNELS, from_db, loudness, peak, resample, wav};
 use crate::jobs::queue::Queue;
 use crate::library::commands as library;
 use crate::library::store::Kind;
@@ -22,6 +23,10 @@ const WAVEFORM_BARS: usize = 160;
 const TAKE_BARS: usize = 48;
 /// Quieter than this counts as silence when a pause after a sentence is shortened.
 const SILENCE: f32 = 0.01;
+/// Takes further than this from the project's median loudness are matched to it.
+const LEVEL_TOLERANCE_LU: f64 = 2.0;
+/// Try 3 asks for this many at most.
+const MAX_NEW_TAKES: u32 = 3;
 /// Tells Voice Studio that a project's sentences or render changed.
 pub const CHANGED_EVENT: &str = "projects://changed";
 
@@ -32,7 +37,21 @@ pub struct ProjectRequest {
   /// Started by an edit someone is waiting to hear, so it goes ahead of longer renders.
   #[serde(default)]
   pub interactive: bool,
+  /// New readings of some sentences, asked for by New take or Try 3.
+  #[serde(default)]
+  pub takes: Option<NewTakes>,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTakes {
+  pub sentences: Vec<u64>,
+  /// One plays at once; more wait to be compared.
+  pub count: u32,
+}
+
+/// A take to join: its sentence, file, whether a paragraph starts with it, and its pause after.
+pub type Piece = (u64, PathBuf, bool, f32);
 
 /// One sentence's audio, ready to join.
 pub struct Part {
@@ -43,6 +62,46 @@ pub struct Part {
   pub paragraph: bool,
   /// Seconds added after it; below zero trims its trailing silence.
   pub pause_after: f32,
+  /// In LUFS; none for a clip too short to measure.
+  pub loudness: Option<f64>,
+}
+
+/// The middle of the measured loudnesses.
+fn median(mut values: Vec<f64>) -> Option<f64> {
+  values.sort_by(f64::total_cmp);
+  let middle = values.len() / 2;
+  match values.len() {
+    0 => None,
+    length if length % 2 == 0 => Some((values[middle - 1] + values[middle]) / 2.0),
+    _ => Some(values[middle]),
+  }
+}
+
+/// Takes rendered apart can differ in level; those far from the median are brought to it,
+/// never louder than the ceiling allows.
+fn match_levels(parts: &mut [Part]) {
+  let Some(target) = median(parts.iter().filter_map(|part| part.loudness).collect()) else { return };
+  for part in parts {
+    let Some(level) = part.loudness else { continue };
+    if (level - target).abs() <= LEVEL_TOLERANCE_LU {
+      continue;
+    }
+    let wanted = from_db((target - level) as f32);
+    let headroom = (CEILING / peak(&part.samples).max(f32::MIN_POSITIVE)).max(1.0);
+    let gain = if wanted > 1.0 { wanted.min(headroom) } else { wanted };
+    part.samples.iter_mut().for_each(|sample| *sample *= gain);
+  }
+}
+
+/// Reads and measures takes, then joins them. Blocking: run it off the async runtime.
+pub fn join_files(pieces: Vec<Piece>, pause: f32) -> Result<(Vec<f32>, u32, Vec<Span>), VoiceError> {
+  let mut parts = Vec::new();
+  for (id, path, paragraph, pause_after) in pieces {
+    let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
+    let loudness = loudness::measure(&audio.samples, audio.rate);
+    parts.push(Part { id, samples: audio.samples, rate: audio.rate, paragraph, pause_after, loudness });
+  }
+  Ok(join(parts, pause))
 }
 
 /// Mono samples at the end of `samples` that are silent, up to `limit`.
@@ -52,7 +111,8 @@ fn trailing_silence(samples: &[f32], limit: usize) -> usize {
 
 /// Joins sentences with gaps scaled by Pause, at the highest rate among them.
 /// Returns mono audio, its rate, and where each sentence sits.
-pub fn join(parts: Vec<Part>, pause: f32) -> (Vec<f32>, u32, Vec<Span>) {
+pub fn join(mut parts: Vec<Part>, pause: f32) -> (Vec<f32>, u32, Vec<Span>) {
+  match_levels(&mut parts);
   let rate = parts.iter().map(|part| part.rate).max().unwrap_or(24_000);
   let frames = |seconds: f32| crate::audio::frames(seconds.max(0.0), rate);
   let ms = |length: usize| length as u64 * 1000 / u64::from(rate);
@@ -106,9 +166,47 @@ pub async fn render(
   let projects = app.state::<Projects>();
   let id = request.project;
   let load = || projects.load(&id).map_err(|_| VoiceError::Request);
-  let total = load()?.to_render().len().max(1);
+  let wanted = request.takes.filter(|new| !new.sentences.is_empty());
+  let extra = wanted.as_ref().map_or(0, |new| new.sentences.len() * new.count.clamp(1, MAX_NEW_TAKES) as usize);
+  let total = (load()?.to_render().len() + extra).max(1);
   let mut done = 0usize;
   let mut failure = None;
+  let asked: Vec<(u64, u32)> =
+    wanted.map(|new| new.sentences.into_iter().map(|id| (id, new.count)).collect()).unwrap_or_default();
+  for (sentence_id, count) in asked {
+    for _ in 0..count.clamp(1, MAX_NEW_TAKES) {
+      if app.state::<Queue>().is_cancelling(job) {
+        return Err(VoiceError::Cancelled);
+      }
+      let project = load()?;
+      let Some(index) = project.sentences.iter().position(|sentence| sentence.id == sentence_id) else { break };
+      let sentence = project.sentences[index].clone();
+      let settings = project.settings_for(&sentence.own);
+      if !crate::models::manifest::find(&settings.model).is_some_and(|pack| voices::varies_each_take(pack)) {
+        break;
+      }
+      let base = project.keys().swap_remove(index);
+      let run = project.next_run(&base);
+      let key = run_key(&base, run);
+      let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
+      let take = Fresh { voice: &settings, text: &sentence.text, base: &base, run, key: &key };
+      match render_sentence(app, &project.id, &take, progress).await {
+        Ok(info) => {
+          let play = count == 1;
+          projects.change(&id, |project| project.add_take(sentence_id, &key, info, play)).map_err(|_| VoiceError::Output)?;
+        }
+        Err(error @ (VoiceError::Cancelled | VoiceError::NotInstalled)) => return Err(error),
+        Err(error) => {
+          log::warn!("new take of sentence {sentence_id} not rendered: {error:?}");
+          failure = failure.or(Some(error));
+          break;
+        }
+      }
+      changed(app, &id);
+      done += 1;
+      report((done as f32 / total as f32).min(1.0) * 0.95);
+    }
+  }
   loop {
     if app.state::<Queue>().is_cancelling(job) {
       return Err(VoiceError::Cancelled);
@@ -119,7 +217,8 @@ pub async fn render(
       let sentence = project.sentences[index].clone();
       let settings = project.settings_for(&sentence.own);
       let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
-      match render_sentence(app, &project.id, &settings, &sentence.text, &key, progress).await {
+      let take = Fresh { voice: &settings, text: &sentence.text, base: &key, run: 0, key: &key };
+      match render_sentence(app, &project.id, &take, progress).await {
         Ok(info) => {
           projects.change(&id, |project| project.takes.insert(key.clone(), info)).map_err(|_| VoiceError::Output)?;
         }
@@ -145,6 +244,17 @@ pub async fn render(
   } else {
     current(app, &project).await
   };
+  // Up to date again: the project as it now sounds becomes a version.
+  if result.is_ok() {
+    let saved = projects.change(&id, |project| {
+      if project.out_of_date().is_empty() && !project.render_out_of_date() {
+        project.save_version(None);
+      }
+    });
+    if let Err(error) = saved {
+      log::warn!("version of project {id} not saved: {error:?}");
+    }
+  }
   changed(app, &id);
   // Every sentence failed: say why instead of showing old audio as new.
   match (result, failure) {
@@ -153,27 +263,38 @@ pub async fn render(
   }
 }
 
-async fn render_sentence(
-  app: &AppHandle,
-  project: &str,
-  voice: &Settings,
-  text: &str,
-  key: &str,
-  report: impl Fn(f32),
-) -> Result<TakeInfo, VoiceError> {
+/// A take about to be rendered.
+struct Fresh<'a> {
+  voice: &'a Settings,
+  text: &'a str,
+  /// The key its text and settings call for, and which reading of it this is.
+  base: &'a str,
+  run: u32,
+  key: &'a str,
+}
+
+async fn render_sentence(app: &AppHandle, project: &str, take: &Fresh<'_>, report: impl Fn(f32)) -> Result<TakeInfo, VoiceError> {
   let projects = app.state::<Projects>();
-  let path = projects.take_path(project, key).map_err(|_| VoiceError::Output)?;
+  let path = projects.take_path(project, take.key).map_err(|_| VoiceError::Output)?;
   let partial = path.with_extension("part");
+  let voice = take.voice;
   let voicing =
     Voicing { model: &voice.model, voice: &voice.voice, speed: voice.speed, pause: 1.0, threads: 0, steps: voice.steps };
-  match synthesize(app, &voicing, text, &partial, report).await {
+  let info = TakeInfo {
+    created_ms: now_ms(),
+    base: if take.base == take.key { String::new() } else { take.base.to_string() },
+    run: take.run,
+    text: take.text.to_string(),
+    settings: Some(voice.clone()),
+    ..TakeInfo::default()
+  };
+  match synthesize(app, &voicing, take.text, &partial, report).await {
     Ok((speech, _)) => {
       tokio::fs::rename(&partial, &path).await.map_err(|_| VoiceError::Output)?;
-      let peaks = shrink(&speech.peaks, TAKE_BARS);
-      Ok(TakeInfo { duration_ms: speech.duration_ms, created_ms: now_ms(), silent: false, peaks })
+      Ok(TakeInfo { duration_ms: speech.duration_ms, peaks: shrink(&speech.peaks, TAKE_BARS), ..info })
     }
     // A line with nothing to say, such as "* * *", adds no audio.
-    Err(VoiceError::NoSpeech) => Ok(TakeInfo { duration_ms: 0, created_ms: now_ms(), silent: true, peaks: Vec::new() }),
+    Err(VoiceError::NoSpeech) => Ok(TakeInfo { silent: true, ..info }),
     Err(error) => {
       let _ = tokio::fs::remove_file(&partial).await;
       Err(error)
@@ -197,7 +318,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let projects = app.state::<Projects>();
   let current = project.current_render.as_ref().map(|current| current.library_id);
   let keys = project.render_keys();
-  let sounding: Vec<(u64, PathBuf, bool, f32)> = project
+  let sounding: Vec<Piece> = project
     .sentences
     .iter()
     .filter_map(|sentence| {
@@ -216,12 +337,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let work = {
     let output = output.clone();
     move || -> Result<(u64, Vec<f32>, Vec<Span>), VoiceError> {
-      let mut parts = Vec::new();
-      for (id, path, paragraph, pause_after) in sounding {
-        let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
-        parts.push(Part { id, samples: audio.samples, rate: audio.rate, paragraph, pause_after });
-      }
-      let (mono, rate, spans) = join(parts, pause);
+      let (mono, rate, spans) = join_files(sounding, pause)?;
       wav::write_mono(&output, &mono, rate).map_err(|_| VoiceError::Output)?;
       Ok((mono.len() as u64 * 1000 / u64::from(rate), wav::peaks(&mono, WAVEFORM_BARS), spans))
     }
@@ -256,7 +372,37 @@ mod tests {
 
   fn part(id: u64, seconds: f32, rate: u32, paragraph: bool, pause_after: f32) -> Part {
     let frames = crate::audio::frames(seconds, rate);
-    Part { id, samples: vec![0.5; frames * CHANNELS], rate, paragraph, pause_after }
+    Part { id, samples: vec![0.5; frames * CHANNELS], rate, paragraph, pause_after, loudness: None }
+  }
+
+  #[test]
+  fn matches_far_levels_to_the_median() {
+    let rate = 24_000;
+    let tone = |amplitude: f32| -> Vec<f32> {
+      (0..crate::audio::frames(2.0, rate))
+        .flat_map(|index| {
+          let sample = amplitude * (index as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin();
+          [sample; CHANNELS]
+        })
+        .collect()
+    };
+    let mut parts: Vec<Part> = [0.2, 0.2, 0.05, 0.22]
+      .into_iter()
+      .enumerate()
+      .map(|(index, amplitude)| {
+        let samples = tone(amplitude);
+        let loudness = loudness::measure(&samples, rate);
+        Part { id: index as u64, samples, rate, paragraph: false, pause_after: 0.0, loudness }
+      })
+      .collect();
+    let before = parts[3].samples.clone();
+    match_levels(&mut parts);
+    let levels: Vec<f64> = parts.iter().map(|part| loudness::measure(&part.samples, rate).unwrap()).collect();
+    // The quiet one joins within 1 LU of its neighbours; one within 2 LU is left alone.
+    assert!((levels[2] - levels[0]).abs() < 1.0, "{levels:?}");
+    assert_eq!(parts[3].samples, before);
+    assert_eq!(median(vec![3.0, 1.0, 2.0]), Some(2.0));
+    assert_eq!(median(Vec::new()), None);
   }
 
   #[test]

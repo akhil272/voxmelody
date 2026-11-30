@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -21,6 +21,12 @@ const TAKES: &str = "takes";
 const LAST: &str = "last.txt";
 const VERSION: u32 = 1;
 const UNTITLED: &str = "Untitled project";
+/// Takes kept per sentence besides the one in use, kept ones and those a version uses.
+const RECENT_TAKES: usize = 10;
+/// Versions kept besides exported ones.
+const RECENT_VERSIONS: usize = 20;
+/// Speeds closer than this are the same speed.
+const SAME_SPEED: f32 = 0.004;
 
 /// Stable codes the UI maps to user-facing copy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -63,6 +69,18 @@ pub struct Sentence {
   /// The key that last failed to render; it is not tried again until Retry.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub failed: Option<String>,
+  /// Every take it has had, the one used most recently last.
+  #[serde(default)]
+  pub history: Vec<String>,
+}
+
+impl Sentence {
+  /// Plays this take and remembers it as the latest choice.
+  fn set_take(&mut self, key: String) {
+    self.history.retain(|other| *other != key);
+    self.history.push(key.clone());
+    self.take = Some(key);
+  }
 }
 
 /// A voice chosen for some sentences only.
@@ -117,7 +135,7 @@ pub struct OwnChange {
   pub reset: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TakeInfo {
   pub duration_ms: u64,
@@ -128,6 +146,116 @@ pub struct TakeInfo {
   /// A small waveform for the timeline.
   #[serde(default)]
   pub peaks: Vec<f32>,
+  /// The key its text and settings call for; empty when it is that key. Other readings of
+  /// the same text and settings share it.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub base: String,
+  /// Which reading it is: 0 for the first, then one more for each New take.
+  #[serde(default)]
+  pub run: u32,
+  /// What it says and how, to label it and to use it again.
+  #[serde(default)]
+  pub text: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub settings: Option<Settings>,
+  /// Marked Keep, so tidying never removes it.
+  #[serde(default)]
+  pub keep: bool,
+}
+
+/// The text and settings a take is a reading of.
+fn base_of<'a>(takes: &'a BTreeMap<String, TakeInfo>, key: &'a str) -> Option<&'a str> {
+  takes.get(key).map(|take| if take.base.is_empty() { key } else { take.base.as_str() })
+}
+
+/// The take a sentence plays for this text and settings: the reading it chose last, else the first.
+fn resolve(takes: &BTreeMap<String, TakeInfo>, history: &[String], base: &str) -> Option<String> {
+  history
+    .iter()
+    .rev()
+    .find(|key| base_of(takes, key) == Some(base))
+    .cloned()
+    .or_else(|| takes.contains_key(base).then(|| base.to_string()))
+}
+
+/// Another reading of the same text and settings has its own key, so its own file.
+pub fn run_key(base: &str, run: u32) -> String {
+  if run == 0 {
+    return base.to_string();
+  }
+  hex::encode(Sha256::digest(format!("{base}:{run}").as_bytes()))
+}
+
+/// A sentence as a version recorded it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Kept {
+  pub id: u64,
+  pub text: String,
+  pub paragraph: bool,
+  pub take: Option<String>,
+  #[serde(default)]
+  pub own: Own,
+}
+
+/// What changed since the version before, to label it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Change {
+  First,
+  Edited { count: usize },
+  Voice { model: String, voice: String },
+  Speed { speed: f32 },
+  Takes { count: usize },
+  Settings,
+  Restored { from_ms: u64 },
+  Exported { format: String },
+}
+
+/// The whole project at one moment: its script and the take each sentence played.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Version {
+  pub id: u64,
+  pub created_ms: u64,
+  pub change: Change,
+  /// Exported versions are always kept.
+  #[serde(default)]
+  pub exported: bool,
+  pub script: String,
+  pub voice: Settings,
+  pub sentences: Vec<Kept>,
+}
+
+impl Version {
+  /// Same audio: the same takes, joined the same way.
+  fn sounds_like(&self, other: &Self) -> bool {
+    let joins = |version: &Self| {
+      version.sentences.iter().map(|kept| (kept.take.clone(), kept.paragraph, kept.own.pause_after)).collect::<Vec<_>>()
+    };
+    self.script == other.script
+      && (self.voice.pause - other.voice.pause).abs() <= f32::EPSILON
+      && joins(self) == joins(other)
+  }
+
+  /// What changed from `before` to this one.
+  fn change_from(&self, before: &Self) -> Change {
+    let (old, new) = (&before.voice, &self.voice);
+    if old.model != new.model || old.voice != new.voice {
+      return Change::Voice { model: new.model.clone(), voice: new.voice.clone() };
+    }
+    if (old.speed - new.speed).abs() > SAME_SPEED {
+      return Change::Speed { speed: new.speed };
+    }
+    let earlier = |kept: &Kept| before.sentences.iter().find(|other| other.id == kept.id);
+    if self.script != before.script {
+      let added = self.sentences.iter().filter(|kept| earlier(kept).is_none_or(|other| other.text != kept.text)).count();
+      let removed = before.sentences.iter().filter(|kept| !self.sentences.iter().any(|other| other.id == kept.id)).count();
+      return Change::Edited { count: (added + removed).max(1) };
+    }
+    let count = self.sentences.iter().filter(|kept| earlier(kept).is_none_or(|other| other.take != kept.take)).count();
+    if count > 0 { Change::Takes { count } } else { Change::Settings }
+  }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -167,6 +295,9 @@ pub struct Project {
   pub sentences: Vec<Sentence>,
   pub takes: BTreeMap<String, TakeInfo>,
   pub current_render: Option<CurrentRender>,
+  /// Oldest first.
+  #[serde(default)]
+  pub versions: Vec<Version>,
 }
 
 /// What the studio and the Library need to know about a project.
@@ -242,8 +373,177 @@ impl Project {
     let keys = self.keys();
     for (sentence, current) in self.sentences.iter_mut().zip(keys) {
       if current == key {
-        sentence.take = Some(current);
+        let chosen = resolve(&self.takes, &sentence.history, &current).unwrap_or(current);
+        sentence.set_take(chosen);
         sentence.failed = None;
+      }
+    }
+  }
+
+  /// Plays the take each sentence chose for its text and settings now, where one exists.
+  fn follow_takes(&mut self) {
+    let keys = self.keys();
+    for (sentence, key) in self.sentences.iter_mut().zip(keys) {
+      if let Some(chosen) = resolve(&self.takes, &sentence.history, &key) {
+        sentence.set_take(chosen);
+      }
+    }
+  }
+
+  /// The next reading of these text and settings.
+  pub fn next_run(&self, base: &str) -> u32 {
+    self.takes.iter().filter(|(key, _)| base_of(&self.takes, key) == Some(base)).map(|(_, take)| take.run + 1).max().unwrap_or(0)
+  }
+
+  /// Adds a new take of a sentence; `play` makes it the one in use.
+  pub fn add_take(&mut self, id: u64, key: &str, info: TakeInfo, play: bool) {
+    self.takes.insert(key.to_string(), info);
+    let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) else { return };
+    if play || sentence.take.is_none() {
+      sentence.set_take(key.to_string());
+      sentence.failed = None;
+    } else if !sentence.history.iter().any(|other| other == key) {
+      // Earliest in the history, so it never replaces the reading chosen last.
+      sentence.history.insert(0, key.to_string());
+    }
+  }
+
+  /// A sentence's takes that still exist, oldest first.
+  pub fn takes_of(&self, id: u64) -> Vec<(&str, &TakeInfo)> {
+    let Some(sentence) = self.sentences.iter().find(|sentence| sentence.id == id) else { return Vec::new() };
+    let mut list: Vec<(&str, &TakeInfo)> =
+      sentence.history.iter().filter_map(|key| self.takes.get_key_value(key)).map(|(key, take)| (key.as_str(), take)).collect();
+    list.sort_by_key(|(_, take)| take.created_ms);
+    list
+  }
+
+  /// Plays one of a sentence's takes. A take made with other settings brings them back for this
+  /// sentence, so it stays up to date; one with other text needs that text back in the script.
+  pub fn choose(&mut self, id: u64, key: &str) -> bool {
+    let Some(info) = self.takes.get(key).cloned() else { return false };
+    let base = base_of(&self.takes, key).unwrap_or(key).to_string();
+    let project = self.voice.clone();
+    let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) else { return false };
+    if !sentence.history.iter().any(|other| other == key) {
+      return false;
+    }
+    if let Some(settings) = &info.settings {
+      let own = &mut sentence.own;
+      if own.locked.is_some() {
+        own.locked = Some(Settings { pause: project.pause, ..settings.clone() });
+      } else {
+        let same_voice = settings.model == project.model && settings.voice == project.voice;
+        own.voice = (!same_voice).then(|| OwnVoice { model: settings.model.clone(), voice: settings.voice.clone() });
+        own.speed = ((settings.speed - project.speed).abs() > SAME_SPEED).then_some(settings.speed);
+        // Settings only the project has, such as steps, are kept by locking the sentence.
+        if take_key(&info.text, &settings_for(&project, own)) != base {
+          own.locked = Some(Settings { pause: project.pause, ..settings.clone() });
+        }
+      }
+    }
+    sentence.set_take(key.to_string());
+    sentence.failed = None;
+    self.updated_ms = now_ms();
+    true
+  }
+
+  /// Forgets a take of a sentence. The one in use stays.
+  pub fn remove_take(&mut self, id: u64, key: &str) -> bool {
+    let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) else { return false };
+    if sentence.take.as_deref() == Some(key) {
+      return false;
+    }
+    sentence.history.retain(|other| other != key);
+    if let Some(take) = self.takes.get_mut(key) {
+      take.keep = false;
+    }
+    true
+  }
+
+  pub fn keep_take(&mut self, key: &str, keep: bool) -> bool {
+    self.takes.get_mut(key).map(|take| take.keep = keep).is_some()
+  }
+
+  fn snapshot(&self, change: Change) -> Version {
+    let sentences = self
+      .sentences
+      .iter()
+      .map(|sentence| Kept {
+        id: sentence.id,
+        text: sentence.text.clone(),
+        paragraph: sentence.paragraph,
+        take: sentence.take.clone(),
+        own: sentence.own.clone(),
+      })
+      .collect();
+    let id = self.versions.iter().map(|version| version.id + 1).max().unwrap_or(1);
+    Version { id, created_ms: now_ms(), change, exported: false, script: self.script.clone(), voice: self.voice.clone(), sentences }
+  }
+
+  /// Records the project as it sounds now, unless the latest version already does.
+  /// `change` labels it; without one it is worked out from the version before.
+  pub fn save_version(&mut self, change: Option<Change>) -> bool {
+    if self.sentences.is_empty() {
+      return false;
+    }
+    let mut version = self.snapshot(Change::First);
+    let latest = self.versions.last();
+    if latest.is_some_and(|latest| latest.sounds_like(&version)) {
+      return false;
+    }
+    version.change = change.unwrap_or_else(|| latest.map_or(Change::First, |latest| version.change_from(latest)));
+    self.versions.push(version);
+    let recent = self.versions.iter().filter(|version| !version.exported).count().saturating_sub(RECENT_VERSIONS);
+    let mut dropped = 0;
+    self.versions.retain(|version| {
+      let drop = !version.exported && dropped < recent;
+      dropped += usize::from(drop);
+      !drop
+    });
+    true
+  }
+
+  /// Brings back a version as a new one; the project as it was is recorded first, so nothing is lost.
+  pub fn restore(&mut self, id: u64) -> bool {
+    let Some(version) = self.versions.iter().find(|version| version.id == id).cloned() else { return false };
+    self.save_version(None);
+    self.update(&version.script, version.voice.clone());
+    for (sentence, kept) in self.sentences.iter_mut().zip(&version.sentences) {
+      sentence.own = kept.own.clone();
+      sentence.failed = None;
+      if let Some(key) = kept.take.clone().filter(|key| self.takes.contains_key(key)) {
+        sentence.set_take(key);
+      }
+    }
+    self.save_version(Some(Change::Restored { from_ms: version.created_ms }));
+    true
+  }
+
+  /// Removes takes no sentence, render or version needs: beyond the newest ten of each sentence,
+  /// oldest first, except the one in use and kept ones.
+  pub fn tidy(&mut self) {
+    let mut needed: BTreeSet<String> = self.render_keys().into_iter().collect();
+    needed.extend(self.current_render.iter().flat_map(|current| current.keys.clone()));
+    needed.extend(self.versions.iter().flat_map(|version| version.sentences.iter().filter_map(|kept| kept.take.clone())));
+    needed.extend(self.takes.iter().filter(|(_, take)| take.keep).map(|(key, _)| key.clone()));
+    let takes = &self.takes;
+    for sentence in &mut self.sentences {
+      sentence.history.retain(|key| takes.contains_key(key));
+      let mut recent: Vec<&String> = sentence.history.iter().filter(|key| !needed.contains(*key)).collect();
+      recent.sort_by_key(|key| std::cmp::Reverse(takes.get(*key).map_or(0, |take| take.created_ms)));
+      let keep: BTreeSet<String> = recent.into_iter().take(RECENT_TAKES).cloned().collect();
+      sentence.history.retain(|key| needed.contains(key) || keep.contains(key));
+    }
+    let mut used = needed;
+    used.extend(self.sentences.iter().flat_map(|sentence| sentence.history.clone()));
+    self.takes.retain(|key, _| used.contains(key));
+  }
+
+  /// Files from before takes had histories: each sentence's take starts its history.
+  fn migrate(&mut self) {
+    for sentence in &mut self.sentences {
+      if let Some(key) = sentence.take.clone().filter(|key| !sentence.history.contains(key)) {
+        sentence.history.push(key);
       }
     }
   }
@@ -273,22 +573,19 @@ impl Project {
       }
     }
     // A sentence whose take for its new settings exists plays it at once.
-    let keys = self.keys();
-    for (sentence, key) in self.sentences.iter_mut().zip(keys) {
-      if self.takes.contains_key(&key) {
-        sentence.take = Some(key);
-      }
-    }
+    self.follow_takes();
     self.updated_ms = now_ms();
   }
 
-  /// Sentences that need rendering: their take is not the one their text and voice call for.
+  /// Sentences that need rendering: their take is not a reading of what their text and voice call for.
   pub fn out_of_date(&self) -> Vec<(usize, String)> {
     self
       .keys()
       .into_iter()
       .enumerate()
-      .filter(|(index, key)| self.sentences[*index].take.as_ref() != Some(key) || !self.takes.contains_key(key))
+      .filter(|(index, key)| {
+        self.sentences[*index].take.as_deref().and_then(|take| base_of(&self.takes, take)) != Some(key.as_str())
+      })
       .collect()
   }
 
@@ -335,12 +632,7 @@ impl Project {
     let segments = split::split(script);
     self.sentences = reconcile(&self.sentences, &segments, &self.voice, &self.takes);
     // A project-wide change reaches sentences whose take for it already exists, as after undo.
-    let keys = self.keys();
-    for (sentence, key) in self.sentences.iter_mut().zip(keys) {
-      if self.takes.contains_key(&key) {
-        sentence.take = Some(key);
-      }
-    }
+    self.follow_takes();
     self.updated_ms = now_ms();
   }
 
@@ -408,11 +700,16 @@ fn reconcile(old: &[Sentence], segments: &[Segment], voice: &Settings, takes: &B
         |sentence| sentence.id,
       );
       let own = previous.map(|sentence| sentence.own.clone()).unwrap_or_default();
+      let history = previous.map(|sentence| sentence.history.clone()).unwrap_or_default();
       let key = take_key(&segment.text, &settings_for(voice, &own));
-      // A take that already exists is used again, as after undo; otherwise the old one plays until rendered.
-      let take = if takes.contains_key(&key) { Some(key.clone()) } else { previous.and_then(|sentence| sentence.take.clone()) };
       let failed = previous.and_then(|sentence| sentence.failed.clone()).filter(|failed| *failed == key);
-      Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take, own, failed }
+      let take = previous.and_then(|sentence| sentence.take.clone());
+      let mut sentence = Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take, own, failed, history };
+      // A take that already exists is used again, as after undo; otherwise the old one plays until rendered.
+      if let Some(chosen) = resolve(takes, &sentence.history, &key) {
+        sentence.set_take(chosen);
+      }
+      sentence
     })
     .collect()
 }
@@ -463,6 +760,7 @@ impl Projects {
       sentences: Vec::new(),
       takes: BTreeMap::new(),
       current_render: None,
+      versions: Vec::new(),
     };
     project.update(script, voice);
     fs::create_dir_all(self.folder(&project.id)?.join(TAKES))?;
@@ -508,13 +806,11 @@ impl Projects {
     }
   }
 
-  /// Removes takes no sentence or Current render uses, when the project closes.
+  /// Removes takes nothing needs any more, when the project closes or opens.
   pub fn prune(&self, id: &str) -> Result<(), ProjectError> {
     let folder = self.folder(id)?;
     self.change(id, |project| {
-      let mut used: Vec<String> = project.render_keys();
-      used.extend(project.current_render.iter().flat_map(|current| current.keys.clone()));
-      project.takes.retain(|key, _| used.contains(key));
+      project.tidy();
       let Ok(files) = fs::read_dir(folder.join(TAKES)) else { return };
       for file in files.flatten() {
         let name = file.file_name().to_string_lossy().to_string();
@@ -543,7 +839,14 @@ impl Projects {
 
   fn read(&self, id: &str) -> Result<Project, ProjectError> {
     let folder = self.folder(id)?;
-    let parse = |path: &Path| fs::read(path).ok().map(|data| serde_json::from_slice::<Project>(&data));
+    let parse = |path: &Path| {
+      fs::read(path).ok().map(|data| {
+        serde_json::from_slice::<Project>(&data).map(|mut project| {
+          project.migrate();
+          project
+        })
+      })
+    };
     match parse(&folder.join(FILE)) {
       Some(Ok(project)) => return Ok(project),
       Some(Err(_)) => {
@@ -589,8 +892,8 @@ mod tests {
   /// Pretends every out-of-date sentence was rendered.
   fn render(project: &mut Project) {
     for (index, key) in project.out_of_date() {
-      project.takes.insert(key.clone(), TakeInfo { duration_ms: 1000, created_ms: 0, silent: false, peaks: vec![] });
-      project.sentences[index].take = Some(key);
+      project.takes.insert(key.clone(), TakeInfo { duration_ms: 1000, text: project.sentences[index].text.clone(), ..Default::default() });
+      project.sentences[index].set_take(key);
     }
   }
 
@@ -740,5 +1043,104 @@ mod tests {
     assert_eq!(left.takes.len(), 1);
     assert_eq!(fs::read_dir(dir.path().join(&project.id).join(TAKES)).unwrap().count(), 1);
     assert!(projects.take_path(&project.id, "../x").is_err());
+  }
+
+  fn new_take(project: &mut Project, index: usize, play: bool, created_ms: u64) -> String {
+    let base = project.keys()[index].clone();
+    let run = project.next_run(&base);
+    let key = run_key(&base, run);
+    let text = project.sentences[index].text.clone();
+    let info = TakeInfo { duration_ms: 900, created_ms, base: base.clone(), run, text, ..Default::default() };
+    let id = project.sentences[index].id;
+    project.add_take(id, &key, info, play);
+    key
+  }
+
+  #[test]
+  fn new_takes_are_readings_of_the_same_sentence() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two.", voice()).unwrap();
+    render(&mut project);
+    let first = project.sentences[0].take.clone().unwrap();
+    assert_eq!(project.next_run(&first), 1);
+    let second = new_take(&mut project, 0, true, 5);
+    assert_ne!(second, first);
+    assert_eq!(project.sentences[0].take.as_ref(), Some(&second));
+    // Another reading is still up to date, and survives edits elsewhere and undo.
+    assert!(project.out_of_date().is_empty());
+    project.update("One. Two changed.", voice());
+    project.update("One. Two.", voice());
+    assert_eq!(project.sentences[0].take.as_ref(), Some(&second));
+    // A take tried but not chosen leaves the one in use alone.
+    let third = new_take(&mut project, 0, false, 6);
+    assert_eq!(project.sentences[0].take.as_ref(), Some(&second));
+    let id = project.sentences[0].id;
+    assert_eq!(project.takes_of(id).len(), 3);
+    assert!(project.choose(id, &third));
+    assert_eq!(project.sentences[0].take.as_ref(), Some(&third));
+    assert!(!project.remove_take(id, &third) && project.remove_take(id, &first));
+    assert_eq!(project.takes_of(id).len(), 2);
+  }
+
+  #[test]
+  fn choosing_a_take_brings_back_its_settings() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One.", voice()).unwrap();
+    let key = take_key("One.", &voice());
+    let info = TakeInfo { duration_ms: 1, text: "One.".into(), settings: Some(voice()), ..Default::default() };
+    project.add_take(project.sentences[0].id, &key, info, true);
+    let script = project.script.clone();
+    project.update(&script, Settings { speed: 1.2, ..voice() });
+    assert_eq!(project.out_of_date().len(), 1);
+    let id = project.sentences[0].id;
+    assert!(project.choose(id, &key));
+    assert_eq!(project.sentences[0].own.speed, Some(1.0));
+    assert!(project.out_of_date().is_empty());
+  }
+
+  #[test]
+  fn tidying_keeps_ten_recent_takes_and_those_needed() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One.", voice()).unwrap();
+    render(&mut project);
+    let id = project.sentences[0].id;
+    let keys: Vec<String> = (1..=14).map(|created| new_take(&mut project, 0, false, created)).collect();
+    project.keep_take(&keys[0], true);
+    project.tidy();
+    // In use, kept, and the ten newest of the rest.
+    assert_eq!(project.takes_of(id).len(), 12);
+    assert!(project.takes.contains_key(&keys[0]) && !project.takes.contains_key(&keys[1]));
+  }
+
+  #[test]
+  fn versions_record_and_restore() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two.", voice()).unwrap();
+    render(&mut project);
+    assert!(project.save_version(None));
+    assert!(!project.save_version(None));
+    let before = project.versions[0].id;
+    project.update("One. Two changed.", voice());
+    render(&mut project);
+    assert!(project.save_version(None));
+    assert_eq!(project.versions[1].change, Change::Edited { count: 1 });
+    project.update("One. Two changed.", Settings { voice: "bm_george".into(), ..voice() });
+    render(&mut project);
+    project.save_version(None);
+    assert!(matches!(project.versions[2].change, Change::Voice { .. }));
+    assert!(project.restore(before));
+    assert_eq!(project.script, "One. Two.");
+    assert!(project.out_of_date().is_empty());
+    // The version that was current stays, and restoring made a new one.
+    assert_eq!(project.versions.len(), 4);
+    assert!(matches!(project.versions[3].change, Change::Restored { .. }));
+    project.tidy();
+    let old = project.versions[0].sentences[1].take.clone().unwrap();
+    assert!(project.takes.contains_key(&old));
+    for _ in 0..30 {
+      let script = format!("{} Again.", project.script);
+      project.update(&script, voice());
+      render(&mut project);
+      project.save_version(None);
+    }
+    assert_eq!(project.versions.len(), RECENT_VERSIONS);
+    let json = serde_json::to_value(&project.versions[0].change).unwrap();
+    assert_eq!(json["kind"], "edited");
   }
 }

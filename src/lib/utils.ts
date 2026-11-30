@@ -30,12 +30,15 @@ export {
   voiceSections,
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
-export { formatDate, formatMonth, formatTime } from "./utils/time.js";
+export { formatClock, formatDate, formatMonth, formatTime } from "./utils/time.js";
+export { describeChange, formatAgo, formatTakeLength, readTakeClip, sameMoment, takeLabel } from "./utils/takes.js";
 export {
+  countsField,
   editorTheme,
   playingField,
   rangesField,
   sentenceGutter,
+  setCounts,
   setPlaying,
   setRanges,
   setStates,
