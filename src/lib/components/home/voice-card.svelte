@@ -12,7 +12,7 @@
 
   const copy = COPY.home;
   const installed = $derived(!!models.selected("voice"));
-  const previewing = $derived(voice.activity === "preview");
+  const previewing = $derived(voice.previewing);
 
   async function generate() {
     await goto(ROUTES.voice);
@@ -36,7 +36,7 @@
       <div class="w-44 shrink-0"><ModelSelect kind="voice" /></div>
     {/if}
     {#if previewing}
-      <Button variant="outline" onclick={() => voice.cancel()}>{COPY.voice.cancel}</Button>
+      <Button variant="outline" onclick={() => voice.cancelPreview()}>{COPY.voice.cancel}</Button>
     {:else}
       <Button variant="outline" disabled={!installed || !voice.ready} onclick={() => voice.playPreview()}>
         <PlayIcon />

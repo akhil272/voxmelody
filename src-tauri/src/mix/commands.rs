@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use serde::Deserialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager};
 
 use super::error::MixError;
 use super::render::{self, Settings};
@@ -47,16 +47,20 @@ fn create(library: &Library, request: &MixRequest, output: &Path) -> Result<Mixe
   Ok(Mixed { title, cloned, duration_ms: frames * 1000 / u64::from(render::RATE), peaks: wav::peaks(&samples, PEAKS) })
 }
 
-#[tauri::command]
-pub async fn create_mix(
-  app: AppHandle,
-  library: State<'_, Library>,
-  takes: State<'_, Takes>,
-  request: MixRequest,
-) -> Result<Take, MixError> {
-  if !request.is_valid() {
-    return Err(MixError::Request);
-  }
+/// Refuses a request before it is queued.
+pub fn check(request: &MixRequest) -> Result<(), MixError> {
+  if request.is_valid() { Ok(()) } else { Err(MixError::Request) }
+}
+
+/// Named after its voice recording, as in the library.
+pub fn title(app: &AppHandle, request: &MixRequest) -> String {
+  app.state::<Library>().open_kind(request.voice, Kind::Voice).map(|(_, title)| title).unwrap_or_default()
+}
+
+/// Mixes a queued request; the finished mix goes to the library.
+pub async fn render(app: &AppHandle, request: MixRequest) -> Result<Take, MixError> {
+  check(&request)?;
+  let (library, takes) = (app.state::<Library>(), app.state::<Takes>());
   let (id, output) = takes.reserve();
   let (files, path) = (library.inner().clone(), output.clone());
   let mixed = tauri::async_runtime::spawn_blocking(move || create(&files, &request, &path)).await;
@@ -70,11 +74,17 @@ pub async fn create_mix(
         peaks: mix.peaks,
         cloned: mix.cloned,
       };
-      library::keep(&app, finished).await.map_err(MixError::from)
+      library::keep(app, finished).await.map_err(MixError::from)
     }
     Err(error) => Err(error),
   };
   kept.inspect_err(|_| takes.discard(id))
+}
+
+/// Queues a mix and returns the job.
+#[tauri::command]
+pub fn create_mix(app: AppHandle, request: serde_json::Value) -> Result<u64, String> {
+  crate::jobs::commands::submit(&app, crate::jobs::Submission::Mix, request)
 }
 
 #[cfg(test)]

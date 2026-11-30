@@ -1,11 +1,19 @@
 <script lang="ts">
   import { Switch as SwitchPrimitive } from "bits-ui";
 
-  let { checked, label, onchange }: { checked: boolean; label: string; onchange: (checked: boolean) => void } = $props();
+  interface Props {
+    checked: boolean;
+    label: string;
+    onchange: (checked: boolean) => void;
+    /** For a switch whose card already names it. */
+    hideLabel?: boolean;
+  }
+
+  let { checked, label, onchange, hideLabel = false }: Props = $props();
 </script>
 
 <label class="flex shrink-0 items-center gap-2.5 text-sm font-medium">
-  {label}
+  <span class={hideLabel ? "sr-only" : undefined}>{label}</span>
   <SwitchPrimitive.Root
     data-slot="switch"
     {checked}

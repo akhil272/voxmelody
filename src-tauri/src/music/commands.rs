@@ -1,16 +1,16 @@
 use serde::Deserialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::engine::{MusicEngine, Options, Request, Song};
 use super::error::MusicError;
 use super::song::{self, SongRequest};
 use crate::library::commands as library;
+use crate::library::names;
 use crate::library::store::Kind;
 use crate::models::manager::ModelManager;
 use crate::models::manifest::{self, MusicModel, PackKind};
 use crate::takes::{Take, Takes};
 
-const PROGRESS_EVENT: &str = "music://progress";
 const MAX_CHARACTERS: usize = 500;
 const SECONDS: std::ops::RangeInclusive<u32> = 10..=240;
 const BPM: std::ops::RangeInclusive<u32> = 30..=300;
@@ -44,7 +44,7 @@ impl MusicRequest {
   }
 
   /// The model can make this kind of track.
-  fn suits(&self, model: &MusicModel) -> bool {
+  pub fn suits(&self, model: &MusicModel) -> bool {
     if self.song.is_some() { model.song } else { model.instrumental }
   }
 
@@ -68,19 +68,23 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
   Ok(())
 }
 
-#[tauri::command]
-pub async fn compose(
-  app: AppHandle,
-  engine: State<'_, MusicEngine>,
-  models: State<'_, ModelManager>,
-  takes: State<'_, Takes>,
-  request: MusicRequest,
-) -> Result<Take, MusicError> {
-  if !request.is_valid() {
-    return Err(MusicError::Request);
-  }
+/// Refuses a request before it is queued.
+pub fn check(request: &MusicRequest) -> Result<(), MusicError> {
   let pack = manifest::find(&request.model).ok_or(MusicError::Request)?;
-  let model = pack.music.as_ref().filter(|model| request.suits(model)).ok_or(MusicError::Request)?;
+  let suits = pack.music.as_ref().is_some_and(|model| request.suits(model));
+  if request.is_valid() && suits { Ok(()) } else { Err(MusicError::Request) }
+}
+
+pub fn title(request: &MusicRequest) -> String {
+  names::title(&request.prompt).unwrap_or_default()
+}
+
+/// Composes a queued request; the finished track goes to the library.
+pub async fn render(app: &AppHandle, request: MusicRequest, report: impl Fn(f32)) -> Result<Take, MusicError> {
+  check(&request)?;
+  let (engine, models, takes) = (app.state::<MusicEngine>(), app.state::<ModelManager>(), app.state::<Takes>());
+  let pack = manifest::find(&request.model).ok_or(MusicError::Request)?;
+  let model = pack.music.as_ref().ok_or(MusicError::Request)?;
   let (id, output) = takes.reserve();
   let locate = async {
     models.installed(&pack.id, PackKind::Music).await.map(|(dir, _)| dir).ok_or(MusicError::NotInstalled)
@@ -96,9 +100,6 @@ pub async fn compose(
     model,
     output: &output,
   };
-  let report = |value: f32| {
-    let _ = app.emit(PROGRESS_EVENT, value);
-  };
   match engine.compose(locate, &request, report).await {
     Ok(track) => {
       let finished = library::Finished {
@@ -109,7 +110,7 @@ pub async fn compose(
         peaks: track.peaks,
         cloned: false,
       };
-      library::keep(&app, finished).await.map_err(|_| {
+      library::keep(app, finished).await.map_err(|_| {
         takes.discard(id);
         MusicError::Output
       })
@@ -121,9 +122,10 @@ pub async fn compose(
   }
 }
 
+/// Queues a track and returns the job.
 #[tauri::command]
-pub fn cancel_music(engine: State<'_, MusicEngine>) {
-  engine.cancel();
+pub fn compose(app: AppHandle, request: serde_json::Value) -> Result<u64, String> {
+  crate::jobs::commands::submit(&app, crate::jobs::Submission::Music, request)
 }
 
 #[tauri::command]

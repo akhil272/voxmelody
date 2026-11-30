@@ -17,7 +17,7 @@
       label={copy.language}
       value={music.language}
       options={SONG_LANGUAGES}
-      disabled={music.generating}
+     
       onchange={(language: string) => (music.language = language)}
     />
   </Field>
@@ -27,10 +27,10 @@
     label={copy.length}
     value={music.songLength}
     options={LENGTH_MODES}
-    disabled={music.generating}
+   
     onchange={(mode: string) => (music.songLength = mode as LengthMode)}
   />
   {#if custom}
-    <Slider bind:value={music.songSeconds} {...SONG_LENGTH} label={copy.length} tone="music" disabled={music.generating} />
+    <Slider bind:value={music.songSeconds} {...SONG_LENGTH} label={copy.length} tone="music" />
   {/if}
 </Field>

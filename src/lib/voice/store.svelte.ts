@@ -1,5 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { AUTO, DEFAULT_PAUSE, DEFAULT_SPEED, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
+import { jobs } from "#lib/jobs/store.svelte.js";
+import type { Job } from "#lib/jobs/types.js";
 import { exportRecording, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
@@ -9,8 +11,6 @@ import { closestVoice, countCharacters, toVoiceError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { Voice, VoiceError } from "./types.js";
 
-type Activity = "idle" | "preview" | "generate";
-
 class VoiceStore {
   voices = $state<Voice[]>([]);
   choice = $state<Voice | null>(null);
@@ -19,8 +19,10 @@ class VoiceStore {
   pause = $state(DEFAULT_PAUSE);
   threads = $state(AUTO);
   steps = $state(AUTO);
-  activity = $state<Activity>("idle");
-  progress = $state(0);
+  /** The render shown in the studio; earlier ones keep going in the queue. */
+  jobId = $state<number | null>(null);
+  previewId = $state<number | null>(null);
+  previewing = $state(false);
   clip = $state<Clip | null>(null);
   error = $state<VoiceError | null>(null);
   exported = $state(false);
@@ -29,15 +31,11 @@ class VoiceStore {
   available = $derived(this.voices.filter(({ model }) => model === models.selected("voice")?.id));
   voice = $derived(closestVoice(this.available, this.choice));
   length = $derived(countCharacters(this.script));
-  ready = $derived(
-    this.activity === "idle" && !!this.voice && this.script.trim() !== "" && this.length <= MAX_SCRIPT_LENGTH,
-  );
+  ready = $derived(!!this.voice && this.script.trim() !== "" && this.length <= MAX_SCRIPT_LENGTH);
+  job = $derived(jobs.find(this.jobId));
 
   async init() {
     if (!isTauri()) return;
-    await api.onProgress((value) => {
-      if (this.activity !== "idle") this.progress = value;
-    });
     await this.refresh();
   }
 
@@ -68,23 +66,26 @@ class VoiceStore {
   }
 
   async playPreview() {
-    const clip = await this.#speak("preview");
-    if (!clip) return;
-    this.#preview = new Audio(clip.url);
+    if (this.previewing) return;
+    const job = await this.#speak(true);
+    if (!job?.result) return;
+    this.#preview = new Audio(await loadTake(job.result.id));
     // Rejects when another request stops the preview before it starts.
     await this.#preview.play().catch(() => undefined);
   }
 
   async generate() {
-    const clip = await this.#speak("generate");
-    if (!clip) return;
+    const job = await this.#speak(false);
+    // A newer render has taken the studio's place.
+    if (!job?.result || job.id !== this.jobId) return;
+    const clip = { ...job.result, title: job.title, url: await loadRecording(job.result.id) };
     if (this.clip) URL.revokeObjectURL(this.clip.url);
     this.clip = clip;
     this.exported = false;
   }
 
-  async cancel() {
-    await api.cancelSpeech();
+  async cancelPreview() {
+    if (this.previewId !== null) await jobs.cancel(this.previewId);
   }
 
   /** Drops a clip that was deleted from the library. */
@@ -111,35 +112,40 @@ class VoiceStore {
     this.#preview = null;
   }
 
-  async #speak(activity: Exclude<Activity, "idle">): Promise<Clip | null> {
+  /** Queues the script and waits for it; null when it did not finish. */
+  async #speak(preview: boolean): Promise<Job | null> {
     const { voice } = this;
     if (!this.ready || !voice) return null;
     const { advanced } = preferences;
     this.#stopPreview();
-    this.activity = activity;
-    this.progress = 0;
     this.error = null;
-    const title = this.script.trim();
+    if (preview) this.previewing = true;
     try {
-      const take = await api.speak({
+      const id = await api.speak({
         text: this.script,
         model: voice.model,
         voice: voice.id,
         speed: this.speed,
-        preview: activity === "preview",
+        preview,
         // Hidden controls never change the result.
         pause: advanced ? this.pause : DEFAULT_PAUSE,
         threads: advanced ? this.threads : AUTO,
         steps: advanced ? this.steps : AUTO,
       });
-      const url = await (activity === "preview" ? loadTake(take.id) : loadRecording(take.id));
-      return { ...take, title, url };
+      if (preview) this.previewId = id;
+      else this.jobId = id;
+      const job = await jobs.waitFor(id);
+      if (job.state === "failed" && (preview || job.id === this.jobId)) this.error = toVoiceError(job.error);
+      return job.state === "finished" ? job : null;
     } catch (error) {
       const code = toVoiceError(error);
       this.error = code === "cancelled" ? null : code;
       return null;
     } finally {
-      this.activity = "idle";
+      if (preview) {
+        this.previewing = false;
+        this.previewId = null;
+      }
     }
   }
 }

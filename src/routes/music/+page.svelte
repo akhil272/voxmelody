@@ -1,6 +1,7 @@
 <script lang="ts">
   import MusicControls from "#lib/components/music/music-controls.svelte";
   import SongEditor from "#lib/components/music/song-editor.svelte";
+  import RenderBar from "#lib/components/activity/render-bar.svelte";
   import ClipCard from "#lib/components/shared/clip-card.svelte";
   import PageHeader from "#lib/components/shared/page-header.svelte";
   import StudioPage from "#lib/components/shared/studio-page.svelte";
@@ -18,7 +19,7 @@
       label={COPY.music.mode}
       value={music.mode}
       options={MUSIC_MODES}
-      disabled={music.generating}
+     
       onchange={(mode: string) => (music.mode = mode as MusicMode)}
     />
     <div class="flex min-h-0 flex-1 gap-5">
@@ -37,5 +38,6 @@
       <MusicControls />
     </div>
     <ClipCard clip={music.clip} exported={music.exported} tone="music" onexport={() => music.export()} />
+    <RenderBar job={music.job} label={COPY.music.generating} tone="music" />
   </div>
 </StudioPage>

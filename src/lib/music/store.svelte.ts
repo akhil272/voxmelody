@@ -1,4 +1,3 @@
-import { isTauri } from "@tauri-apps/api/core";
 import {
   AUTO,
   AUTO_BPM,
@@ -13,6 +12,7 @@ import {
   MAX_LYRICS_LENGTH,
   MAX_PROMPT_LENGTH,
 } from "#lib/constants.js";
+import { jobs } from "#lib/jobs/store.svelte.js";
 import { exportRecording, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
@@ -38,8 +38,8 @@ class MusicStore {
   guidance = $state(DEFAULT_GUIDANCE);
   creativity = $state(DEFAULT_CREATIVITY);
   processor = $state<Processor>("auto");
-  generating = $state(false);
-  progress = $state(0);
+  /** The render shown in the studio; earlier ones keep going in the queue. */
+  jobId = $state<number | null>(null);
   clip = $state<Clip | null>(null);
   error = $state<MusicError | null>(null);
   exported = $state(false);
@@ -53,20 +53,14 @@ class MusicStore {
   /** What the model follows; other controls are hidden. */
   features = $derived(this.model?.music ?? null);
   steps = $derived(this.#customSteps[this.model?.id ?? ""] ?? this.model?.music?.steps ?? AUTO);
-  described = $derived(!this.generating && this.length > 0 && this.length <= MAX_PROMPT_LENGTH);
+  job = $derived(jobs.find(this.jobId));
+  described = $derived(this.length > 0 && this.length <= MAX_PROMPT_LENGTH);
   ready = $derived(
     !!this.model &&
       this.described &&
       (!this.isSong || (hasLyrics(this.lyrics) && this.lyricsLength <= MAX_LYRICS_LENGTH)) &&
       (!preferences.advanced || isSeed(this.seed)),
   );
-
-  async init() {
-    if (!isTauri()) return;
-    await api.onProgress((value) => {
-      if (this.generating) this.progress = value;
-    });
-  }
 
   clearError() {
     this.error = null;
@@ -103,34 +97,31 @@ class MusicStore {
   async generate() {
     const { model } = this;
     if (!this.ready || !model) return;
-    this.generating = true;
-    this.progress = 0;
     this.error = null;
-    const prompt = this.prompt.trim();
     try {
-      const take = await api.compose({
+      const id = await api.compose({
         model: model.id,
-        prompt,
+        prompt: this.prompt.trim(),
         seconds: this.#seconds(),
         song: this.#song(),
         bpm: this.features?.tempo && this.tempo === "custom" ? this.bpm : AUTO_BPM,
         key: this.features?.tempo && this.key !== AUTO_KEY ? this.key : "",
         options: this.#options(),
       });
-      const clip = { ...take, title: prompt, url: await loadRecording(take.id) };
+      this.jobId = id;
+      const job = await jobs.waitFor(id);
+      // A newer track has taken the studio's place.
+      if (job.id !== this.jobId) return;
+      if (job.state === "failed") this.error = toMusicError(job.error);
+      if (!job.result) return;
+      const clip = { ...job.result, title: job.title, url: await loadRecording(job.result.id) };
       if (this.clip) URL.revokeObjectURL(this.clip.url);
       this.clip = clip;
       this.exported = false;
     } catch (error) {
       const code = toMusicError(error);
       this.error = code === "cancelled" ? null : code;
-    } finally {
-      this.generating = false;
     }
-  }
-
-  async cancel() {
-    await api.cancelMusic();
   }
 
   /** Drops a clip that was deleted from the library. */
