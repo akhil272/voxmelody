@@ -95,7 +95,8 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
       let pending = found.out_of_date();
       let units = pending.iter().map(|(index, _)| found.sentences[*index].text.chars().count()).sum::<usize>() as f64;
       let (title, model) = (found.title.clone(), found.voice.model.clone());
-      Ok(Described { kind: JobKind::Voice, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model, units })
+      let kind = if request.interactive { JobKind::Preview } else { JobKind::Voice };
+      Ok(Described { kind, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model, units })
     }
     Submission::Mix => {
       let request: MixRequest = parse(request)?;
@@ -110,7 +111,7 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
 /// What a stored job asked for; a project render is a voice job with a project in its request.
 fn submission(kind: JobKind, request: &Value) -> Submission {
   match kind {
-    JobKind::Voice if request.get("project").is_some() => Submission::Project,
+    JobKind::Preview | JobKind::Voice if request.get("project").is_some() => Submission::Project,
     JobKind::Preview | JobKind::Voice => Submission::Speech,
     JobKind::Music | JobKind::Song => Submission::Music,
     JobKind::Mix => Submission::Mix,
@@ -150,7 +151,7 @@ pub fn submit(app: &AppHandle, submission: Submission, request: Value) -> Result
       let started = std::time::Instant::now();
       let result = run(&app, id, submission, request).await;
       // Samples include the engine starting, so only full renders teach the estimate.
-      if result.is_ok() && kind != JobKind::Preview && !model.is_empty() {
+      if result.is_ok() && kind != JobKind::Preview && submission != Submission::Project && !model.is_empty() {
         let key = speed_key(&app, &model, lane);
         app.state::<Speeds>().record(&key, units, started.elapsed().as_secs_f64());
       }

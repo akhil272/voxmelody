@@ -57,6 +57,64 @@ pub struct Sentence {
   pub paragraph: bool,
   /// The take it plays: its key, or none before the first render.
   pub take: Option<String>,
+  /// Its own settings, which win over the project's.
+  #[serde(default)]
+  pub own: Own,
+  /// The key that last failed to render; it is not tried again until Retry.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub failed: Option<String>,
+}
+
+/// A voice chosen for some sentences only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnVoice {
+  pub model: String,
+  pub voice: String,
+}
+
+/// A sentence's own settings. Pause after only spaces the join, so it never renders anything.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Own {
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub voice: Option<OwnVoice>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub speed: Option<f32>,
+  /// Seconds added after the sentence; below zero trims its trailing silence.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub pause_after: Option<f32>,
+  /// The settings it keeps whatever the project's become.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub locked: Option<Settings>,
+}
+
+#[cfg(test)]
+impl Own {
+  pub fn is_empty(&self) -> bool {
+    *self == Self::default()
+  }
+}
+
+/// Tells a field sent as `null` (clear it) from one left out (keep it).
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<Option<T>>, D::Error> {
+  Option::<T>::deserialize(field).map(Some)
+}
+
+/// A change to the own settings of some sentences. Absent fields stay as they are.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OwnChange {
+  /// `Some(None)` returns to the project's voice.
+  #[serde(deserialize_with = "present")]
+  pub voice: Option<Option<OwnVoice>>,
+  #[serde(deserialize_with = "present")]
+  pub speed: Option<Option<f32>>,
+  #[serde(deserialize_with = "present")]
+  pub pause_after: Option<Option<f32>>,
+  pub lock: Option<bool>,
+  /// Clears everything, back to the project's settings.
+  pub reset: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,6 +125,9 @@ pub struct TakeInfo {
   /// Nothing to say, such as a line of dashes; it adds no audio.
   #[serde(default)]
   pub silent: bool,
+  /// A small waveform for the timeline.
+  #[serde(default)]
+  pub peaks: Vec<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,6 +137,17 @@ pub struct CurrentRender {
   /// The takes it was joined from, in order, and the pause it used.
   pub keys: Vec<String>,
   pub pause: f32,
+  /// Where each sentence sits in the joined file.
+  #[serde(default)]
+  pub spans: Vec<Span>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Span {
+  pub id: u64,
+  pub start_ms: u64,
+  pub end_ms: u64,
 }
 
 /// `script` comes first in the file, so it can be recovered by hand from a damaged one.
@@ -105,7 +177,7 @@ pub struct Summary {
   pub title: String,
   pub updated_ms: u64,
   pub characters: usize,
-  pub sentences: usize,
+  pub sentence_count: usize,
   /// Sentences whose audio does not match their text and voice.
   pub out_of_date: usize,
   /// The Current render is missing or older than the sentences.
@@ -130,9 +202,84 @@ pub fn take_key(text: &str, voice: &Settings) -> String {
 }
 
 impl Project {
+  /// The settings a sentence is spoken with: locked ones, else its own over the project's.
+  pub fn settings_for(&self, own: &Own) -> Settings {
+    settings_for(&self.voice, own)
+  }
+
   /// The key each sentence's audio should have now.
   pub fn keys(&self) -> Vec<String> {
-    self.sentences.iter().map(|sentence| take_key(&sentence.text, &self.voice)).collect()
+    self.sentences.iter().map(|sentence| take_key(&sentence.text, &self.settings_for(&sentence.own))).collect()
+  }
+
+  /// Out-of-date sentences a render should try: those that did not just fail with the same key.
+  pub fn to_render(&self) -> Vec<(usize, String)> {
+    self
+      .out_of_date()
+      .into_iter()
+      .filter(|(index, key)| self.sentences[*index].failed.as_ref() != Some(key))
+      .collect()
+  }
+
+  pub fn mark_failed(&mut self, id: u64, key: &str) {
+    if let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) {
+      sentence.failed = Some(key.to_string());
+    }
+  }
+
+  /// Lets failed sentences render again.
+  pub fn retry(&mut self, ids: &[u64]) {
+    for sentence in self.sentences.iter_mut().filter(|sentence| ids.is_empty() || ids.contains(&sentence.id)) {
+      sentence.failed = None;
+    }
+  }
+
+  /// Every sentence whose text and settings call for this take plays it, including repeats.
+  pub fn use_take(&mut self, key: &str) {
+    if !self.takes.contains_key(key) {
+      return;
+    }
+    let keys = self.keys();
+    for (sentence, current) in self.sentences.iter_mut().zip(keys) {
+      if current == key {
+        sentence.take = Some(current);
+        sentence.failed = None;
+      }
+    }
+  }
+
+  /// Changes the own settings of the sentences with these ids.
+  pub fn change_own(&mut self, ids: &[u64], change: &OwnChange) {
+    let project = self.voice.clone();
+    for sentence in self.sentences.iter_mut().filter(|sentence| ids.contains(&sentence.id)) {
+      let own = &mut sentence.own;
+      if change.reset {
+        *own = Own::default();
+        continue;
+      }
+      if let Some(voice) = &change.voice {
+        own.voice.clone_from(voice);
+      }
+      if let Some(speed) = change.speed {
+        own.speed = speed;
+      }
+      if let Some(pause) = change.pause_after {
+        own.pause_after = pause;
+      }
+      match change.lock {
+        Some(true) if own.locked.is_none() => own.locked = Some(settings_for(&project, own)),
+        Some(false) => own.locked = None,
+        _ => {}
+      }
+    }
+    // A sentence whose take for its new settings exists plays it at once.
+    let keys = self.keys();
+    for (sentence, key) in self.sentences.iter_mut().zip(keys) {
+      if self.takes.contains_key(&key) {
+        sentence.take = Some(key);
+      }
+    }
+    self.updated_ms = now_ms();
   }
 
   /// Sentences that need rendering: their take is not the one their text and voice call for.
@@ -169,7 +316,7 @@ impl Project {
       title: self.title.clone(),
       updated_ms: self.updated_ms,
       characters: self.script.chars().count(),
-      sentences: self.sentences.len(),
+      sentence_count: self.sentences.len(),
       out_of_date,
       render_out_of_date: !self.sentences.is_empty() && (out_of_date > 0 || self.render_out_of_date()),
       library_id: self.current_render.as_ref().map(|current| current.library_id),
@@ -187,6 +334,13 @@ impl Project {
     }
     let segments = split::split(script);
     self.sentences = reconcile(&self.sentences, &segments, &self.voice, &self.takes);
+    // A project-wide change reaches sentences whose take for it already exists, as after undo.
+    let keys = self.keys();
+    for (sentence, key) in self.sentences.iter_mut().zip(keys) {
+      if self.takes.contains_key(&key) {
+        sentence.take = Some(key);
+      }
+    }
     self.updated_ms = now_ms();
   }
 
@@ -197,6 +351,21 @@ impl Project {
     self.updated_ms = now_ms();
     true
   }
+}
+
+fn settings_for(project: &Settings, own: &Own) -> Settings {
+  if let Some(locked) = &own.locked {
+    return locked.clone();
+  }
+  let mut settings = project.clone();
+  if let Some(voice) = &own.voice {
+    settings.model.clone_from(&voice.model);
+    settings.voice.clone_from(&voice.voice);
+  }
+  if let Some(speed) = own.speed {
+    settings.speed = speed;
+  }
+  settings
 }
 
 /// The opening words of a script, as a title.
@@ -238,10 +407,12 @@ fn reconcile(old: &[Sentence], segments: &[Segment], voice: &Settings, takes: &B
         },
         |sentence| sentence.id,
       );
-      let key = take_key(&segment.text, voice);
+      let own = previous.map(|sentence| sentence.own.clone()).unwrap_or_default();
+      let key = take_key(&segment.text, &settings_for(voice, &own));
       // A take that already exists is used again, as after undo; otherwise the old one plays until rendered.
-      let take = if takes.contains_key(&key) { Some(key) } else { previous.and_then(|sentence| sentence.take.clone()) };
-      Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take }
+      let take = if takes.contains_key(&key) { Some(key.clone()) } else { previous.and_then(|sentence| sentence.take.clone()) };
+      let failed = previous.and_then(|sentence| sentence.failed.clone()).filter(|failed| *failed == key);
+      Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take, own, failed }
     })
     .collect()
 }
@@ -418,7 +589,7 @@ mod tests {
   /// Pretends every out-of-date sentence was rendered.
   fn render(project: &mut Project) {
     for (index, key) in project.out_of_date() {
-      project.takes.insert(key.clone(), TakeInfo { duration_ms: 1000, created_ms: 0, silent: false });
+      project.takes.insert(key.clone(), TakeInfo { duration_ms: 1000, created_ms: 0, silent: false, peaks: vec![] });
       project.sentences[index].take = Some(key);
     }
   }
@@ -471,7 +642,7 @@ mod tests {
   fn voice_changes_mark_every_sentence() {
     let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two.", voice()).unwrap();
     render(&mut project);
-    project.current_render = Some(CurrentRender { library_id: 1, keys: project.render_keys(), pause: 1.0 });
+    project.current_render = Some(CurrentRender { library_id: 1, keys: project.render_keys(), pause: 1.0, spans: vec![] });
     assert!(!project.summary().render_out_of_date);
     let script = project.script.clone();
     project.update(&script, Settings { pause: 2.0, ..voice() });
@@ -479,6 +650,48 @@ mod tests {
     assert!(project.out_of_date().is_empty() && project.summary().render_out_of_date);
     project.update(&script, Settings { speed: 1.2, ..voice() });
     assert_eq!(project.out_of_date().len(), 2);
+  }
+
+  #[test]
+  fn own_settings_and_locks() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two. Three.", voice()).unwrap();
+    render(&mut project);
+    let ids: Vec<u64> = project.sentences.iter().map(|sentence| sentence.id).collect();
+    let george = OwnVoice { model: "voice".into(), voice: "bm_george".into() };
+    project.change_own(&ids[..1], &OwnChange { voice: Some(Some(george)), ..Default::default() });
+    assert_eq!(project.out_of_date().iter().map(|(index, _)| *index).collect::<Vec<_>>(), [0]);
+    // Pause after is a join, never a render.
+    project.change_own(&ids[1..2], &OwnChange { pause_after: Some(Some(0.5)), ..Default::default() });
+    assert_eq!(project.out_of_date().len(), 1);
+    render(&mut project);
+    project.change_own(&ids[2..], &OwnChange { lock: Some(true), ..Default::default() });
+    let script = project.script.clone();
+    project.update(&script, Settings { speed: 1.2, ..voice() });
+    // The locked sentence and the one with its own voice keep their audio... except speed reaches the own-voice one.
+    let stale: Vec<usize> = project.out_of_date().iter().map(|(index, _)| *index).collect();
+    assert_eq!(stale, [0, 1]);
+    // Own settings survive an edit of the text.
+    project.update("One changed. Two. Three.", Settings { speed: 1.2, ..voice() });
+    assert!(project.sentences[0].own.voice.is_some() && project.sentences[2].own.locked.is_some());
+    // Undoing the project change finds the takes again.
+    project.update(&script, voice());
+    project.change_own(&ids, &OwnChange { reset: true, ..Default::default() });
+    assert!(project.sentences.iter().all(|sentence| sentence.own.is_empty()));
+    assert!(project.out_of_date().is_empty());
+  }
+
+  #[test]
+  fn failed_sentences_wait_for_retry() {
+    let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two.", voice()).unwrap();
+    let (_, key) = project.out_of_date()[0].clone();
+    let id = project.sentences[0].id;
+    project.mark_failed(id, &key);
+    assert_eq!(project.to_render().len(), 1);
+    assert_eq!(project.out_of_date().len(), 2);
+    project.retry(&[]);
+    assert_eq!(project.to_render().len(), 2);
+    let change: OwnChange = serde_json::from_str(r#"{"voice":null,"speed":1.1}"#).unwrap();
+    assert_eq!((change.voice, change.speed, change.pause_after), (Some(None), Some(Some(1.1)), None));
   }
 
   #[test]

@@ -28,6 +28,7 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | Tauri notification plugin (notify-rust, tauri-winrt-notification, mac-notification-sys) | MIT or Apache-2.0 | https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/notification |
 | Svelte | MIT | https://github.com/sveltejs/svelte |
 | shadcn-svelte, Bits UI | MIT | https://github.com/huntabyte/shadcn-svelte |
+| CodeMirror 6 (state, view, commands, language) with Lezer, style-mod, w3c-keyname, crelt and find-cluster-break | MIT | https://github.com/codemirror/dev, https://github.com/lezer-parser/common |
 | Lucide | ISC | https://github.com/lucide-icons/lucide |
 | Inter, Space Grotesk | OFL-1.1 | https://github.com/rsms/inter, https://github.com/floriankarsten/space-grotesk |
 | Simple Icons (X and LinkedIn marks) | CC0-1.0 | https://github.com/simple-icons/simple-icons |

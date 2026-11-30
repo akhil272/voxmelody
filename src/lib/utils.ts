@@ -31,6 +31,25 @@ export {
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
 export { formatDate, formatMonth, formatTime } from "./utils/time.js";
+export {
+  editorTheme,
+  playingField,
+  rangesField,
+  sentenceGutter,
+  setPlaying,
+  setRanges,
+  setStates,
+  statesField,
+} from "./utils/editor.js";
+export {
+  countOwnVoices,
+  locateSentences,
+  sentenceAt,
+  sentenceState,
+  sentencesBetween,
+  spanAt,
+  worstState,
+} from "./utils/sentences.js";
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { isMacPlatform } from "./utils/platform.js";

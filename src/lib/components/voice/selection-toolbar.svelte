@@ -1,0 +1,116 @@
+<script lang="ts">
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import PlayIcon from "@lucide/svelte/icons/play";
+  import VoicePicker from "#lib/components/voice/voice-picker.svelte";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
+  import { COPY, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
+  import type { OwnChange } from "#lib/projects/types.js";
+  import { voice } from "#lib/voice/store.svelte.js";
+  import type { VoiceChoice } from "#lib/voice/types.js";
+
+  interface Props {
+    ids: number[];
+    anchor: { left: number; top: number };
+  }
+
+  let { ids, anchor }: Props = $props();
+
+  const copy = COPY.voice.toolbar;
+  let open = $state<"voice" | "speed" | "pause" | "more" | null>(null);
+  const chosen = $derived(voice.project?.sentences.filter(({ id }) => ids.includes(id)) ?? []);
+  const locked = $derived(chosen.length > 0 && chosen.every(({ own }) => own.locked));
+  const cloned = $derived(!!voice.current?.cloned && chosen.every(({ own }) => !own.voice));
+
+  async function change(next: OwnChange) {
+    open = null;
+    await voice.changeSentences(ids, next);
+  }
+
+  function setOpen(menu: typeof open, next: boolean) {
+    open = next ? menu : open === menu ? null : open;
+  }
+
+  async function copyText() {
+    open = null;
+    await navigator.clipboard.writeText(chosen.map(({ text }) => text).join(" "));
+  }
+</script>
+
+<!-- Sits just above the selection; Escape and clicking elsewhere close its menus, never trapping focus. -->
+<div
+  class="absolute z-20 flex -translate-y-full items-center gap-1 rounded-xl border bg-popover p-1 shadow-lg"
+  style:left="{Math.max(anchor.left - 8, 8)}px"
+  style:top="{Math.max(anchor.top - 8, 44)}px"
+  role="toolbar"
+  aria-label={copy.label(ids.length)}
+>
+  <span class="px-2 text-xs text-muted-foreground tabular-nums">{copy.count(ids.length)}</span>
+  <Button variant="ghost" size="sm" onclick={() => voice.playSentences(ids)}>
+    <PlayIcon />
+    {copy.play}
+  </Button>
+  <Popover open={open === "voice"} onOpenChange={(next) => setOpen("voice", next)}>
+    <PopoverTrigger>
+      {#snippet child({ props })}
+        <Button variant="ghost" size="sm" {...props}>{copy.voice}<ChevronDownIcon /></Button>
+      {/snippet}
+    </PopoverTrigger>
+    <PopoverContent class="w-[420px] max-w-[calc(100vw-2rem)] p-0" align="start">
+      <VoicePicker
+        onchoose={({ voice: picked }: VoiceChoice) => change({ voice: { model: picked.model, voice: picked.id } })}
+        onclose={() => (open = null)}
+      />
+    </PopoverContent>
+  </Popover>
+  {#if !cloned}
+    <Popover open={open === "speed"} onOpenChange={(next) => setOpen("speed", next)}>
+      <PopoverTrigger>
+        {#snippet child({ props })}
+          <Button variant="ghost" size="sm" {...props}>{copy.speed}<ChevronDownIcon /></Button>
+        {/snippet}
+      </PopoverTrigger>
+      <PopoverContent class="w-40 p-1" align="start">
+        {#each SPEED_OPTIONS as speed (speed)}
+          <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ speed })}>
+            {COPY.voice.speedValue(speed)}
+          </Button>
+        {/each}
+        <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ speed: null })}>
+          {copy.projectSpeed}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  {/if}
+  <Popover open={open === "pause"} onOpenChange={(next) => setOpen("pause", next)}>
+    <PopoverTrigger>
+      {#snippet child({ props })}
+        <Button variant="ghost" size="sm" {...props}>{copy.pauseAfter}<ChevronDownIcon /></Button>
+      {/snippet}
+    </PopoverTrigger>
+    <PopoverContent class="w-40 p-1" align="start">
+      {#each PAUSE_AFTER_OPTIONS as option (option.label)}
+        <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ pauseAfter: option.value })}>
+          {copy.pauses[option.label]}
+        </Button>
+      {/each}
+    </PopoverContent>
+  </Popover>
+  <Popover open={open === "more"} onOpenChange={(next) => setOpen("more", next)}>
+    <PopoverTrigger>
+      {#snippet child({ props })}
+        <Button variant="ghost" size="icon" aria-label={copy.more} title={copy.more} {...props}><EllipsisIcon /></Button>
+      {/snippet}
+    </PopoverTrigger>
+    <PopoverContent class="w-52 p-1" align="end">
+      <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ lock: !locked })}>
+        {locked ? copy.unlock : copy.lock}
+      </Button>
+      <Button variant="ghost" size="sm" class="w-full justify-start" onclick={() => change({ reset: true })}>
+        {copy.reset}
+      </Button>
+      <Button variant="ghost" size="sm" class="w-full justify-start" onclick={copyText}>{copy.copy}</Button>
+    </PopoverContent>
+  </Popover>
+</div>

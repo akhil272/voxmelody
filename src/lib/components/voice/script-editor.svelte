@@ -1,0 +1,208 @@
+<script lang="ts">
+  import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+  import { EditorState } from "@codemirror/state";
+  import { EditorView, keymap, placeholder as hint } from "@codemirror/view";
+  import { onMount } from "svelte";
+  import { COPY, PLAY_SHORTCUT } from "#lib/constants.js";
+  import type { SentenceRange, SentenceState } from "#lib/projects/types.js";
+  import {
+    editorTheme,
+    playingField,
+    rangesField,
+    sentenceAt,
+    sentenceGutter,
+    sentencesBetween,
+    setPlaying,
+    setRanges,
+    setStates,
+    statesField,
+  } from "#lib/utils.js";
+
+  interface Props {
+    value: string;
+    label: string;
+    placeholder: string;
+    /** Changes when another project opens, which starts a fresh undo history. */
+    document: string;
+    ranges: SentenceRange[];
+    states: Record<number, SentenceState>;
+    /** The sentence being spoken, highlighted while it plays. */
+    playing: number | null;
+    oninput: () => void;
+    /** The caret moved into another sentence. */
+    oncaret: (id: number | null) => void;
+    /** The selection changed; empty when nothing is selected. */
+    onselect: (ids: number[], anchor: { left: number; top: number } | null) => void;
+    onplay: (ids: number[]) => void;
+    onplayshortcut: () => void;
+  }
+
+  let {
+    value = $bindable(),
+    label,
+    placeholder,
+    document: documentId,
+    ranges,
+    states,
+    playing,
+    oninput,
+    oncaret,
+    onselect,
+    onplay,
+    onplayshortcut,
+  }: Props = $props();
+
+  const copy = COPY.voice.editor;
+  let host = $state<HTMLDivElement | null>(null);
+  let view: EditorView | null = null;
+  let caret: number | null = null;
+  let loaded = "";
+
+  function emitSelection(update: EditorView) {
+    const { from, to, head } = update.state.selection.main;
+    const ranges = update.state.field(rangesField);
+    const here = sentenceAt(ranges, head)?.id ?? null;
+    if (here !== caret) {
+      caret = here;
+      oncaret(here);
+    }
+    if (from === to) return onselect([], null);
+    const coords = update.coordsAtPos(from);
+    const box = host?.getBoundingClientRect();
+    const anchor = coords && box ? { left: coords.left - box.left, top: coords.top - box.top } : null;
+    onselect(sentencesBetween(ranges, from, to), anchor);
+  }
+
+  function create(text: string) {
+    return EditorState.create({
+      doc: text,
+      extensions: [
+        history(),
+        keymap.of([
+          { key: PLAY_SHORTCUT, preventDefault: true, run: () => (onplayshortcut(), true) },
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
+        EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "true" }),
+        hint(placeholder),
+        rangesField,
+        statesField,
+        playingField,
+        sentenceGutter(copy, onplay),
+        editorTheme,
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            value = update.state.doc.toString();
+            loaded = value;
+            oninput();
+          }
+          if (update.selectionSet || update.docChanged) emitSelection(update.view);
+        }),
+      ],
+    });
+  }
+
+  onMount(() => {
+    if (!host) return;
+    loaded = value;
+    view = new EditorView({ state: create(value), parent: host });
+    return () => view?.destroy();
+  });
+
+  // Another project, or a script changed outside the editor, starts a fresh history.
+  let shown = "";
+  $effect(() => {
+    const id = documentId;
+    const text = value;
+    if (!view || (id === shown && text === loaded)) return;
+    shown = id;
+    loaded = text;
+    view.setState(create(text));
+    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states)] });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setRanges.of(ranges) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setStates.of(states) });
+  });
+
+  $effect(() => {
+    if (!view) return;
+    view.dispatch({ effects: setPlaying.of(playing) });
+    // Follows playback, unless the user is typing.
+    const range = ranges.find((item) => item.id === playing);
+    if (range && !view.hasFocus) {
+      view.dispatch({ effects: EditorView.scrollIntoView(range.from, { y: "nearest" }) });
+    }
+  });
+</script>
+
+<div bind:this={host} class="script-editor relative h-full min-h-40 overflow-hidden rounded-xl border bg-card"></div>
+
+<style>
+  .script-editor :global(.cm-editor) {
+    height: 100%;
+  }
+  .script-editor :global(.cm-line-mark) {
+    position: relative;
+    margin-top: 0.35rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    color: var(--primary);
+  }
+  /* The play triangle appears on hover and keyboard focus; the state mark shows otherwise. */
+  .script-editor :global(.cm-line-mark::after) {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0.3rem 0 0.3rem 0.5rem;
+    border-color: transparent transparent transparent currentColor;
+    opacity: 0;
+    transform: translateX(1px);
+  }
+  .script-editor :global(.cm-gutterElement:hover .cm-line-mark::after),
+  .script-editor :global(.cm-line-mark:focus-visible::after) {
+    opacity: 1;
+  }
+  .script-editor :global(.cm-gutterElement:hover .cm-line-mark::before),
+  .script-editor :global(.cm-line-mark:focus-visible::before) {
+    opacity: 0;
+  }
+  .script-editor :global(.cm-line-mark::before) {
+    content: "";
+    position: absolute;
+    inset: 0.3rem;
+    border-radius: 9999px;
+  }
+  .script-editor :global(.cm-line-mark.is-outOfDate::before) {
+    background: linear-gradient(90deg, var(--primary) 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+  .script-editor :global(.cm-line-mark.is-rendering::before) {
+    inset: 0.2rem;
+    border: 2px solid var(--accent);
+    border-top-color: var(--primary);
+    animation: spin 0.8s linear infinite;
+  }
+  .script-editor :global(.cm-line-mark.is-failed::before) {
+    background: var(--destructive);
+    border-radius: 0.15rem;
+    inset: 0.35rem;
+    transform: rotate(45deg);
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>
