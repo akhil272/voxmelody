@@ -8,9 +8,15 @@ import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
-import { closestVoice, countCharacters, toVoiceError } from "#lib/utils.js";
+import { closestVoice, countCharacters, modelName, sampleText, toVoiceError, voiceKey } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { SpeechRequest, Voice, VoiceError } from "./types.js";
+import type { SampleKey, SpeechRequest, Voice, VoiceChoice, VoiceError } from "./types.js";
+
+/** The sample being prepared or played. */
+interface Sample {
+  key: string;
+  playing: boolean;
+}
 
 class VoiceStore {
   voices = $state<Voice[]>([]);
@@ -29,13 +35,32 @@ class VoiceStore {
   clip = $state<Clip | null>(null);
   error = $state<VoiceError | null>(null);
   exported = $state(false);
+  sample = $state<Sample | null>(null);
   #preview: HTMLAudioElement | null = null;
+  #sampleAudio: HTMLAudioElement | null = null;
+  #sampleJob: number | null = null;
+  #sampleToken = 0;
 
   available = $derived(this.voices.filter(({ model }) => model === models.selected("voice")?.id));
   voice = $derived(closestVoice(this.available, this.choice));
   length = $derived(countCharacters(this.script));
   ready = $derived(!!this.voice && this.script.trim() !== "" && this.length <= MAX_SCRIPT_LENGTH);
   job = $derived(jobs.find(this.jobId));
+  /** What keeps Generate from running, if anything. */
+  needs = $derived(!this.voice ? ("voice" as const) : this.script.trim() === "" ? ("script" as const) : null);
+
+  /** Every voice of the installed models, one size per family, as the picker lists them. */
+  choices = $derived.by((): VoiceChoice[] => {
+    const installed = new Map(models.installedFamilies("voice").map((model) => [model.id, model]));
+    return this.voices.flatMap((voice) => {
+      const model = installed.get(voice.model);
+      if (!model) return [];
+      const cloned = model.id === models.cloning?.id;
+      return [{ voice, key: voiceKey(model, voice), modelName: modelName(model), cloned }];
+    });
+  });
+  /** The chosen voice as the picker shows it. */
+  current = $derived(this.choices.find(({ voice }) => voice.id === this.voice?.id && voice.model === this.voice.model));
 
   async init() {
     if (!isTauri()) return;
@@ -57,6 +82,83 @@ class VoiceStore {
 
   setVoice(id: string) {
     this.choice = this.available.find((voice) => voice.id === id) ?? null;
+  }
+
+  /** Chooses a voice and the model that speaks it. */
+  choose({ voice, key }: VoiceChoice) {
+    preferences.setModel("voice", voice.model);
+    this.choice = voice;
+    preferences.useVoice(key);
+    this.clearError();
+  }
+
+  /** Plays a voice's sample, or stops it when it is already playing. */
+  async toggleSample(choice: VoiceChoice) {
+    const same = this.sample?.key === choice.key;
+    await this.stopSample();
+    if (same) return;
+    // State is proxied, so a counter tells whether this sample is still the current one.
+    const token = ++this.#sampleToken;
+    this.sample = { key: choice.key, playing: false };
+    const url = await this.#loadSample(choice);
+    if (token !== this.#sampleToken || !url) {
+      if (url) URL.revokeObjectURL(url);
+      if (token === this.#sampleToken) this.sample = null;
+      return;
+    }
+    const audio = new Audio(url);
+    this.#sampleAudio = audio;
+    this.sample = { key: choice.key, playing: true };
+    const done = () => {
+      if (this.#sampleAudio !== audio) return;
+      this.#sampleAudio = null;
+      URL.revokeObjectURL(url);
+      this.sample = null;
+    };
+    audio.addEventListener("ended", done);
+    await audio.play().catch(done);
+  }
+
+  async stopSample() {
+    this.#sampleToken++;
+    const job = this.#sampleJob;
+    this.#sampleJob = null;
+    this.sample = null;
+    if (this.#sampleAudio) {
+      this.#sampleAudio.pause();
+      URL.revokeObjectURL(this.#sampleAudio.src);
+      this.#sampleAudio = null;
+    }
+    if (job !== null) await jobs.cancel(job);
+  }
+
+  /** A cached sample, or one rendered now through the queue ahead of other renders. */
+  async #loadSample({ voice, cloned }: VoiceChoice): Promise<string | null> {
+    // Cloned voices keep their own pace.
+    const speed = cloned ? DEFAULT_SPEED : this.speed;
+    const key: SampleKey = { model: voice.model, voice: voice.id, speed, text: sampleText(voice.language) };
+    const cached = await api.readSample(key).catch(() => null);
+    if (cached) return cached;
+    const request: SpeechRequest = {
+      ...key,
+      preview: false,
+      sample: true,
+      pause: DEFAULT_PAUSE,
+      threads: AUTO,
+      steps: AUTO,
+    };
+    try {
+      const id = await api.speak(request);
+      this.#sampleJob = id;
+      const job = await jobs.waitFor(id);
+      if (this.#sampleJob === id) this.#sampleJob = null;
+      if (job.state === "failed") this.error = toVoiceError(job.error);
+      return job.state === "finished" && job.result ? await loadTake(job.result.id) : null;
+    } catch (error) {
+      const code = toVoiceError(error);
+      this.error = code === "cancelled" ? null : code;
+      return null;
+    }
   }
 
   clearError() {

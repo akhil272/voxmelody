@@ -95,6 +95,12 @@ pub async fn rename_clone(clones: State<'_, Clones>, id: String, name: String) -
 }
 
 #[tauri::command]
-pub async fn delete_clone(clones: State<'_, Clones>, id: String) -> Result<(), CloneError> {
-  clones.delete(&id)
+pub async fn delete_clone(
+  clones: State<'_, Clones>,
+  samples: State<'_, crate::voice::samples::Samples>,
+  id: String,
+) -> Result<(), CloneError> {
+  clones.delete(&id)?;
+  samples.forget_voice(&id);
+  Ok(())
 }

@@ -88,6 +88,7 @@ pub async fn remove_pack(
   manager: State<'_, ModelManager>,
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
+  samples: State<'_, crate::voice::samples::Samples>,
   id: String,
 ) -> Result<(), ModelError> {
   let pack = find(&id)?;
@@ -96,7 +97,9 @@ pub async fn remove_pack(
     PackKind::Music => (None, Some(music.suspend().await)),
     PackKind::Voice => (Some(voice.suspend().await), None),
   };
-  manager.remove(pack).await
+  manager.remove(pack).await?;
+  samples.forget_model(&pack.id);
+  Ok(())
 }
 
 #[tauri::command]

@@ -67,6 +67,7 @@ pub fn run() {
       models::commands::restore_models_location,
       models::commands::system_info,
       voice::commands::list_voices,
+      voice::samples::read_voice_sample,
       voice::commands::speak,
       music::commands::compose,
       music::commands::graphics_info,

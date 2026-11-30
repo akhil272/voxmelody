@@ -46,6 +46,8 @@ impl ClonedVoice {
       model: model.id.clone(),
       name: self.name.clone(),
       language: model.languages.first().cloned().unwrap_or_default(),
+      gender: None,
+      accent: None,
       speaker: 0,
     }
   }

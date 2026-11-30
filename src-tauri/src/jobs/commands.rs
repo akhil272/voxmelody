@@ -73,7 +73,7 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
     Submission::Speech => {
       let request: SpeechRequest = parse(request)?;
       voice::check(&request).map_err(code)?;
-      let kind = if request.preview { JobKind::Preview } else { JobKind::Voice };
+      let kind = if request.is_preview() { JobKind::Preview } else { JobKind::Voice };
       let units = voice::spoken(&request).chars().count() as f64;
       let title = voice::title(&request);
       Ok(Described { kind, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model: request.model, units })

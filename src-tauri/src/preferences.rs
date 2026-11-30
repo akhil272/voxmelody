@@ -40,6 +40,8 @@ pub struct Preferences {
   pub avoid_graphics: bool,
   /// The chosen size of each model family, by family.
   variants: std::collections::HashMap<String, String>,
+  /// Voices chosen in Voice Studio, newest first, as `family/voice`.
+  recent_voices: Vec<String>,
 }
 
 fn dir(app: &AppHandle) -> Result<PathBuf, PreferenceError> {

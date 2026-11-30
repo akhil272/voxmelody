@@ -3,6 +3,7 @@ use tauri::{AppHandle, Manager, State};
 
 use super::engine::{Request, VoiceEngine};
 use super::error::VoiceError;
+use super::samples::{SampleKey, Samples};
 use super::voices::{self, Voice};
 use crate::clones::store::Clones;
 use crate::library::commands as library;
@@ -33,9 +34,17 @@ pub struct SpeechRequest {
   pub threads: u32,
   /// Zero uses the model's own number.
   pub steps: u32,
+  /// A voice sample: kept in the sample cache, never in the library.
+  #[serde(default)]
+  pub sample: bool,
 }
 
 impl SpeechRequest {
+  /// Previews and samples are short and played at once.
+  pub fn is_preview(&self) -> bool {
+    self.preview || self.sample
+  }
+
   fn is_valid(&self) -> bool {
     SPEED.contains(&self.speed) && PAUSE.contains(&self.pause) && self.threads <= MAX_THREADS && self.steps <= MAX_STEPS
   }
@@ -44,6 +53,7 @@ impl SpeechRequest {
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
   let audio = crate::engine::path_in("audio", "voxmelody-audio")?;
   app.manage(VoiceEngine::new(crate::engine::path("voxmelody-voice")?, audio));
+  app.manage(Samples::new(crate::models::commands::data_dir(app)?.join("cache").join("samples"))?);
   Ok(())
 }
 
@@ -83,7 +93,7 @@ pub fn check(request: &SpeechRequest) -> Result<(), VoiceError> {
 
 /// The text that is spoken: the opening alone for a preview.
 pub fn spoken(request: &SpeechRequest) -> &str {
-  if request.preview { preview_text(&request.text) } else { request.text.as_str() }
+  if request.is_preview() { preview_text(&request.text) } else { request.text.as_str() }
 }
 
 /// What the job is called in the activity list and the library.
@@ -105,8 +115,14 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
   };
   let engine_model = model.voice.as_ref().ok_or(VoiceError::Request)?;
   let plan = crate::load::current(app);
-  let preview = request.preview;
-  let text = if preview { preview_text(&request.text) } else { request.text.as_str() };
+  let preview = request.is_preview();
+  let text = spoken(&request);
+  let sample = request.sample.then(|| SampleKey {
+    model: model.id.clone(),
+    voice: voice.id.clone(),
+    speed: request.speed,
+    text: request.text.clone(),
+  });
   let (id, output) = takes.reserve();
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
@@ -129,6 +145,12 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
   };
   match engine.speak(locate, &request, plan, report).await {
     Ok(speech) if preview => {
+      // A sample that cannot be cached still plays; it is rendered again next time.
+      if let Some(key) = &sample
+        && let Err(error) = app.state::<Samples>().store(key, &output)
+      {
+        log::warn!("voice sample not cached: {error}");
+      }
       takes.keep(id);
       Ok(Take { id, duration_ms: speech.duration_ms, peaks: speech.peaks })
     }
