@@ -349,7 +349,18 @@ static int run(yyjson_val * root) {
     request_init(&plan);
     AceAudio audio = {};
     const auto compose_track = song ? compose_song : compose;
-    if (!compose_track(store, request, lm, seconds, &plan) || !synthesize(store, plan, dit, &audio)) {
+    // The planning model may run on the processor, leaving the card's memory to the sound stages.
+    const bool planner_on_cpu = gpu && yyjson_get_bool(yyjson_obj_get(root, "plannerOnProcessor"));
+    if (planner_on_cpu && !backend_set_device("CPU")) {
+        return fail("engine");
+    }
+    if (!compose_track(store, request, lm, seconds, &plan)) {
+        return fail("engine");
+    }
+    if (planner_on_cpu && !backend_set_device(ggml_backend_dev_name(gpu))) {
+        return fail("engine");
+    }
+    if (!synthesize(store, plan, dit, &audio)) {
         return fail("engine");
     }
     if (!write_audio(fs::u8path(output), audio)) {

@@ -130,6 +130,10 @@ pub fn submit(app: &AppHandle, submission: Submission, request: Value) -> Result
   tauri::async_runtime::spawn(async move {
     let queue = app.state::<Queue>();
     if queue.start(id).await {
+      // An idle voice engine gives its memory to a music job that would otherwise be tight.
+      if submission == Submission::Music && !crate::load::fits(memory, crate::load::Computer::now()) {
+        app.state::<crate::voice::engine::VoiceEngine>().release_idle().await;
+      }
       let started = std::time::Instant::now();
       let result = run(&app, id, submission, request).await;
       // Samples include the engine starting, so only full renders teach the estimate.
