@@ -3,14 +3,14 @@
   import ModelSelect from "#lib/components/shared/model-select.svelte";
   import { COPY } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import type { ModelInfo, ModelKind } from "#lib/models/types.js";
+  import type { ModelInfo, StudioKind } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
 
   let {
     kind,
     disabled,
     fits,
-  }: { kind: ModelKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
+  }: { kind: StudioKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
 </script>
 
 <!-- With one model there is nothing to choose. -->

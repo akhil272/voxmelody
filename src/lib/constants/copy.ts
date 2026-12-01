@@ -40,7 +40,7 @@ export const COPY = {
   models: {
     model: "Model",
     advanced: "Advanced",
-    kinds: { voice: "Voice", music: "Music" },
+    kinds: { voice: "Voice", music: "Music", tool: "Tools" },
     families: {
       kitten: { name: "Kitten 0.8", short: "Kitten", description: "Expressive English voices in three sizes." },
     } as Record<string, { name: string; short: string; description: string }>,
@@ -58,6 +58,7 @@ export const COPY = {
       "zonos3-mini": "Natural English voices with a fresh take each time.",
       "qwen3-tts": "Expressive voices you can ask to sound excited, calm or serious.",
       indextts2: "Your own voices, said with the feeling you choose.",
+      listening: "Finds sentences that may not match your script, and times each word.",
       music: "Original music and songs.",
       "ace-step-turbo-hq": "Richer detail with more memory.",
       "ace-step-sft": "Closer to your description, but slower.",
@@ -82,7 +83,7 @@ export const COPY = {
     search: "Search models",
     favourites: "Favourites",
     noResults: "No models found",
-    kindFilter: { all: "All types", voice: "Voice", music: "Music" },
+    kindFilter: { all: "All types", voice: "Voice", music: "Music", tool: "Tools" },
     allLicences: "All licences",
     sizes: { any: "Any size", small: "Under 100 MB", medium: "Under 1 GB", large: "Under 4 GB" },
     sort: "Sort by",
@@ -300,6 +301,7 @@ export const COPY = {
     reset: "Reset",
     editor: {
       play: "Play sentence",
+      flag: "May not match the script",
       states: {
         current: "Audio up to date",
         outOfDate: "Audio out of date",
@@ -335,6 +337,26 @@ export const COPY = {
       over: (limit: number) => `Projects hold up to ${limit.toLocaleString()} characters.`,
     },
     panel: { label: "Side panel", voice: "Voice", words: "Words" },
+    check: {
+      title: (count: number) => (count === 1 ? "1 sentence to check" : `${count} sentences to check`),
+      sentence: (number: number) => `Sentence ${number}`,
+      play: (number: number) => `Play sentence ${number}`,
+      script: "Script",
+      heard: "Heard",
+      nothing: "Nothing",
+      clipped: "The audio clips.",
+      longSilence: "There is a long pause.",
+      newTake: "New take",
+      pronunciation: "Pronunciation",
+      ok: "OK",
+      okHint: "Sounds right; not flagged again unless you edit it.",
+      mark: "May not match the script",
+      retry: "Try again automatically",
+      retryHint: "Makes up to three takes until one matches.",
+      offer: "Find misread sentences automatically.",
+      get: "Get",
+      later: "Not now",
+    },
     words: {
       button: "Pronunciation",
       title: (word: string) => `Say “${word}” as`,
@@ -478,6 +500,7 @@ export const COPY = {
       chapter: (title: string) => `Chapter: ${title}`,
       perChapter: "One file per chapter",
       perSpeaker: "One file per speaker",
+      phrases: "Time captions to words",
       export: "Export",
       cancel: "Cancel",
       outOfDate: (count: number) =>

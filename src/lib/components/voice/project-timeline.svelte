@@ -12,10 +12,12 @@
     selected: number[];
     /** Each sentence's speaker colour; empty for a single voice. */
     colours: Record<number, number>;
+    /** A word picked in the script. */
+    word: { startMs: number; endMs: number } | null;
     onseek: (ms: number) => void;
   }
 
-  let { spans, sentences, durationMs, positionMs, selected, colours, onseek }: Props = $props();
+  let { spans, sentences, durationMs, positionMs, selected, colours, word, onseek }: Props = $props();
 
   const byId = $derived(new Map(sentences.map((sentence) => [sentence.id, sentence])));
   // Takes from before waveforms were kept show a flat bar.
@@ -77,5 +79,12 @@
       {/if}
     </div>
   {/each}
+  {#if word}
+    <div
+      class="pointer-events-none absolute inset-y-0 rounded-sm bg-primary/15 ring-1 ring-primary/40"
+      style:left="{percent(word.startMs)}%"
+      style:width="{Math.max(percent(word.endMs - word.startMs), 0.2)}%"
+    ></div>
+  {/if}
   <div class="pointer-events-none absolute inset-y-0 w-0.5 rounded-full bg-primary" style:left="{percent(positionMs)}%"></div>
 </div>

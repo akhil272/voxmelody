@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { RECENT_VOICES } from "#lib/constants.js";
-import type { ModelKind } from "#lib/models/types.js";
+import type { ModelKind, StudioKind } from "#lib/models/types.js";
 import * as api from "./api.js";
 import type { CloseAction, LoadSetting, Preferences } from "./types.js";
 
@@ -16,6 +16,8 @@ class PreferenceStore {
     avoidGraphics: false,
     variants: {},
     recentVoices: [],
+    retryMisread: false,
+    listeningOffered: false,
   });
 
   advanced = $derived(this.#values.advanced);
@@ -24,6 +26,8 @@ class PreferenceStore {
   load = $derived(this.#values.load);
   avoidGraphics = $derived(this.#values.avoidGraphics);
   recentVoices = $derived(this.#values.recentVoices);
+  retryMisread = $derived(this.#values.retryMisread);
+  listeningOffered = $derived(this.#values.listeningOffered);
 
   async init() {
     if (isTauri()) this.#values = await api.readPreferences();
@@ -31,6 +35,15 @@ class PreferenceStore {
 
   setAdvanced(advanced: boolean) {
     this.#change({ advanced });
+  }
+
+  setRetryMisread(retryMisread: boolean) {
+    this.#change({ retryMisread });
+  }
+
+  /** The listening check offer is shown once. */
+  setListeningOffered() {
+    this.#change({ listeningOffered: true });
   }
 
   setCloseAction(closeAction: CloseAction) {
@@ -49,11 +62,12 @@ class PreferenceStore {
     this.#change({ avoidGraphics });
   }
 
+  /** The chosen model of a kind; tools are never chosen, only installed. */
   model(kind: ModelKind) {
-    return kind === "voice" ? this.#values.voiceModel : this.#values.musicModel;
+    return kind === "voice" ? this.#values.voiceModel : kind === "music" ? this.#values.musicModel : "";
   }
 
-  setModel(kind: ModelKind, id: string) {
+  setModel(kind: StudioKind, id: string) {
     this.#change(kind === "voice" ? { voiceModel: id } : { musicModel: id });
   }
 
@@ -77,7 +91,7 @@ class PreferenceStore {
   /** Chooses a family's size. `follow` moves the studio to it, when the studio uses that family. */
   setVariant(kind: ModelKind, family: string, id: string, follow: boolean) {
     const variants = { ...this.#values.variants, [family]: id };
-    const model = kind === "voice" ? { voiceModel: id } : { musicModel: id };
+    const model = kind === "voice" ? { voiceModel: id } : kind === "music" ? { musicModel: id } : {};
     this.#change(follow ? { variants, ...model } : { variants });
   }
 

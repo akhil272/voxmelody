@@ -15,4 +15,8 @@ export interface Preferences {
   variants: Record<string, string>;
   /** Voices chosen in Voice Studio, newest first, as `family/voice`. */
   recentVoices: string[];
+  /** A sentence the listening check flags gets new takes, up to three in all, for voices that vary. */
+  retryMisread: boolean;
+  /** The listening check was offered in Voice Studio once. */
+  listeningOffered: boolean;
 }

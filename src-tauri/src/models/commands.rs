@@ -10,6 +10,7 @@ use super::error::ModelError;
 use super::location::LocationStore;
 use super::manager::{LocationStatus, ModelManager, PackStatus};
 use super::manifest::{self, Pack, PackInfo, PackKind};
+use crate::listening::listener::Listener;
 use crate::music::engine::MusicEngine;
 use crate::voice::engine::VoiceEngine;
 
@@ -113,13 +114,15 @@ pub async fn remove_pack(
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
   samples: State<'_, crate::voice::samples::Samples>,
+  listener: State<'_, Listener>,
   id: String,
 ) -> Result<(), ModelError> {
   let pack = find(&id)?;
   // Removing one model never interrupts the other studio.
   let _suspended = match pack.kind {
-    PackKind::Music => (None, Some(music.suspend().await)),
-    PackKind::Voice => (Some(voice.suspend().await), None),
+    PackKind::Music => (None, Some(music.suspend().await), None),
+    PackKind::Voice => (Some(voice.suspend().await), None, None),
+    PackKind::Tool => (None, None, Some(listener.suspend().await)),
   };
   manager.remove(pack).await?;
   samples.forget_model(&pack.id);
@@ -138,6 +141,7 @@ pub async fn change_models_location(
   manager: State<'_, ModelManager>,
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
+  listener: State<'_, Listener>,
 ) -> Result<(), ModelError> {
   let (sender, receiver) = tokio::sync::oneshot::channel();
   app.dialog().file().pick_folder(move |folder| {
@@ -145,7 +149,7 @@ pub async fn change_models_location(
   });
   let Ok(Some(folder)) = receiver.await else { return Ok(()) };
   let path = folder.into_path().map_err(|_| ModelError::Storage)?;
-  let _suspended = (voice.suspend().await, music.suspend().await);
+  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await);
   manager.change_location(&path).await
 }
 
@@ -154,8 +158,9 @@ pub async fn restore_models_location(
   manager: State<'_, ModelManager>,
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
+  listener: State<'_, Listener>,
 ) -> Result<(), ModelError> {
-  let _suspended = (voice.suspend().await, music.suspend().await);
+  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await);
   manager.restore_location().await
 }
 

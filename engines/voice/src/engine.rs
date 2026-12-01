@@ -133,7 +133,8 @@ impl Engine {
 
   pub fn speak(&mut self, request: &Request) -> Result<Event, ErrorCode> {
     let mut text = text::prepare(&request.text, &request.language);
-    if matches!(request.family, Family::Supertonic | Family::Pocket) && text::is_english(&request.language) {
+    // Every English voice misread prices in the listening check (Phase 19).
+    if text::is_english(&request.language) {
       text = text::spell_prices(&text);
     }
     if !text.chars().any(char::is_alphanumeric) {

@@ -40,4 +40,7 @@ pub struct ExportChoices {
   /// One file for each speaker, the length of the whole and silent where others speak.
   #[serde(default)]
   pub per_speaker: bool,
+  /// Captions as short phrases timed to their words, where the listening check has heard them.
+  #[serde(default)]
+  pub phrases: bool,
 }

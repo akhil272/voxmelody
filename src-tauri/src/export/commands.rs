@@ -27,6 +27,8 @@ pub struct Section {
   pub speakers: HashMap<u64, u32>,
   /// How each sentence's level is matched.
   pub levels: HashMap<u64, Level>,
+  /// When each word is said, for sentences the listening check has heard.
+  pub words: HashMap<u64, Vec<crate::listening::WordTime>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,7 +90,7 @@ pub fn sections(projects: &Projects, project: &Project, choices: &ExportChoices,
     .into_iter()
     .map(|(name, indexes)| {
       let levels = project.levels();
-      let mut section = Section { name, pieces: Vec::new(), texts: HashMap::new(), speakers: HashMap::new(), levels };
+      let mut section = Section { name, pieces: Vec::new(), texts: HashMap::new(), speakers: HashMap::new(), levels, words: HashMap::new() };
       let speakers = &mut section.speakers;
       for index in indexes {
         let sentence = &project.sentences[index];
@@ -99,6 +101,9 @@ pub fn sections(projects: &Projects, project: &Project, choices: &ExportChoices,
         let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
         section.pieces.push((sentence.id, path, start, pause_after));
         let text = if take.text.is_empty() { sentence.text.clone() } else { take.text.clone() };
+        if let Some(heard) = take.heard.as_ref().filter(|heard| !heard.words.is_empty() && take.text == text) {
+          section.words.insert(sentence.id, heard.words.clone());
+        }
         section.texts.insert(sentence.id, text);
         if let Some(speaker) = sentence.speaker.filter(|_| !project.speakers.is_empty()) {
           speakers.insert(sentence.id, speaker);
@@ -184,7 +189,11 @@ fn write_section(
       .flat_map(|span| {
         let text = section.texts.get(&span.id).cloned().unwrap_or_default();
         let speaker = section.speakers.get(&span.id).and_then(|id| names.get(id)).map(|name| (*name).to_string());
-        captions::split(Cue { start_ms: span.start_ms, end_ms: span.end_ms, text, speaker })
+        let cue = Cue { start_ms: span.start_ms, end_ms: span.end_ms, text, speaker };
+        match section.words.get(&span.id).filter(|_| choices.phrases) {
+          Some(words) => captions::phrases(&cue, words),
+          None => captions::split(cue),
+        }
       })
       .collect();
     std::fs::write(path.with_extension(format.extension()), captions::write(format, &cues))?;
@@ -287,6 +296,7 @@ mod tests {
       chapter: 1,
       per_chapter,
       per_speaker: false,
+      phrases: false,
     }
   }
 

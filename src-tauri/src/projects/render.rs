@@ -315,6 +315,8 @@ pub async fn render(
     }
   }
   changed(app, &id);
+  // New takes are heard back once rendering is done, when the listening check is installed.
+  app.state::<crate::listening::listener::Listener>().schedule(&id);
   // Every sentence failed: say why instead of showing old audio as new.
   match (result, failure) {
     (Ok(_), Some(error)) if project.sentences.iter().all(|sentence| sentence.take.is_none()) => Err(error),

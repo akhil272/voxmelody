@@ -1,4 +1,5 @@
 import type { LucideIcon } from "@lucide/svelte";
+import EarIcon from "@lucide/svelte/icons/ear";
 import MicIcon from "@lucide/svelte/icons/mic";
 import MusicIcon from "@lucide/svelte/icons/music";
 import type { ModelKind } from "#lib/models/types.js";
@@ -14,6 +15,8 @@ interface PackUi {
 export const PACK_UI: Record<ModelKind, PackUi> = {
   voice: { title: COPY.models.kinds.voice, icon: MicIcon, tone: "voice", button: "default" },
   music: { title: COPY.models.kinds.music, icon: MusicIcon, tone: "music", button: "secondary" },
+  // Tools serve Voice Studio, so they share its colour.
+  tool: { title: COPY.models.kinds.tool, icon: EarIcon, tone: "voice", button: "secondary" },
 };
 
-export const MODEL_KINDS: ModelKind[] = ["voice", "music"];
+export const MODEL_KINDS: ModelKind[] = ["voice", "music", "tool"];

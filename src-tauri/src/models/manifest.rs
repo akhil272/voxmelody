@@ -15,6 +15,18 @@ pub enum PackKind {
   #[default]
   Voice,
   Music,
+  /// Helps the studios, such as the listening check.
+  Tool,
+}
+
+/// A model that hears speech back.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListeningModel {
+  pub family: String,
+  /// Hears what was said.
+  pub file: String,
+  /// Times the words it heard.
+  pub aligner: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -144,6 +156,8 @@ pub struct PackInfo {
   pub variant_order: Option<u32>,
   pub voice: Option<VoiceModel>,
   pub music: Option<MusicModel>,
+  #[serde(default)]
+  pub listening: Option<ListeningModel>,
   /// Conditions to accept before downloading; none for open licences.
   #[serde(default)]
   pub conditions: Option<Conditions>,
@@ -208,6 +222,7 @@ mod tests {
       assert!(pack.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "{}", pack.id);
       assert_eq!(pack.voice.is_some(), pack.kind == PackKind::Voice);
       assert_eq!(pack.music.is_some(), pack.kind == PackKind::Music);
+      assert_eq!(pack.listening.is_some(), pack.kind == PackKind::Tool);
       assert!(!pack.author.is_empty() && !pack.licence.is_empty() && pack.released.len() == 10);
       assert!(pack.page_url.starts_with("https://"));
       let voice_file = pack.voice.iter().map(|voice| voice.file.as_str()).filter(|name| !name.is_empty());

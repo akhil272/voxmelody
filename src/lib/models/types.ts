@@ -1,4 +1,7 @@
-export type ModelKind = "voice" | "music";
+/** "tool" helps the studios, such as the listening check. */
+export type ModelKind = "voice" | "music" | "tool";
+/** The kinds a studio is built on. */
+export type StudioKind = Exclude<ModelKind, "tool">;
 export type PackState = "available" | "downloading" | "paused" | "installed";
 export type ModelError =
   | "unknownPack"
@@ -97,6 +100,8 @@ export interface ModelInfo {
   variantOrder: number | null;
   voice: VoiceModel | null;
   music: MusicModel | null;
+  /** A model that hears speech back, for the listening check. */
+  listening: { family: string; file: string } | null;
   /** Conditions to accept before downloading; null for open licences. */
   conditions: Conditions | null;
 }

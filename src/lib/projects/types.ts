@@ -87,6 +87,8 @@ export interface ExportChoices {
   perChapter: boolean;
   /** One file per speaker, the length of the whole. */
   perSpeaker: boolean;
+  /** Captions as short phrases timed to their words, where the listening check has heard them. */
+  phrases: boolean;
 }
 
 export type ExportError = "empty" | "outOfDate" | "missing" | "diskFull" | "output" | "request";
@@ -152,6 +154,31 @@ export interface Sentence {
   delivery: DeliveryOptions | null;
   /** Its voice's pace can be set. */
   speed: boolean;
+  /** What the listening check found that may not match the script; null when it sounds right or is marked OK. */
+  flag: SentenceFlag | null;
+  /** When each word is said in its take, once heard; empty otherwise. */
+  words: WordTime[];
+}
+
+/** Where a take did not say what the script says, in normalised words. */
+export interface Difference {
+  script: string;
+  heard: string;
+}
+
+export interface SentenceFlag {
+  heard: string;
+  differences: Difference[];
+  clipped: boolean;
+  longSilence: boolean;
+}
+
+/** A word of a sentence: its place in the text and when its take says it. */
+export interface WordTime {
+  from: number;
+  to: number;
+  startMs: number;
+  endMs: number;
 }
 
 /** One of a sentence's takes. */
