@@ -5,7 +5,9 @@ export const MAX_SCRIPT_LENGTH = 500_000;
 /** Longest selection offered for Pronunciation, in characters. */
 export const MAX_RESPELL_LENGTH = 60;
 /** File kinds Import reads. */
-export const IMPORT_TYPES = ".txt,.text,.md,.markdown";
+export const IMPORT_TYPES = ".txt,.text,.md,.markdown,.docx,.epub";
+/** Books read in Rust, which find chapters in them. */
+export const DOCUMENT_TYPES = ["docx", "epub"];
 /** Milliseconds of quiet before a project saves; edited sentences render right after. */
 export const AUTOSAVE_DELAY = 900;
 /** Up to this many edited sentences render ahead of longer jobs. */
@@ -135,8 +137,11 @@ export const EXPORT_DEFAULTS: ExportChoices = {
   perChapter: false,
   perSpeaker: false,
   phrases: false,
+  roomTone: false,
 };
-export const EXPORT_FORMATS: readonly ExportFormat[] = ["mp3", "wav", "flac"];
+export const EXPORT_FORMATS: readonly ExportFormat[] = ["mp3", "m4b", "wav", "flac"];
+/** Audiobook platforms take MP3 at this bitrate or more. */
+export const AUDIOBOOK_BITRATE = 192;
 export const CAPTION_FORMATS: readonly CaptionFormat[] = ["srt", "vtt"];
 export const EXPORT_LOUDNESS: readonly ExportLoudness[] = ["standard", "video", "audiobook"];
 export const EXPORT_BITRATES = [128, 192, 256, 320] as const;

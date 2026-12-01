@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { readTakeClip, toAudioUrl } from "#lib/utils.js";
+import { readTakeClip, toAudioUrl, type ImportedScript } from "#lib/utils.js";
 import type {
   Dialogue,
   ExportChoices,
@@ -96,6 +96,12 @@ export function markFine(id: string, sentences: number[]) {
 /** Hears the project's unheard takes when the computer is free. */
 export function listenProject(id: string) {
   return invoke<void>("listen_project", { id });
+}
+
+/** Reads a DOCX or EPUB book into a script with its chapter headings. */
+export async function readDocument(file: File) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  return invoke<ImportedScript>("read_document", data, { headers: { name: encodeURIComponent(file.name) } });
 }
 
 export function newTakes(id: string, sentences: number[], count: number) {

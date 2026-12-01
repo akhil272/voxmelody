@@ -69,7 +69,7 @@ export interface Dialogue {
   paragraphs: number[];
 }
 
-export type ExportFormat = "wav" | "mp3" | "flac";
+export type ExportFormat = "wav" | "mp3" | "flac" | "m4b";
 export type CaptionFormat = "srt" | "vtt";
 export type ExportLoudness = "standard" | "video" | "audiobook";
 export type ExportRange = "whole" | "selection" | "chapter";
@@ -89,7 +89,12 @@ export interface ExportChoices {
   perSpeaker: boolean;
   /** Captions as short phrases timed to their words, where the listening check has heard them. */
   phrases: boolean;
+  /** Prepared for audiobook platforms by Fix: 44.1 kHz with room tone. */
+  roomTone: boolean;
 }
+
+/** What keeps an export from suiting audiobook platforms. */
+export type AudiobookIssue = "format" | "bitrate" | "loudness" | "roomTone";
 
 export type ExportError = "empty" | "outOfDate" | "missing" | "diskFull" | "output" | "request";
 

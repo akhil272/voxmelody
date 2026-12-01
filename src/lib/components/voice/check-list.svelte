@@ -14,7 +14,7 @@
 </script>
 
 {#if listening.flagged.length > 0}
-  <Card class="max-h-80 w-72 shrink-0 gap-3">
+  <Card class="max-h-80 min-h-32 w-72 gap-3">
     <h2 class="text-sm font-semibold">{copy.title(listening.flagged.length)}</h2>
     <ul class="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 [scrollbar-width:thin]">
       {#each listening.flagged as { sentence, number } (sentence.id)}

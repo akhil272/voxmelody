@@ -99,14 +99,31 @@ pub fn fits(needed: u64, computer: Computer) -> bool {
   computer.available_memory >= needed.saturating_add(HEADROOM)
 }
 
+/// The setting in force: on battery, Auto behaves like Light, and so does a manual choice when
+/// the person asked for Light on battery.
+pub fn effective(setting: LoadSetting, light_on_battery: bool, on_battery: bool) -> LoadSetting {
+  if on_battery && (setting == LoadSetting::Auto || light_on_battery) { LoadSetting::Light } else { setting }
+}
+
 /// The plan for the saved setting and this moment.
 pub fn current(app: &tauri::AppHandle) -> Plan {
-  plan(crate::preferences::read(app).load, Computer::now())
+  let preferences = crate::preferences::read(app);
+  let setting = effective(preferences.load, preferences.light_on_battery, crate::power::battery::on_battery());
+  plan(setting, Computer::now())
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn battery_turns_auto_light_and_respects_manual_choices() {
+    assert_eq!(effective(LoadSetting::Auto, false, true), LoadSetting::Light);
+    assert_eq!(effective(LoadSetting::Auto, false, false), LoadSetting::Auto);
+    assert_eq!(effective(LoadSetting::Full, false, true), LoadSetting::Full);
+    assert_eq!(effective(LoadSetting::Full, true, true), LoadSetting::Light);
+    assert_eq!(effective(LoadSetting::Balanced, true, false), LoadSetting::Balanced);
+  }
 
   fn computer(cores: u32, free_gib: u64) -> Computer {
     Computer { physical_cores: cores, available_memory: free_gib * GIB }

@@ -23,6 +23,8 @@ pub enum Format {
   Wav,
   Mp3,
   Flac,
+  /// An audiobook with chapter marks, written by `m4b`.
+  M4b,
 }
 
 impl Format {
@@ -31,6 +33,7 @@ impl Format {
       Self::Wav => "wav",
       Self::Mp3 => "mp3",
       Self::Flac => "flac",
+      Self::M4b => "m4b",
     }
   }
 
@@ -40,6 +43,7 @@ impl Format {
       Self::Wav => "WAV",
       Self::Mp3 => "MP3",
       Self::Flac => "FLAC",
+      Self::M4b => "M4B",
     }
   }
 }
@@ -126,6 +130,8 @@ pub fn write(path: &Path, stereo: Vec<f32>, rate: u32, format: Format, kbps: u32
     Format::Wav => crate::audio::wav::write(path, &stereo, rate)?,
     Format::Flac => std::fs::write(path, flac(&stereo, rate)?)?,
     Format::Mp3 => std::fs::write(path, mp3(stereo, rate, kbps, title)?)?,
+    // A book is written chapter by chapter, never from one buffer.
+    Format::M4b => return Err(ExportError::Request),
   }
   Ok(())
 }
@@ -174,9 +180,31 @@ mod tests {
         Format::Wav => b"RIFF",
         Format::Flac => b"fLaC",
         Format::Mp3 => b"ID3",
+        Format::M4b => unreachable!(),
       };
       assert!(bytes.starts_with(start), "{format:?}");
       assert!(bytes.len() > 4_000, "{format:?} {}", bytes.len());
     }
+  }
+
+  /// Uses the system's AAC encoder, which Windows has; other systems are checked by hand.
+  #[cfg(windows)]
+  #[test]
+  fn writes_an_m4b_with_chapters() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("book.m4b");
+    let mut writer = super::super::m4b::Writer::create(&path, 128).unwrap();
+    let mut chapters = Vec::new();
+    for name in ["One", "Two"] {
+      chapters.push((writer.position_ms(), name.to_string()));
+      let stereo = prepare(&speech(2.0, 44_100), 44_100, Loudness::Audiobook);
+      writer.append(&stereo).unwrap();
+    }
+    assert_eq!(chapters[1].0, 2_000);
+    writer.finish(&chapters, "Book").unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(&bytes[4..12], b"ftypM4B ");
+    assert!(bytes.windows(4).any(|window| window == b"chpl"));
+    assert!(bytes.len() > 20_000, "{}", bytes.len());
   }
 }

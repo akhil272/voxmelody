@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
   import FolderIcon from "@lucide/svelte/icons/folder";
   import TrashIcon from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
@@ -10,6 +11,7 @@
   import { Segmented } from "#lib/components/ui/segmented/index.js";
   import { COPY, DEFAULT_LIBRARY_FILTER, LIBRARY_FILTERS } from "#lib/constants.js";
   import { library } from "#lib/library/store.svelte.js";
+  import { renderProject } from "#lib/projects/api.js";
   import type { LibraryFilter } from "#lib/library/types.js";
   import { filterRecordings } from "#lib/utils.js";
 
@@ -23,6 +25,18 @@
   const chosen = $derived(shown.filter(({ id }) => selected.has(id)).map(({ id }) => id));
   const allChosen = $derived(shown.length > 0 && chosen.length === shown.length);
   const withProjects = $derived(shown.some(({ id, project }) => project && selected.has(id)));
+  /** Voice projects among the chosen recordings, each once. */
+  const chosenProjects = $derived([
+    ...new Set(shown.flatMap(({ id, project }) => (project && selected.has(id) ? [project] : []))),
+  ]);
+  let queued = $state(false);
+
+  /** Queues every chosen project's changed sentences in the background, one after another. */
+  async function renderChosen() {
+    for (const id of chosenProjects) await renderProject(id, false).catch(() => undefined);
+    queued = true;
+    stopSelecting();
+  }
 
   onMount(() => {
     void library.refresh();
@@ -67,12 +81,21 @@
         {/if}
       </div>
     </div>
+    {#if queued && !selecting}
+      <p class="text-sm text-muted-foreground" role="status">{copy.rendering}</p>
+    {/if}
     {#if selecting}
       <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2 pl-4 shadow-xs">
         <span class="flex-1 text-sm font-medium tabular-nums" aria-live="polite">{copy.selected(chosen.length)}</span>
         <Button variant="ghost" onclick={toggleAll} disabled={shown.length === 0}>
           {allChosen ? copy.clearSelection : copy.selectAll}
         </Button>
+        {#if chosenProjects.length > 0}
+          <Button variant="outline" onclick={() => void renderChosen()}>
+            <AudioLinesIcon />
+            {copy.renderProjects(chosenProjects.length)}
+          </Button>
+        {/if}
         <Button variant="destructive" disabled={chosen.length === 0} onclick={() => (confirming = true)}>
           <TrashIcon />
           {copy.deleteSelected(chosen.length)}

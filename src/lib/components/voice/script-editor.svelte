@@ -55,6 +55,8 @@
     flags: number[];
     /** The word being spoken, as a range of the script; null between words. */
     spoken: { from: number; to: number } | null;
+    /** A place to move the caret to and show at the top, such as a chapter picked in the list. */
+    jump?: { at: number; token: number } | null;
     oninput: () => void;
     /** The caret moved: the sentence it is in, and where in the script. */
     oncaret: (id: number | null, offset: number) => void;
@@ -83,6 +85,7 @@
     deliveries,
     flags,
     spoken,
+    jump = null,
     oninput,
     oncaret,
     onselect,
@@ -214,6 +217,13 @@
 
   $effect(() => {
     view?.dispatch({ effects: setSpoken.of(spoken) });
+  });
+
+  $effect(() => {
+    if (!view || !jump) return;
+    const at = Math.min(jump.at, view.state.doc.length);
+    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 16 }) });
+    view.focus();
   });
 
   $effect(() => {

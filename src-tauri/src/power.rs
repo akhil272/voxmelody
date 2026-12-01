@@ -86,3 +86,69 @@ impl KeepAwake {
     }
   }
 }
+
+/// Whether the computer runs on its battery now. Read from the operating system only, and
+/// remembered for a few seconds since every job asks.
+pub mod battery {
+  use std::sync::Mutex;
+  use std::time::{Duration, Instant};
+
+  const FRESH: Duration = Duration::from_secs(10);
+  static LAST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+
+  #[cfg(windows)]
+  fn read() -> bool {
+    #[repr(C)]
+    #[derive(Default)]
+    struct SystemPowerStatus {
+      ac_line_status: u8,
+      battery_flag: u8,
+      battery_life_percent: u8,
+      system_status_flag: u8,
+      battery_life_time: u32,
+      battery_full_life_time: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+      fn GetSystemPowerStatus(status: *mut SystemPowerStatus) -> i32;
+    }
+    const OFFLINE: u8 = 0;
+    const NO_BATTERY: u8 = 128;
+    let mut status = SystemPowerStatus::default();
+    // SAFETY: fills the struct it is given and nothing else.
+    let read = unsafe { GetSystemPowerStatus(&raw mut status) } != 0;
+    read && status.ac_line_status == OFFLINE && status.battery_flag & NO_BATTERY == 0
+  }
+
+  #[cfg(target_os = "macos")]
+  fn read() -> bool {
+    // `pmset` names the power source on its first line.
+    std::process::Command::new("/usr/bin/pmset")
+      .args(["-g", "batt"])
+      .output()
+      .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).contains("'Battery Power'"))
+  }
+
+  #[cfg(not(any(windows, target_os = "macos")))]
+  fn read() -> bool {
+    false
+  }
+
+  pub fn on_battery() -> bool {
+    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((when, value)) = *last
+      && when.elapsed() < FRESH
+    {
+      return value;
+    }
+    let value = read();
+    *last = Some((Instant::now(), value));
+    value
+  }
+}
+
+/// The power source, for the Models page.
+#[tauri::command]
+pub fn on_battery() -> bool {
+  battery::on_battery()
+}

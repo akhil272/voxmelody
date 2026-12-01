@@ -112,28 +112,106 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
 /// it, never louder than the ceiling allows. A take with its own delivery keeps its level, and is
 /// left out of the median so a deliberate Calm never pulls the others down.
 fn match_levels(parts: &mut [Part]) {
-  let speakers: Vec<Option<u32>> = parts.iter().map(|part| part.level.speaker).collect();
-  let medians: std::collections::HashMap<Option<u32>, f64> = speakers
+  let takes: Vec<(Level, Option<f64>, f32)> =
+    parts.iter().map(|part| (part.level, part.loudness, peak(&part.samples))).collect();
+  for (part, gain) in parts.iter_mut().zip(level_gains(&takes)) {
+    if gain != 1.0 {
+      part.samples.iter_mut().for_each(|sample| *sample *= gain);
+    }
+  }
+}
+
+/// Each take's gain, from how its level is matched, its loudness and its peak.
+fn level_gains(takes: &[(Level, Option<f64>, f32)]) -> Vec<f32> {
+  let medians: std::collections::HashMap<Option<u32>, f64> = takes
     .iter()
-    .filter_map(|speaker| {
-      let levels = parts.iter().filter(|part| part.level.speaker == *speaker && !part.level.own);
-      Some((*speaker, median(levels.filter_map(|part| part.loudness).collect())?))
+    .filter_map(|(level, _, _)| {
+      let levels = takes.iter().filter(|(other, _, _)| other.speaker == level.speaker && !other.own);
+      Some((level.speaker, median(levels.filter_map(|(_, loudness, _)| *loudness).collect())?))
     })
     .collect();
-  for part in parts {
-    let Some(target) = medians.get(&part.level.speaker).copied() else { continue };
-    if part.level.own {
-      continue;
-    }
-    let Some(level) = part.loudness else { continue };
-    if (level - target).abs() <= LEVEL_TOLERANCE_LU {
-      continue;
-    }
-    let wanted = from_db((target - level) as f32);
-    let headroom = (CEILING / peak(&part.samples).max(f32::MIN_POSITIVE)).max(1.0);
-    let gain = if wanted > 1.0 { wanted.min(headroom) } else { wanted };
-    part.samples.iter_mut().for_each(|sample| *sample *= gain);
+  takes
+    .iter()
+    .map(|(level, loudness, loudest)| {
+      let (Some(target), Some(loudness)) = (medians.get(&level.speaker).copied(), *loudness) else { return 1.0 };
+      if level.own || (loudness - target).abs() <= LEVEL_TOLERANCE_LU {
+        return 1.0;
+      }
+      let wanted = from_db((target - loudness) as f32);
+      let headroom = (CEILING / loudest.max(f32::MIN_POSITIVE)).max(1.0);
+      if wanted > 1.0 { wanted.min(headroom) } else { wanted }
+    })
+    .collect()
+}
+
+/// A take measured for the streaming join.
+struct Measured {
+  id: u64,
+  path: PathBuf,
+  start: Start,
+  pause_after: f32,
+}
+
+/// Joins takes straight into a mono file with only one take in memory at a time: the same audio
+/// as `join_levelled`, for projects as long as a book. Returns the rate, frames written and spans.
+pub fn join_to_file(
+  pieces: Vec<Piece>,
+  pause: f32,
+  levels: &std::collections::HashMap<u64, Level>,
+  output: &std::path::Path,
+) -> Result<(u32, u64, Vec<Span>), VoiceError> {
+  // First pass: each take's rate, loudness and peak.
+  let mut measured = Vec::with_capacity(pieces.len());
+  let mut takes = Vec::with_capacity(pieces.len());
+  let mut rate = 0;
+  for (id, path, start, pause_after) in pieces {
+    let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
+    let level = levels.get(&id).copied().unwrap_or_default();
+    takes.push((level, loudness::measure(&audio.samples, audio.rate), peak(&audio.samples)));
+    rate = rate.max(audio.rate);
+    measured.push(Measured { id, path, start, pause_after });
   }
+  let gains = level_gains(&takes);
+  let rate = if rate == 0 { 24_000 } else { rate };
+  let frames = |seconds: f32| crate::audio::frames(seconds.max(0.0), rate);
+  let ms = |length: u64| length * 1000 / u64::from(rate);
+  let mut writer = wav::MonoWriter::create(output, rate).map_err(|_| VoiceError::Output)?;
+  let mut written = 0u64;
+  // The last take waits unwritten, so a shorter pause can still trim its trailing silence.
+  let mut pending: Vec<f32> = Vec::new();
+  let mut spans: Vec<Span> = Vec::new();
+  let mut after = 0.0f32;
+  for (index, (take, gain)) in measured.into_iter().zip(gains).enumerate() {
+    if index > 0 {
+      let base = match take.start {
+        Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
+        Start::Paragraph => PARAGRAPH_GAP * pause,
+        Start::Turn => TURN_GAP * pause,
+      };
+      let gap = base + after;
+      if gap < 0.0 {
+        let trim = trailing_silence(&pending, frames(-gap));
+        pending.truncate(pending.len() - trim);
+        if let Some(last) = spans.last_mut() {
+          last.end_ms = last.end_ms.min(ms(written + pending.len() as u64));
+        }
+      }
+      writer.append(&pending).map_err(|_| VoiceError::Output)?;
+      written += pending.len() as u64;
+      if gap > 0.0 {
+        writer.silence(frames(gap)).map_err(|_| VoiceError::Output)?;
+        written += frames(gap) as u64;
+      }
+    }
+    let audio = wav::read(&take.path).map_err(|_| VoiceError::Output)?;
+    let stereo = resample::convert(audio.samples, audio.rate, rate);
+    pending = stereo.iter().step_by(CHANNELS).map(|sample| sample * gain).collect();
+    spans.push(Span { id: take.id, start_ms: ms(written), end_ms: ms(written + pending.len() as u64) });
+    after = take.pause_after;
+  }
+  writer.append(&pending).map_err(|_| VoiceError::Output)?;
+  let total = writer.finish().map_err(|_| VoiceError::Output)?;
+  Ok((rate, total, spans))
 }
 
 /// Reads and measures takes, then joins them. Blocking: run it off the async runtime.
@@ -415,9 +493,10 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let work = {
     let output = output.clone();
     move || -> Result<(u64, Vec<f32>, Vec<Span>), VoiceError> {
-      let (mono, rate, spans) = join_levelled(sounding, pause, &levels)?;
-      wav::write_mono(&output, &mono, rate).map_err(|_| VoiceError::Output)?;
-      Ok((mono.len() as u64 * 1000 / u64::from(rate), wav::peaks(&mono, WAVEFORM_BARS), spans))
+      // Streams to the file, so a book-length project never sits in memory whole.
+      let (rate, frames, spans) = join_to_file(sounding, pause, &levels, &output)?;
+      let peaks = wav::file_peaks(&output, frames, WAVEFORM_BARS).map_err(|_| VoiceError::Output)?;
+      Ok((frames * 1000 / u64::from(rate), peaks, spans))
     }
   };
   let (duration_ms, peaks, spans) = tauri::async_runtime::spawn_blocking(work).await.map_err(|_| VoiceError::Engine)??;
@@ -452,6 +531,42 @@ mod tests {
     let frames = crate::audio::frames(seconds, rate);
     let start = Start::of(paragraph, false);
     Part { id, samples: vec![0.5; frames * CHANNELS], rate, start, pause_after, loudness: None, level: Level::default() }
+  }
+
+  #[test]
+  fn streaming_join_matches_the_join_in_memory() {
+    let dir = tempfile::tempdir().unwrap();
+    let rate = 24_000;
+    let tone = |amplitude: f32, seconds: f32, rate: u32| -> Vec<f32> {
+      (0..crate::audio::frames(seconds, rate))
+        .flat_map(|index| [amplitude * (index as f32 * 220.0 * std::f32::consts::TAU / rate as f32).sin(); CHANNELS])
+        .collect()
+    };
+    let mut pieces = Vec::new();
+    for (index, (amplitude, seconds, take_rate, paragraph, after)) in
+      [(0.2, 1.0, rate, false, 0.0), (0.05, 0.7, 22_050, true, -0.2), (0.21, 1.2, rate, false, 0.3), (0.2, 0.5, rate, true, 0.0)]
+        .into_iter()
+        .enumerate()
+    {
+      let path = dir.path().join(format!("{index}.wav"));
+      let mut samples = tone(amplitude, seconds, take_rate);
+      // Trailing silence, which a shorter pause trims.
+      samples.extend(vec![0.0; crate::audio::frames(0.3, take_rate) * CHANNELS]);
+      wav::write(&path, &samples, take_rate).unwrap();
+      pieces.push((index as u64, path, Start::of(paragraph, false), after));
+    }
+    let levels = std::collections::HashMap::new();
+    let (memory, memory_rate, memory_spans) = join_levelled(pieces.clone(), 1.2, &levels).unwrap();
+    let output = dir.path().join("joined.wav");
+    let (streamed_rate, frames, streamed_spans) = join_to_file(pieces, 1.2, &levels, &output).unwrap();
+    assert_eq!((streamed_rate, frames as usize), (memory_rate, memory.len()));
+    assert_eq!(streamed_spans, memory_spans);
+    let written = wav::read(&output).unwrap().samples;
+    let close = written.iter().step_by(CHANNELS).zip(&memory).all(|(a, b)| (a - b.clamp(-1.0, 1.0)).abs() < 1e-3);
+    assert!(close);
+    let peaks = wav::file_peaks(&output, frames, 16).unwrap();
+    assert_eq!(peaks.len(), 16);
+    assert!(peaks.iter().all(|peak| *peak <= 0.25));
   }
 
   #[test]
@@ -553,5 +668,31 @@ mod tests {
     assert!((seconds - 2.0).abs() < 0.01, "{seconds}");
     assert!(join(Vec::new(), 1.0).0.is_empty());
     assert_eq!(shrink(&[0.1, 0.5, 0.2, 0.9], 2), [0.5, 0.9]);
+  }
+}
+
+#[cfg(test)]
+mod long {
+  use super::*;
+
+  /// An hour of takes joined straight to a file; run by hand to time it.
+  #[test]
+  #[ignore]
+  fn joins_an_hour() {
+    let dir = tempfile::tempdir().unwrap();
+    let rate = 24_000;
+    let samples: Vec<f32> =
+      (0..rate as usize * 10).flat_map(|index| [0.2 * (index as f32 * 0.05).sin(); CHANNELS]).collect();
+    let mut pieces = Vec::new();
+    for index in 0..360u64 {
+      let path = dir.path().join(format!("{index}.wav"));
+      wav::write(&path, &samples, rate).unwrap();
+      pieces.push((index, path, Start::Sentence, 0.0));
+    }
+    let started = std::time::Instant::now();
+    let output = dir.path().join("joined.wav");
+    let (_, frames, spans) = join_to_file(pieces, 1.0, &std::collections::HashMap::new(), &output).unwrap();
+    let peaks = wav::file_peaks(&output, frames, WAVEFORM_BARS).unwrap();
+    println!("hour joined in {:?}, {} spans, {} peaks, {} MB", started.elapsed(), spans.len(), peaks.len(), std::fs::metadata(&output).unwrap().len() / 1_000_000);
   }
 }

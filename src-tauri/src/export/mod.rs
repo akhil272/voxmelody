@@ -1,9 +1,11 @@
 //! Writes a project as WAV, MP3 or FLAC at a chosen loudness, with captions timed to its sentences.
 
+pub mod audiobook;
 pub mod captions;
 pub mod commands;
 pub mod encode;
 pub mod error;
+pub mod m4b;
 
 use serde::{Deserialize, Serialize};
 
@@ -43,4 +45,7 @@ pub struct ExportChoices {
   /// Captions as short phrases timed to their words, where the listening check has heard them.
   #[serde(default)]
   pub phrases: bool,
+  /// Prepared for audiobook platforms by Fix: 44.1 kHz with room tone.
+  #[serde(default)]
+  pub room_tone: bool,
 }
