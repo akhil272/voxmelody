@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AlertDialog } from "#lib/components/ui/alert-dialog/index.js";
+  import ConditionsDialog from "#lib/components/models/conditions-dialog.svelte";
   import ModelDetails from "#lib/components/models/model-details.svelte";
   import FavouriteButton from "#lib/components/models/favourite-button.svelte";
   import { Badge } from "#lib/components/ui/badge/index.js";
@@ -17,6 +18,8 @@
   let { model: entry, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
 
   let confirming = $state(false);
+  /** The licence conditions shown before a model that has them downloads. */
+  let accepting = $state(false);
   let picked = $state<string | null>(null);
 
   const copy = COPY.models;
@@ -89,7 +92,11 @@
   {#if pack && started}
     <Progress value={toPercent(pack.downloadedBytes, pack.totalBytes)} label={model.name} tone={ui.tone} />
   {/if}
-  {#if model.restricted}<p class="text-sm text-warning">{copy.restricted}</p>{/if}
+  {#if model.conditions}
+    <p class="text-sm text-warning">{copy.conditions.label}</p>
+  {:else if model.restricted}
+    <p class="text-sm text-warning">{copy.restricted}</p>
+  {/if}
   {#if pack?.error}
     <p role="alert" class="text-sm text-destructive">{copy.errors[pack.error]}</p>
   {:else if report && showFit}
@@ -122,7 +129,7 @@
           variant={ui.button}
           disabled={!pack || moving || blocked}
           aria-describedby={blocked ? fitId : undefined}
-          onclick={() => models.download(id)}
+          onclick={() => (model.conditions && pack?.state === "available" ? (accepting = true) : models.download(id))}
         >
           {pack?.error ? copy.retry : pack?.state === "paused" ? copy.resume : copy.download}
         </Button>
@@ -142,3 +149,5 @@
     void models.remove(id);
   }}
 />
+
+<ConditionsDialog {model} bind:open={accepting} />

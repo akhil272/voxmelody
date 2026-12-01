@@ -3,6 +3,12 @@ import type { ModelFilter, ModelInfo, ModelSort } from "#lib/models/types.js";
 import { modelName } from "./families.js";
 import type { MusicMode } from "#lib/music/types.js";
 
+/** Pocket TTS and IndexTTS2 speak in the voices made in My Voices. */
+export function speaksRecordedVoices(model: ModelInfo) {
+  const family = model.voice?.family;
+  return family === "pocket" || family === "index_tts2";
+}
+
 function compare(sort: ModelSort, sizeOf: (id: string) => number) {
   return (a: ModelInfo, b: ModelInfo) => {
     if (sort === "newest") return b.released.localeCompare(a.released);

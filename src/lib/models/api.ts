@@ -49,3 +49,8 @@ export function onLocation(handler: (status: LocationStatus) => void) {
 export function onPackStatus(handler: (status: PackStatus) => void) {
   return listen<PackStatus>("models://status", (event) => handler(event.payload));
 }
+
+/** Records that the licence conditions of a model were accepted in the version shown. */
+export function acceptLicence(id: string, version: string) {
+  return invoke<void>("accept_licence", { id, version });
+}

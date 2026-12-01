@@ -17,6 +17,8 @@
     setPlaying,
     setWords,
     setRanges,
+    deliveriesField,
+    setDeliveries,
     setSpeakers,
     setStates,
     speakerGutter,
@@ -43,6 +45,8 @@
     playing: number | null;
     /** Speaker tags for sentences that start a paragraph; empty for a single voice. */
     speakers: Record<number, SpeakerTag>;
+    /** Each sentence with its own delivery, as its label. */
+    deliveries: Record<number, string>;
     oninput: () => void;
     /** The caret moved into another sentence. */
     oncaret: (id: number | null) => void;
@@ -68,6 +72,7 @@
     words,
     playing,
     speakers,
+    deliveries,
     oninput,
     oncaret,
     onselect,
@@ -126,8 +131,9 @@
         countsField,
         playingField,
         speakersField,
+        deliveriesField,
         speakerGutter(COPY.voice.speakers.tag, onspeaker),
-        sentenceGutter(copy, onplay, ontakes),
+        sentenceGutter({ ...copy, delivery: COPY.voice.delivery.mark }, onplay, ontakes),
         wordMarks(COPY.voice.words.saidAs),
         editorTheme,
         EditorView.updateListener.of((update) => {
@@ -159,7 +165,7 @@
     loaded = text;
     view.setState(create(text));
     view.dispatch({
-      effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words), setSpeakers.of(speakers)],
+      effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words), setSpeakers.of(speakers), setDeliveries.of(deliveries)],
     });
   });
 
@@ -181,6 +187,10 @@
 
   $effect(() => {
     view?.dispatch({ effects: setSpeakers.of(speakers) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setDeliveries.of(deliveries) });
   });
 
   $effect(() => {

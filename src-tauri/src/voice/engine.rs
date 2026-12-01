@@ -11,8 +11,10 @@ use super::error::VoiceError;
 use crate::audio::{CHANNELS, wav};
 use crate::load::{Plan, Priority};
 
-/// The family that runs in the audio engine rather than the voice engine.
-const AUDIO_CPP_FAMILY: &str = "zonos3";
+/// Families that run in the audio engine rather than the voice engine.
+const AUDIO_CPP_FAMILIES: [&str; 3] = ["zonos3", "qwen3_tts", "index_tts2"];
+/// The family whose pace the audio engine can set.
+const ZONOS3: &str = "zonos3";
 /// ZONOS3's own pace, measured at about 17.6 UTF-8 bytes per second of speech.
 const NATURAL_RATE: f32 = 17.6;
 const WAVEFORM_BARS: usize = 160;
@@ -31,13 +33,33 @@ pub struct Request<'a> {
   pub steps: u32,
   /// A recording of the voice to speak in, for cloned voices.
   pub reference: Option<&'a Path>,
-  /// A preset voice's speaker embedding, for the audio engine.
+  /// A preset voice's speaker embedding, or a built-in voice's name, for the audio engine.
   #[serde(skip)]
   pub embedding: Option<&'a str>,
+  /// How the sentence is said, for expressive voices.
+  #[serde(skip)]
+  pub expression: Option<&'a Expression>,
+  /// Graphics memory the model needs; zero keeps it on the processor.
+  #[serde(skip)]
+  pub graphics_memory: u64,
+  /// The person chose not to use the graphics card.
+  #[serde(skip)]
+  pub cpu_only: bool,
   pub output: &'a Path,
 }
 
-/// A speech request for the audio engine, which exits after it.
+/// A delivery as an expressive model takes it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Expression {
+  /// A written instruction, for Qwen3-TTS.
+  pub instruct: Option<String>,
+  /// Eight emotion strengths, for IndexTTS2.
+  pub emotion: Option<String>,
+  /// How strongly the emotion is applied, 0 to 1.
+  pub intensity: f32,
+}
+
+/// A speech request for the audio engine, which keeps the model loaded for the next one.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AudioCppRequest<'a> {
@@ -51,6 +73,25 @@ struct AudioCppRequest<'a> {
   threads: u32,
   models: &'a Path,
   output: &'a Path,
+  /// Raw mono float samples of the voice to copy, and their rate.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  reference: Option<&'a Path>,
+  reference_rate: u32,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  instruct: Option<&'a str>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  emotion: Option<&'a str>,
+  intensity: f32,
+  graphics_memory: u64,
+  cpu_only: bool,
+}
+
+/// The audio engine between sentences, with its model loaded.
+struct AudioProcess {
+  child: Child,
+  stdin: ChildStdin,
+  stdout: Lines<BufReader<ChildStdout>>,
+  priority: Priority,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,6 +129,7 @@ struct Process {
 #[derive(Default)]
 struct Slot {
   process: Option<Process>,
+  audio: Option<AudioProcess>,
   /// Counts uses so an old idle timer never stops a newer session.
   uses: u64,
 }
@@ -149,16 +191,18 @@ impl VoiceEngine {
       _ = cancelled.changed() => return Err(VoiceError::Cancelled),
     };
     let dir = locate.await?;
-    if request.family == AUDIO_CPP_FAMILY {
-      // Its own process for each job, so the voice engine stays loaded for other models.
-      return tokio::select! {
-        result = self.run_audio_cpp(&dir, request, plan, &on_progress) => result,
+    let audio = AUDIO_CPP_FAMILIES.contains(&request.family);
+    let result = if audio {
+      // Its own process, so the voice engine stays loaded for other models.
+      tokio::select! {
+        result = self.run_audio_cpp(&mut slot, &dir, request, plan, &on_progress) => result,
         _ = cancelled.changed() => Err(VoiceError::Cancelled),
-      };
-    }
-    let result = tokio::select! {
-      result = self.run(&mut slot, &dir, request, plan.priority, &on_progress) => result,
-      _ = cancelled.changed() => Err(VoiceError::Cancelled),
+      }
+    } else {
+      tokio::select! {
+        result = self.run(&mut slot, &dir, request, plan.priority, &on_progress) => result,
+        _ = cancelled.changed() => Err(VoiceError::Cancelled),
+      }
     };
     slot.uses += 1;
     if matches!(result, Err(VoiceError::Cancelled | VoiceError::Engine)) {
@@ -205,66 +249,87 @@ impl VoiceEngine {
 
   async fn run_audio_cpp(
     &self,
+    slot: &mut Slot,
     dir: &Path,
     request: &Request<'_>,
     plan: Plan,
     on_progress: &impl Fn(f32),
   ) -> Result<Speech, VoiceError> {
-    let voice = request.embedding.ok_or(VoiceError::Request)?;
     let raw = request.output.with_extension("raw");
+    let reference_raw = request.output.with_extension("ref");
+    let reference_rate = match request.reference {
+      Some(path) => write_reference(path, &reference_raw).await?,
+      None => 0,
+    };
+    let expression = request.expression.cloned().unwrap_or_default();
+    let voice = request.embedding.unwrap_or_default();
     let command = AudioCppRequest {
       op: "speak",
       family: request.family,
       file: request.model,
       text: request.text,
       voice,
-      speaking_rate: speaking_rate(request.speed),
+      speaking_rate: if request.family == ZONOS3 { speaking_rate(request.speed) } else { 0.0 },
       threads: request.threads,
       models: dir,
       output: &raw,
+      reference: request.reference.map(|_| reference_raw.as_path()),
+      reference_rate,
+      instruct: expression.instruct.as_deref(),
+      emotion: expression.emotion.as_deref(),
+      intensity: expression.intensity,
+      graphics_memory: request.graphics_memory,
+      cpu_only: request.graphics_memory == 0 || request.cpu_only,
     };
-    let result = self.audio_cpp_process(&command, plan.priority, on_progress).await;
+    let result = self.audio_cpp_request(slot, &command, plan.priority, on_progress).await;
     let result = match result {
       Ok(rate) => finish_raw(&raw, request.output, rate).await,
       Err(error) => Err(error),
     };
     let _ = tokio::fs::remove_file(&raw).await;
+    let _ = tokio::fs::remove_file(&reference_raw).await;
     result
   }
 
-  /// Runs the audio engine and returns the sample rate of the raw audio it wrote.
-  async fn audio_cpp_process(
+  /// Sends one request to the audio engine, starting it if needed, and returns the sample rate of
+  /// the raw audio it wrote. The engine keeps its model loaded for the next sentence.
+  async fn audio_cpp_request(
     &self,
+    slot: &mut Slot,
     command: &AudioCppRequest<'_>,
     priority: Priority,
     on_progress: &impl Fn(f32),
   ) -> Result<u32, VoiceError> {
-    // `kill_on_drop` stops the engine when the job is cancelled.
-    let mut child = crate::engine::command(&self.audio, priority).kill_on_drop(true).spawn()?;
-    // Held open for the whole job; the engine exits when it closes.
-    let mut stdin = child.stdin.take().ok_or(VoiceError::Engine)?;
-    let stdout = child.stdout.take().ok_or(VoiceError::Engine)?;
+    let running = match &mut slot.audio {
+      Some(process) => process.priority == priority && process.child.try_wait()?.is_none(),
+      None => false,
+    };
+    if !running {
+      stop_audio(slot).await;
+      // `kill_on_drop` stops the engine when the job is cancelled.
+      let mut child = crate::engine::command(&self.audio, priority).kill_on_drop(true).spawn()?;
+      let stdin = child.stdin.take().ok_or(VoiceError::Engine)?;
+      let stdout = child.stdout.take().ok_or(VoiceError::Engine)?;
+      slot.audio = Some(AudioProcess { child, stdin, stdout: BufReader::new(stdout).lines(), priority });
+    }
+    let process = slot.audio.as_mut().ok_or(VoiceError::Engine)?;
     let mut line = serde_json::to_vec(command).map_err(|_| VoiceError::Request)?;
     line.push(b'\n');
-    stdin.write_all(&line).await?;
-    stdin.flush().await?;
-    let mut events = BufReader::new(stdout).lines();
+    process.stdin.write_all(&line).await?;
+    process.stdin.flush().await?;
     on_progress(0.0);
-    let result = loop {
-      let Some(line) = events.next_line().await? else {
+    loop {
+      let Some(line) = process.stdout.next_line().await? else {
         log::warn!("audio engine stopped unexpectedly");
-        break Err(VoiceError::Engine);
+        return Err(VoiceError::Engine);
       };
       match serde_json::from_str(&line) {
         Ok(AudioCppEvent::Progress { value }) => on_progress(value),
-        Ok(AudioCppEvent::Done { rate }) => break Ok(rate),
-        Ok(AudioCppEvent::Error { code }) => break Err(audio_cpp_error(&code)),
+        Ok(AudioCppEvent::Done { rate }) => return Ok(rate),
+        Ok(AudioCppEvent::Error { code }) => return Err(audio_cpp_error(&code)),
         Ok(AudioCppEvent::Device) | Err(_) => {}
       }
-    };
-    let _ = child.kill().await;
-    drop(stdin);
-    result
+    }
   }
 
   fn spawn(&self, dir: &Path, priority: Priority) -> Result<Process, VoiceError> {
@@ -321,6 +386,31 @@ async fn stop(slot: &mut Slot) {
   if let Some(mut process) = slot.process.take() {
     let _ = process.child.kill().await;
   }
+  stop_audio(slot).await;
+}
+
+async fn stop_audio(slot: &mut Slot) {
+  if let Some(mut process) = slot.audio.take() {
+    let _ = process.child.kill().await;
+  }
+}
+
+/// The longest part of a recording an expressive model copies a voice from; longer ones only
+/// cost graphics memory.
+const REFERENCE_SECONDS: f32 = 12.0;
+
+/// Writes the opening of a voice recording as raw mono floats and returns their rate.
+async fn write_reference(source: &Path, target: &Path) -> Result<u32, VoiceError> {
+  let (source, target) = (source.to_path_buf(), target.to_path_buf());
+  let work = move || -> Result<u32, VoiceError> {
+    let audio = wav::read(&source).map_err(|_| VoiceError::Reference)?;
+    let limit = crate::audio::frames(REFERENCE_SECONDS, audio.rate);
+    let bytes: Vec<u8> =
+      audio.samples.iter().step_by(CHANNELS).take(limit).flat_map(|sample| sample.to_le_bytes()).collect();
+    std::fs::write(&target, bytes).map_err(|_| VoiceError::Output)?;
+    Ok(audio.rate)
+  };
+  tauri::async_runtime::spawn_blocking(work).await.map_err(|_| VoiceError::Engine)?
 }
 
 #[cfg(test)]

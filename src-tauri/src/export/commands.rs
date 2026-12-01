@@ -11,7 +11,7 @@ use super::encode;
 use super::error::ExportError;
 use super::{ExportChoices, Range};
 use crate::library::names;
-use crate::projects::render::{Piece, Start, join_files};
+use crate::projects::render::{Level, Piece, Start, join_levelled};
 use crate::audio::CHANNELS;
 use crate::projects::speakers::Speaker;
 use crate::projects::store::{Project, Projects, Span};
@@ -25,6 +25,8 @@ pub struct Section {
   pub texts: HashMap<u64, String>,
   /// Who says each sentence, by speaker id, once a project has speakers.
   pub speakers: HashMap<u64, u32>,
+  /// How each sentence's level is matched.
+  pub levels: HashMap<u64, Level>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,7 +87,8 @@ pub fn sections(projects: &Projects, project: &Project, choices: &ExportChoices,
   groups(project, choices, selected)
     .into_iter()
     .map(|(name, indexes)| {
-      let mut section = Section { name, pieces: Vec::new(), texts: HashMap::new(), speakers: HashMap::new() };
+      let levels = project.levels();
+      let mut section = Section { name, pieces: Vec::new(), texts: HashMap::new(), speakers: HashMap::new(), levels };
       let speakers = &mut section.speakers;
       for index in indexes {
         let sentence = &project.sentences[index];
@@ -157,7 +160,7 @@ fn write_section(
   speakers: &[Speaker],
   per_speaker: bool,
 ) -> Result<(PathBuf, usize), ExportError> {
-  let (mono, rate, spans) = join_files(section.pieces, pause).map_err(|_| ExportError::Missing)?;
+  let (mono, rate, spans) = join_levelled(section.pieces, pause, &section.levels).map_err(|_| ExportError::Missing)?;
   let stereo = encode::prepare(&mono, rate, choices.loudness);
   drop(mono);
   let names: HashMap<u32, &str> = speakers.iter().map(|speaker| (speaker.id, speaker.name.as_str())).collect();
@@ -290,7 +293,7 @@ mod tests {
   fn project() -> (tempfile::TempDir, Projects, Project) {
     let dir = tempfile::tempdir().unwrap();
     let projects = Projects::new(dir.path().join("projects"), dir.path().to_path_buf()).unwrap();
-    let voice = Settings { model: "kokoro".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0 };
+    let voice = Settings { model: "kokoro".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0, delivery: None };
     let script = "Opening words.\n\nChapter One\n\nFirst. Second.\n\nChapter Two\n\nThird.";
     let mut project = projects.create(script, voice).unwrap();
     project.chapters = vec!["Chapter One".into(), "Chapter Two".into()];

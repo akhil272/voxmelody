@@ -52,7 +52,21 @@ pub async fn download_pack(
     finished += file.size;
     on_progress(finished);
   }
+  if let Some(text) = licence_text(&pack.id) {
+    fs::write(root.join(&pack.id).join(LICENCE_FILE), text).await?;
+  }
   Ok(())
+}
+
+const LICENCE_FILE: &str = "LICENSE";
+
+/// The licence that travels with a model whose download repository does not carry it, from its
+/// pinned commit.
+fn licence_text(id: &str) -> Option<&'static str> {
+  match id {
+    "indextts2" => Some(include_str!("../../licences/indextts2-LICENSE.txt")),
+    _ => None,
+  }
 }
 
 async fn download_file(

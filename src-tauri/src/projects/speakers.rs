@@ -214,6 +214,18 @@ impl Project {
     true
   }
 
+  /// How each sentence's level is matched when the takes are joined.
+  pub fn levels(&self) -> std::collections::HashMap<u64, crate::projects::render::Level> {
+    self
+      .sentences
+      .iter()
+      .map(|sentence| {
+        let own = self.settings_of(sentence).delivery.is_some();
+        (sentence.id, crate::projects::render::Level { speaker: sentence.speaker, own })
+      })
+      .collect()
+  }
+
   /// Sentences that start a turn: a paragraph whose speaker differs from the one before.
   pub fn turns(&self) -> Vec<u64> {
     turns(self.sentences.iter().map(|sentence| (sentence.id, sentence.paragraph, sentence.speaker)))
@@ -241,7 +253,7 @@ mod tests {
   fn project(script: &str) -> (tempfile::TempDir, Project) {
     let dir = tempfile::tempdir().unwrap();
     let projects = Projects::new(dir.path().join("projects"), dir.path().to_path_buf()).unwrap();
-    let voice = Settings { model: "kokoro".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0 };
+    let voice = Settings { model: "kokoro".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0, delivery: None };
     let project = projects.create(script, voice).unwrap();
     (dir, project)
   }

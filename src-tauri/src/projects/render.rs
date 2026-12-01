@@ -75,6 +75,14 @@ impl Start {
 /// A take to join: its sentence, file, what it starts, and its pause after.
 pub type Piece = (u64, PathBuf, Start, f32);
 
+/// How a take's level is matched: against which speaker's takes, and whether it is left as it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Level {
+  pub speaker: Option<u32>,
+  /// Said with a delivery on purpose, such as Excited or Calm, so its level is its own.
+  pub own: bool,
+}
+
 /// One sentence's audio, ready to join.
 pub struct Part {
   pub id: u64,
@@ -86,6 +94,7 @@ pub struct Part {
   pub pause_after: f32,
   /// In LUFS; none for a clip too short to measure.
   pub loudness: Option<f64>,
+  pub level: Level,
 }
 
 /// The middle of the measured loudnesses.
@@ -99,11 +108,23 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
   }
 }
 
-/// Takes rendered apart can differ in level; those far from the median are brought to it,
-/// never louder than the ceiling allows.
+/// Takes rendered apart can differ in level; those far from their speaker's median are brought to
+/// it, never louder than the ceiling allows. A take with its own delivery keeps its level, and is
+/// left out of the median so a deliberate Calm never pulls the others down.
 fn match_levels(parts: &mut [Part]) {
-  let Some(target) = median(parts.iter().filter_map(|part| part.loudness).collect()) else { return };
+  let speakers: Vec<Option<u32>> = parts.iter().map(|part| part.level.speaker).collect();
+  let medians: std::collections::HashMap<Option<u32>, f64> = speakers
+    .iter()
+    .filter_map(|speaker| {
+      let levels = parts.iter().filter(|part| part.level.speaker == *speaker && !part.level.own);
+      Some((*speaker, median(levels.filter_map(|part| part.loudness).collect())?))
+    })
+    .collect();
   for part in parts {
+    let Some(target) = medians.get(&part.level.speaker).copied() else { continue };
+    if part.level.own {
+      continue;
+    }
     let Some(level) = part.loudness else { continue };
     if (level - target).abs() <= LEVEL_TOLERANCE_LU {
       continue;
@@ -117,11 +138,21 @@ fn match_levels(parts: &mut [Part]) {
 
 /// Reads and measures takes, then joins them. Blocking: run it off the async runtime.
 pub fn join_files(pieces: Vec<Piece>, pause: f32) -> Result<(Vec<f32>, u32, Vec<Span>), VoiceError> {
+  join_levelled(pieces, pause, &std::collections::HashMap::new())
+}
+
+/// The same, with how each sentence's level is matched.
+pub fn join_levelled(
+  pieces: Vec<Piece>,
+  pause: f32,
+  levels: &std::collections::HashMap<u64, Level>,
+) -> Result<(Vec<f32>, u32, Vec<Span>), VoiceError> {
   let mut parts = Vec::new();
   for (id, path, start, pause_after) in pieces {
     let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
     let loudness = loudness::measure(&audio.samples, audio.rate);
-    parts.push(Part { id, samples: audio.samples, rate: audio.rate, start, pause_after, loudness });
+    let level = levels.get(&id).copied().unwrap_or_default();
+    parts.push(Part { id, samples: audio.samples, rate: audio.rate, start, pause_after, loudness, level });
   }
   Ok(join(parts, pause))
 }
@@ -309,7 +340,15 @@ async fn render_sentence(app: &AppHandle, project: &str, take: &Fresh<'_>, repor
   let partial = path.with_extension("part");
   let voice = take.voice;
   let voicing =
-    Voicing { model: &voice.model, voice: &voice.voice, speed: voice.speed, pause: 1.0, threads: 0, steps: voice.steps };
+    Voicing {
+      model: &voice.model,
+      voice: &voice.voice,
+      speed: voice.speed,
+      pause: 1.0,
+      threads: 0,
+      steps: voice.steps,
+      delivery: voice.delivery.as_ref(),
+    };
   let info = TakeInfo {
     created_ms: now_ms(),
     base: if take.base == take.key { String::new() } else { take.base.to_string() },
@@ -370,10 +409,11 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   }
   let (output_id, output) = app.state::<Takes>().reserve();
   let pause = project.voice.pause;
+  let levels = project.levels();
   let work = {
     let output = output.clone();
     move || -> Result<(u64, Vec<f32>, Vec<Span>), VoiceError> {
-      let (mono, rate, spans) = join_files(sounding, pause)?;
+      let (mono, rate, spans) = join_levelled(sounding, pause, &levels)?;
       wav::write_mono(&output, &mono, rate).map_err(|_| VoiceError::Output)?;
       Ok((mono.len() as u64 * 1000 / u64::from(rate), wav::peaks(&mono, WAVEFORM_BARS), spans))
     }
@@ -409,7 +449,7 @@ mod tests {
   fn part(id: u64, seconds: f32, rate: u32, paragraph: bool, pause_after: f32) -> Part {
     let frames = crate::audio::frames(seconds, rate);
     let start = Start::of(paragraph, false);
-    Part { id, samples: vec![0.5; frames * CHANNELS], rate, start, pause_after, loudness: None }
+    Part { id, samples: vec![0.5; frames * CHANNELS], rate, start, pause_after, loudness: None, level: Level::default() }
   }
 
   #[test]
@@ -429,7 +469,7 @@ mod tests {
       .map(|(index, amplitude)| {
         let samples = tone(amplitude);
         let loudness = loudness::measure(&samples, rate);
-        Part { id: index as u64, samples, rate, start: Start::Sentence, pause_after: 0.0, loudness }
+        Part { id: index as u64, samples, rate, start: Start::Sentence, pause_after: 0.0, loudness, level: Level::default() }
       })
       .collect();
     let before = parts[3].samples.clone();
@@ -439,6 +479,33 @@ mod tests {
     assert!((levels[2] - levels[0]).abs() < 1.0, "{levels:?}");
     assert_eq!(parts[3].samples, before);
     assert_eq!(median(vec![3.0, 1.0, 2.0]), Some(2.0));
+    // A deliberately quiet take keeps its level, and so does each speaker's own median.
+    let mut quiet: Vec<Part> = [0.2, 0.2, 0.05]
+      .into_iter()
+      .enumerate()
+      .map(|(index, amplitude)| {
+        let samples = tone(amplitude);
+        let loudness = loudness::measure(&samples, rate);
+        let level = Level { speaker: Some(1), own: index == 2 };
+        Part { id: index as u64, samples, rate, start: Start::Sentence, pause_after: 0.0, loudness, level }
+      })
+      .collect();
+    let kept = quiet[2].samples.clone();
+    match_levels(&mut quiet);
+    assert_eq!(quiet[2].samples, kept);
+    let mut speakers: Vec<Part> = [(0.2, 1), (0.05, 2), (0.05, 2)]
+      .into_iter()
+      .enumerate()
+      .map(|(index, (amplitude, speaker))| {
+        let samples = tone(amplitude);
+        let loudness = loudness::measure(&samples, rate);
+        let level = Level { speaker: Some(speaker), own: false };
+        Part { id: index as u64, samples, rate, start: Start::Sentence, pause_after: 0.0, loudness, level }
+      })
+      .collect();
+    let second = speakers[1].samples.clone();
+    match_levels(&mut speakers);
+    assert_eq!(speakers[1].samples, second);
     assert_eq!(median(Vec::new()), None);
   }
 

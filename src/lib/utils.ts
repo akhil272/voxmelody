@@ -16,7 +16,7 @@ export { filterRecordings, findRecording, recordingModel, toRecordingOptions } f
 export { toMusicError } from "./utils/music-error.js";
 export { countCharacters, toFileName } from "./utils/text.js";
 export { addSection, hasLyrics } from "./utils/lyrics.js";
-export { describeMusic, filterModels, makesMusic, toModelOptions } from "./utils/models.js";
+export { describeMusic, filterModels, makesMusic, speaksRecordedVoices, toModelOptions } from "./utils/models.js";
 export { isSeed, parseSeed } from "./utils/seed.js";
 export {
   closestVoice,
@@ -43,6 +43,8 @@ export {
   rangesField,
   sentenceGutter,
   setCounts,
+  deliveriesField,
+  setDeliveries,
   setSpeakers,
   setWords,
   speakerGutter,
@@ -65,6 +67,7 @@ export {
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { detectDialogue } from "./utils/dialogue.js";
+export { chosenDelivery, deliveryLabel, sentenceDeliveries, sharedDelivery } from "./utils/delivery.js";
 export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours, speakerTags } from "./utils/speakers.js";
 export type { SpeakerTag } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";

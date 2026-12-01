@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::speakers::Speaker;
+use crate::voice::delivery::Delivery;
 use super::split::{self, Segment};
 use super::words::{self, Rule, Words};
 use crate::library::names;
@@ -54,6 +55,9 @@ pub struct Settings {
   pub speed: f32,
   pub pause: f32,
   pub steps: u32,
+  /// How a sentence is said, for expressive voices; the project itself has none.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub delivery: Option<Delivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -110,6 +114,9 @@ pub struct Own {
   /// The settings it keeps whatever the project's become.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub locked: Option<Settings>,
+  /// How it is said, for expressive voices; kept through a lock.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub delivery: Option<Delivery>,
 }
 
 #[cfg(test)]
@@ -136,6 +143,9 @@ pub struct OwnChange {
   #[serde(deserialize_with = "present")]
   pub pause_after: Option<Option<f32>>,
   pub lock: Option<bool>,
+  /// `Some(None)` returns to the natural reading.
+  #[serde(deserialize_with = "present")]
+  pub delivery: Option<Option<Delivery>>,
   /// Clears everything, back to the project's settings.
   pub reset: bool,
 }
@@ -357,7 +367,11 @@ pub fn take_key(text: &str, voice: &Settings) -> String {
   // The model's files, so a model updated with new weights renders again.
   let files = manifest::find(&voice.model).map(|pack| pack.files.iter().map(|file| file.sha256.as_str()).collect::<Vec<_>>());
   let speed = format!("{:.2}", voice.speed);
-  let fields = serde_json::json!([text, voice.model, files, voice.voice, speed, voice.steps]);
+  // Only sentences with a delivery add it, so every other key stays as it was.
+  let fields = match &voice.delivery {
+    None => serde_json::json!([text, voice.model, files, voice.voice, speed, voice.steps]),
+    Some(delivery) => serde_json::json!([text, voice.model, files, voice.voice, speed, voice.steps, delivery]),
+  };
   hash.update(fields.to_string().as_bytes());
   hex::encode(hash.finalize())
 }
@@ -464,6 +478,8 @@ impl Project {
     }
     if let Some(settings) = &info.settings {
       let own = &mut sentence.own;
+      // An earlier take brings back the delivery it was said with, so a delivery is undone by choosing it.
+      own.delivery.clone_from(&settings.delivery);
       if own.locked.is_some() {
         own.locked = Some(Settings { pause: project.pause, ..settings.clone() });
       } else {
@@ -640,6 +656,9 @@ impl Project {
       if let Some(pause) = change.pause_after {
         own.pause_after = pause;
       }
+      if let Some(delivery) = &change.delivery {
+        own.delivery.clone_from(delivery);
+      }
       match change.lock {
         Some(true) if own.locked.is_none() => own.locked = Some(settings_for(&project, own)),
         Some(false) => own.locked = None,
@@ -726,17 +745,22 @@ impl Project {
 }
 
 fn settings_for(project: &Settings, own: &Own) -> Settings {
-  if let Some(locked) = &own.locked {
-    return locked.clone();
-  }
-  let mut settings = project.clone();
-  if let Some(voice) = &own.voice {
-    settings.model.clone_from(&voice.model);
-    settings.voice.clone_from(&voice.voice);
-  }
-  if let Some(speed) = own.speed {
-    settings.speed = speed;
-  }
+  let mut settings = if let Some(locked) = &own.locked {
+    locked.clone()
+  } else {
+    let mut settings = project.clone();
+    if let Some(voice) = &own.voice {
+      settings.model.clone_from(&voice.model);
+      settings.voice.clone_from(&voice.voice);
+    }
+    if let Some(speed) = own.speed {
+      settings.speed = speed;
+    }
+    settings
+  };
+  // A delivery applies only where the voice can say it.
+  let model = manifest::find(&settings.model);
+  settings.delivery = own.delivery.as_ref().zip(model).and_then(|(delivery, model)| delivery.for_model(model));
   settings
 }
 
@@ -988,7 +1012,7 @@ mod tests {
   use super::*;
 
   fn voice() -> Settings {
-    Settings { model: "voice".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0 }
+    Settings { model: "voice".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0, delivery: None }
   }
 
   fn projects(dir: &tempfile::TempDir) -> Projects {
@@ -1287,7 +1311,7 @@ mod timing {
     let projects = Projects::new(dir.path().into(), dir.path().into()).unwrap();
     let sentence = "The river carried the old garden near the quiet engine at dawn. ";
     let script: String = (0..7_500).map(|index| format!("{index} {sentence}")).collect();
-    let voice = Settings { model: "voice".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0 };
+    let voice = Settings { model: "voice".into(), voice: "af_heart".into(), speed: 1.0, pause: 1.0, steps: 0, delivery: None };
     let project = projects.create(&script, voice.clone()).unwrap();
     let edited = script.replacen("3750 The river", "3750 A river", 1);
     let started = std::time::Instant::now();

@@ -81,6 +81,9 @@ export {
   MAX_SPEAKER_NAME,
   NEXT_SPEAKER_SHORTCUT,
   SPEAKER_COLOURS,
+  DELIVERY_INTENSITY,
+  MAX_DELIVERY_INSTRUCTION,
+  NATURAL_DELIVERY,
 } from "./constants/voice.js";
 export { FOOTER_NAV, MAIN_NAV, ROUTES } from "./constants/navigation.js";
 export type { NavItem } from "./constants/navigation.js";

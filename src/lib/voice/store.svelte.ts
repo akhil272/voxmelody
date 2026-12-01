@@ -11,7 +11,16 @@ import type { OwnChange, Project, ProjectVoice } from "#lib/projects/types.js";
 import { playback } from "./playback.svelte.js";
 import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
-import { closestVoice, countCharacters, modelName, projectStatus, sampleText, toVoiceError, voiceKey } from "#lib/utils.js";
+import {
+  closestVoice,
+  countCharacters,
+  modelName,
+  projectStatus,
+  sampleText,
+  speaksRecordedVoices,
+  toVoiceError,
+  voiceKey,
+} from "#lib/utils.js";
 import * as api from "./api.js";
 import type { SampleKey, SpeechRequest, Voice, VoiceChoice, VoiceError } from "./types.js";
 
@@ -88,8 +97,9 @@ class VoiceStore {
     return this.voices.flatMap((voice) => {
       const model = installed.get(voice.model);
       if (!model) return [];
-      const cloned = model.id === models.cloning?.id;
-      return [{ voice, key: voiceKey(model, voice), modelName: modelName(model), cloned }];
+      const cloned = speaksRecordedVoices(model);
+      const expressive = !!model.voice?.delivery;
+      return [{ voice, key: voiceKey(model, voice), modelName: modelName(model), cloned, expressive }];
     });
   });
   /** The chosen voice as the picker shows it. */

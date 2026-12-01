@@ -23,6 +23,7 @@
     projectSeconds,
     sentenceState,
     spanAt,
+    sentenceDeliveries,
     speakerTags,
   } from "#lib/utils.js";
   import { speakingRate } from "#lib/projects/api.js";
@@ -45,6 +46,7 @@
   const tags = $derived(speakerTags(voice.project));
 
   const sentences = $derived(voice.project?.sentences ?? []);
+  const deliveries = $derived(sentenceDeliveries(sentences));
   const spans = $derived(voice.project?.spans ?? []);
   const ranges = $derived(locateSentences(voice.script, sentences));
   const states = $derived(
@@ -152,6 +154,7 @@
           onplayshortcut={() => (selected.length > 0 ? voice.playSentences(selected) : playback.toggle())}
           ontakes={(id: number) => takes.open(id)}
           speakers={tags}
+          {deliveries}
           onspeaker={(sentence: number, at: { left: number; top: number }) => (speakerMenu = { sentence, anchor: at })}
           onnextspeaker={(id: number) => void speakers.next(id)}
         />

@@ -63,6 +63,7 @@ pub fn run() {
       models::commands::list_models,
       models::commands::list_packs,
       models::commands::download_pack,
+      models::commands::accept_licence,
       models::commands::pause_pack,
       models::commands::remove_pack,
       models::commands::models_location,

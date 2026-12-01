@@ -42,6 +42,33 @@ pub struct Preferences {
   variants: std::collections::HashMap<String, String>,
   /// Voices chosen in Voice Studio, newest first, as `family/voice`.
   recent_voices: Vec<String>,
+  /// Licences with conditions the person accepted, by model (D059). Only Rust changes these.
+  accepted_licences: Vec<Acceptance>,
+}
+
+/// What was accepted, and when.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Acceptance {
+  pub model: String,
+  pub licence: String,
+  /// The pinned commit of the licence file that was shown.
+  pub version: String,
+  pub accepted_ms: u64,
+}
+
+/// Whether the licence of a model with conditions was accepted in its current version.
+pub fn accepted(app: &AppHandle, model: &str, version: &str) -> bool {
+  read(app).accepted_licences.iter().any(|item| item.model == model && item.version == version)
+}
+
+/// Records that the person accepted a model's licence conditions.
+pub fn accept(app: &AppHandle, acceptance: Acceptance) -> Result<(), PreferenceError> {
+  let dir = dir(app)?;
+  let mut preferences = load(&dir);
+  preferences.accepted_licences.retain(|item| item.model != acceptance.model);
+  preferences.accepted_licences.push(acceptance);
+  store(&dir, &preferences).map_err(|_| PreferenceError::Storage)
 }
 
 fn dir(app: &AppHandle) -> Result<PathBuf, PreferenceError> {
@@ -78,8 +105,11 @@ pub fn read_preferences(app: AppHandle) -> Result<Preferences, PreferenceError> 
 }
 
 #[tauri::command]
-pub fn save_preferences(app: AppHandle, preferences: Preferences) -> Result<(), PreferenceError> {
-  store(&dir(&app)?, &preferences).map_err(|error| {
+pub fn save_preferences(app: AppHandle, mut preferences: Preferences) -> Result<(), PreferenceError> {
+  let dir = dir(&app)?;
+  // Acceptances are recorded only by `accept`, never by the page.
+  preferences.accepted_licences = load(&dir).accepted_licences;
+  store(&dir, &preferences).map_err(|error| {
     log::warn!("preferences not saved: {error}");
     PreferenceError::Storage
   })?;
