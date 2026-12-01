@@ -22,6 +22,8 @@
   const busy = $derived(voice.previewing);
   const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
   const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
+  /** Models without a pace control show no Speed (D029). */
+  const paced = $derived(models.selected("voice")?.voice?.speed !== false);
   let tab = $state("voice");
   const tabs = [
     { value: "voice", label: copy.panel.voice },
@@ -52,7 +54,7 @@
     {#if cloning}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
     {#if voice.project && speakers.list.length < 2 && voice.choices.length > 0}<AddSpeakerButton />{/if}
     <!-- Cloned voices keep their own pace. -->
-    {#if !cloning}
+    {#if !cloning && paced}
       <Field label={copy.speed} hint={copy.speedValue(voice.speed)}>
         <Slider bind:value={voice.speed} {...SPEED} label={copy.speed} disabled={busy} />
       </Field>

@@ -1,6 +1,7 @@
 import { COPY } from "#lib/constants.js";
 import type { ProjectVoice, TakeClip, TakeLabel, TakeView, VersionChange } from "#lib/projects/types.js";
 import { toAudioUrl } from "./audio.js";
+import { deliveryLabel } from "./delivery.js";
 import { formatClock } from "./time.js";
 
 /** Speeds closer than this are the same speed. */
@@ -24,6 +25,7 @@ export function takeLabel(take: TakeView, text: string, settings: ProjectVoice |
     return { kind: "voice", model: made.model, voice: made.voice };
   }
   if (made && settings && Math.abs(made.speed - settings.speed) > SAME_SPEED) return { kind: "speed", speed: made.speed };
+  if (made?.delivery) return { kind: "delivery", name: deliveryLabel(made.delivery) };
   return { kind: "time", createdMs: take.createdMs };
 }
 

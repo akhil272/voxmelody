@@ -151,3 +151,10 @@ export const NEXT_SPEAKER_SHORTCUT = "Mod-Shift-s";
 export const DIALOGUE_SHARE = 0.6;
 /** Longest text taken as a speaker's name before a colon. */
 export const MAX_SPEAKER_NAME = 30;
+
+/** The natural reading; any other delivery choice is said with feeling. */
+export const NATURAL_DELIVERY = "natural";
+/** Delivery strength, from subtle to strong. */
+export const DELIVERY_INTENSITY = { min: 0.2, max: 1, step: 0.05 } as const;
+/** Longest written delivery instruction, in characters. */
+export const MAX_DELIVERY_INSTRUCTION = 200;

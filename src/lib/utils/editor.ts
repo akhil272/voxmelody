@@ -22,6 +22,7 @@ export const setPlaying = StateEffect.define<number | null>();
 export const setCounts = StateEffect.define<Record<number, number>>();
 export const setWords = StateEffect.define<Rule[]>();
 export const setSpeakers = StateEffect.define<Record<number, SpeakerTag>>();
+export const setDeliveries = StateEffect.define<Record<number, string>>();
 
 /** Sentence ranges, moved along as text is typed until the next save brings exact ones. */
 export const rangesField = StateField.define<SentenceRange[]>({
@@ -47,6 +48,15 @@ export const countsField = StateField.define<Record<number, number>>({
   create: () => ({}),
   update(value, transaction) {
     for (const effect of transaction.effects) if (effect.is(setCounts)) return effect.value;
+    return value;
+  },
+});
+
+/** The delivery of each sentence that has its own, by sentence, as its label. */
+export const deliveriesField = StateField.define<Record<number, string>>({
+  create: () => ({}),
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setDeliveries)) return effect.value;
     return value;
   },
 });
@@ -82,6 +92,7 @@ export interface GutterLabels {
   play: string;
   states: Record<SentenceState, string>;
   takes: (count: number) => string;
+  delivery: (choice: string) => string;
 }
 
 /** A sentence on the line with more than one take, and how many. */
@@ -96,13 +107,16 @@ class LineMark extends GutterMarker {
   ids: number[];
   labels: GutterLabels;
   takes: TakeCount | null;
+  /** The delivery of a sentence on the line, if one has its own. */
+  delivery: string | null;
 
-  constructor(state: SentenceState, ids: number[], labels: GutterLabels, takes: TakeCount | null) {
+  constructor(state: SentenceState, ids: number[], labels: GutterLabels, takes: TakeCount | null, delivery: string | null) {
     super();
     this.state = state;
     this.ids = ids;
     this.labels = labels;
     this.takes = takes;
+    this.delivery = delivery;
   }
 
   eq(other: LineMark) {
@@ -110,7 +124,8 @@ class LineMark extends GutterMarker {
       other.state === this.state &&
       other.ids.join() === this.ids.join() &&
       other.takes?.id === this.takes?.id &&
-      other.takes?.count === this.takes?.count
+      other.takes?.count === this.takes?.count &&
+      other.delivery === this.delivery
     );
   }
 
@@ -127,6 +142,16 @@ class LineMark extends GutterMarker {
       count.setAttribute("aria-label", count.title);
       count.dataset.takes = String(this.takes.id);
       marks.append(count);
+    }
+    if (this.delivery) {
+      // A small spark: the label carries the meaning, so it is never colour alone.
+      const mark = document.createElement("span");
+      mark.className = "cm-delivery-mark";
+      mark.textContent = "✦";
+      mark.title = this.labels.delivery(this.delivery);
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", mark.title);
+      marks.append(mark);
     }
     return marks;
   }
@@ -162,12 +187,17 @@ export function sentenceGutter(
       const counts = view.state.field(countsField);
       const many = ids.find((id) => (counts[id] ?? 0) > 1);
       const takes = many === undefined ? null : { id: many, count: counts[many] };
-      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels, takes);
+      const deliveries = view.state.field(deliveriesField);
+      const delivered = ids.find((id) => deliveries[id]);
+      const delivery = delivered === undefined ? null : deliveries[delivered];
+      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels, takes, delivery);
     },
     lineMarkerChange: (update) =>
       update.docChanged ||
       update.transactions.some((transaction) =>
-        transaction.effects.some((effect) => effect.is(setRanges) || effect.is(setStates) || effect.is(setCounts)),
+        transaction.effects.some(
+          (effect) => effect.is(setRanges) || effect.is(setStates) || effect.is(setCounts) || effect.is(setDeliveries),
+        ),
       ),
     domEventHandlers: {
       mousedown(_view, _line, event) {
@@ -292,6 +322,7 @@ export const editorTheme = EditorView.theme({
   ".cm-gutters": { backgroundColor: "transparent", border: "none" },
   ".cm-sentence-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "center", width: "2rem" },
   ".cm-line-marks": { display: "flex", flexDirection: "column", alignItems: "center" },
+  ".cm-delivery-mark": { color: "var(--primary)", fontSize: "0.6875rem", lineHeight: "1rem" },
   ".cm-speaker-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "end", maxWidth: "6.5rem", paddingLeft: "0.5rem" },
   ".cm-speaker-tag": {
     marginTop: "0.3rem",

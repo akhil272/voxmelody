@@ -3,12 +3,13 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
+  import DeliveryForm from "#lib/components/voice/delivery-form.svelte";
   import PronunciationForm from "#lib/components/voice/pronunciation-form.svelte";
   import VoicePicker from "#lib/components/voice/voice-picker.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
   import { COPY, MAX_RESPELL_LENGTH, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
-  import { contextSentences, isRespellable } from "#lib/utils.js";
+  import { contextSentences, isRespellable, sharedDelivery } from "#lib/utils.js";
   import type { OwnChange } from "#lib/projects/types.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import { takes } from "#lib/voice/takes.svelte.js";
@@ -24,11 +25,15 @@
   let { ids, anchor, text }: Props = $props();
 
   const copy = COPY.voice.toolbar;
-  let open = $state<"voice" | "speed" | "pause" | "more" | "words" | null>(null);
+  let open = $state<"voice" | "speed" | "pause" | "more" | "words" | "delivery" | null>(null);
   const respell = $derived(ids.length === 1 && isRespellable(text, MAX_RESPELL_LENGTH));
   const chosen = $derived(voice.project?.sentences.filter(({ id }) => ids.includes(id)) ?? []);
   const locked = $derived(chosen.length > 0 && chosen.every(({ own }) => own.locked));
   const cloned = $derived(!!voice.current?.cloned && chosen.every(({ own }) => !own.voice));
+  /** Delivery shows only when every selected sentence's voice is expressive. */
+  const expressive = $derived(sharedDelivery(chosen) !== null);
+  /** Speed shows only when every selected sentence's voice has a pace control. */
+  const paced = $derived(chosen.every(({ speed }) => speed));
   /** Every selected sentence's voice reads differently each time. */
   const retake = $derived(chosen.length > 0 && chosen.every(({ newTake }) => newTake));
 
@@ -102,7 +107,19 @@
       />
     </PopoverContent>
   </Popover>
-  {#if !cloned}
+  {#if expressive}
+    <Popover open={open === "delivery"} onOpenChange={(next) => setOpen("delivery", next)}>
+      <PopoverTrigger>
+        {#snippet child({ props })}
+          <Button variant="ghost" size="sm" {...props}>{COPY.voice.delivery.button}<ChevronDownIcon /></Button>
+        {/snippet}
+      </PopoverTrigger>
+      <PopoverContent class="w-96 p-4" align="start">
+        <DeliveryForm {ids} onclose={() => (open = null)} />
+      </PopoverContent>
+    </Popover>
+  {/if}
+  {#if !cloned && paced}
     <Popover open={open === "speed"} onOpenChange={(next) => setOpen("speed", next)}>
       <PopoverTrigger>
         {#snippet child({ props })}

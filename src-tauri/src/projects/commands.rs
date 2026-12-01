@@ -40,6 +40,10 @@ pub struct SentenceView {
   pub new_take: bool,
   /// Who says it, once the project has speakers.
   pub speaker: Option<u32>,
+  /// How its voice can say it, for expressive voices.
+  pub delivery: Option<crate::models::manifest::DeliveryOptions>,
+  /// Its voice's pace can be set.
+  pub speed: bool,
 }
 
 /// One of a sentence's takes, as the take list shows it.
@@ -74,6 +78,11 @@ pub struct VersionView {
   pub available: bool,
   /// Matches the project as it is now.
   pub current: bool,
+}
+
+/// The delivery choices of a model, for expressive voices.
+fn delivery_options(model: &str) -> Option<crate::models::manifest::DeliveryOptions> {
+  crate::models::manifest::find(model)?.voice.as_ref()?.delivery.clone()
 }
 
 /// A project as Voice Studio shows it.
@@ -119,6 +128,10 @@ impl From<&Project> for ProjectView {
           take_count: project.takes_of(sentence.id).len(),
           new_take: varies(&project.settings_of(sentence).model),
           speaker: sentence.speaker,
+          delivery: delivery_options(&project.settings_of(sentence).model),
+          speed: crate::models::manifest::find(&project.settings_of(sentence).model)
+            .and_then(|pack| pack.voice.as_ref())
+            .is_none_or(|voice| voice.speed),
         }
       })
       .collect();

@@ -26,6 +26,8 @@ export interface VoiceChoice {
   key: string;
   modelName: string;
   cloned: boolean;
+  /** Its model can say a sentence warmly, calmly and so on. */
+  expressive: boolean;
 }
 
 /** One voice sample, rendered once and kept. */

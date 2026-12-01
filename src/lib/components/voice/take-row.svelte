@@ -34,7 +34,9 @@
           ? copy.labels.voice(voiceName)
           : label.kind === "speed"
             ? copy.labels.speed(label.speed)
-            : formatAgo(label.createdMs),
+            : label.kind === "delivery"
+              ? label.name
+              : formatAgo(label.createdMs),
   );
 
   function act(action: () => void) {

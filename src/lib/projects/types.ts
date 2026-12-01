@@ -1,3 +1,5 @@
+import type { DeliveryOptions } from "#lib/models/types.js";
+
 /** The voice a project speaks in. Pause only spaces the joined render. */
 export interface ProjectVoice {
   model: string;
@@ -5,6 +7,8 @@ export interface ProjectVoice {
   speed: number;
   pause: number;
   steps: number;
+  /** How a take was said, for expressive voices; the project itself has none. */
+  delivery?: Delivery;
 }
 
 export interface ProjectSummary {
@@ -103,6 +107,17 @@ export interface Own {
   pauseAfter?: number;
   /** The settings it keeps whatever the project's become. */
   locked?: ProjectVoice;
+  /** How it is said, for expressive voices. */
+  delivery?: Delivery;
+}
+
+/** How a sentence is said, for expressive voices. */
+export interface Delivery {
+  choice: string;
+  /** From subtle (0.2) to strong (1), for models with a strength. */
+  intensity?: number;
+  /** A written instruction in place of the choice, for models that read one. */
+  instruction?: string;
 }
 
 /** A change to some sentences; `null` clears a setting, a missing field keeps it. */
@@ -111,6 +126,8 @@ export interface OwnChange {
   speed?: number | null;
   pauseAfter?: number | null;
   lock?: boolean;
+  /** `null` returns to the natural reading. */
+  delivery?: Delivery | null;
   reset?: boolean;
 }
 
@@ -131,6 +148,10 @@ export interface Sentence {
   newTake: boolean;
   /** Who says it, once the project has speakers. */
   speaker: number | null;
+  /** How its voice can say it, for expressive voices; null otherwise. */
+  delivery: DeliveryOptions | null;
+  /** Its voice's pace can be set. */
+  speed: boolean;
 }
 
 /** One of a sentence's takes. */
@@ -156,6 +177,7 @@ export type TakeLabel =
   | { kind: "text" }
   | { kind: "voice"; model: string; voice: string }
   | { kind: "speed"; speed: number }
+  | { kind: "delivery"; name: string }
   | { kind: "time"; createdMs: number };
 
 /** What changed since the version before. */

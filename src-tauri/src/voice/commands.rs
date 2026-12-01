@@ -85,6 +85,16 @@ pub fn list_voices(clones: State<'_, Clones>) -> Vec<Voice> {
   manifest::packs().iter().flat_map(of).collect()
 }
 
+/// Speech in a model that uses the graphics card runs in the graphics lane, so it never shares
+/// the card with music.
+pub fn uses_graphics<'a>(app: &AppHandle, models: impl IntoIterator<Item = &'a str>) -> bool {
+  let avoid = crate::preferences::read(app).avoid_graphics;
+  !avoid
+    && models.into_iter().any(|model| {
+      manifest::find(model).and_then(|pack| pack.voice.as_ref()).is_some_and(|voice| voice.graphics_memory > 0)
+    })
+}
+
 /// Refuses a request before it is queued.
 pub fn check(request: &SpeechRequest) -> Result<(), VoiceError> {
   let model = manifest::find(&request.model).ok_or(VoiceError::Request)?;
@@ -116,6 +126,8 @@ pub struct Voicing<'a> {
   /// Zero lets the load setting decide.
   pub threads: u32,
   pub steps: u32,
+  /// How it is said, for expressive voices.
+  pub delivery: Option<&'a super::delivery::Delivery>,
 }
 
 /// Speaks `text` into `output`. True with the speech when it is in a cloned voice.
@@ -139,7 +151,12 @@ pub async fn synthesize(
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
   };
-  let embedding = voices::embedding(voice.speaker);
+  // A preset's embedding file for ZONOS3, a built-in voice's name for Qwen3-TTS.
+  let embedding = match engine_model.family.as_str() {
+    "qwen3_tts" => voices::built_in(voice.speaker),
+    _ => voices::embedding(voice.speaker),
+  };
+  let expression = voicing.delivery.map(|delivery| delivery.expression(&engine_model.family));
   let request = Request {
     family: &engine_model.family,
     model: &engine_model.file,
@@ -153,6 +170,9 @@ pub async fn synthesize(
     steps: voicing.steps,
     reference: reference.as_deref(),
     embedding: embedding.as_deref(),
+    expression: expression.as_ref(),
+    graphics_memory: engine_model.graphics_memory,
+    cpu_only: crate::preferences::read(app).avoid_graphics,
     output,
   };
   let speech = engine.speak(locate, &request, plan, report).await?;
@@ -180,6 +200,7 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
     pause: request.pause,
     threads: request.threads,
     steps: request.steps,
+    delivery: None,
   };
   match synthesize(app, &voicing, text, &output, report).await {
     Ok((speech, _)) if preview => {

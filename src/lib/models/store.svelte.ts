@@ -57,8 +57,9 @@ class ModelStore {
   }
 
   /** The first model of a kind is the recommended one. */
+  /** The first model of a kind; never one with licence conditions. */
   recommended(kind: ModelKind) {
-    return this.catalog.find((model) => model.kind === kind);
+    return this.catalog.find((model) => model.kind === kind && !model.conditions);
   }
 
   /** The model that generates, if any that fits is installed. */
@@ -88,6 +89,12 @@ class ModelStore {
 
   download(id: string) {
     return this.#run(id, api.downloadPack);
+  }
+
+  /** Accepts a model's licence conditions, then downloads it. */
+  async acceptAndDownload(id: string, version: string) {
+    await api.acceptLicence(id, version);
+    return this.download(id);
   }
 
   pause(id: string) {

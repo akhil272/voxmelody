@@ -1,6 +1,14 @@
 export type ModelKind = "voice" | "music";
 export type PackState = "available" | "downloading" | "paused" | "installed";
-export type ModelError = "unknownPack" | "network" | "corrupt" | "diskFull" | "storage" | "locationMissing" | "paused";
+export type ModelError =
+  | "unknownPack"
+  | "network"
+  | "corrupt"
+  | "diskFull"
+  | "storage"
+  | "locationMissing"
+  | "paused"
+  | "licence";
 
 export interface PackStatus {
   id: string;
@@ -12,7 +20,28 @@ export interface PackStatus {
 }
 
 export interface VoiceModel {
-  family: "kokoro" | "kitten" | "supertonic" | "pocket" | "zonos3";
+  family: "kokoro" | "kitten" | "supertonic" | "pocket" | "zonos3" | "qwen3_tts" | "index_tts2";
+  /** Graphics memory it uses on the card; zero for a model that stays on the processor. */
+  graphicsMemory?: number;
+  /** False for models whose pace cannot be set. */
+  speed?: boolean;
+  /** How a sentence can be said, for expressive voices. */
+  delivery?: DeliveryOptions | null;
+}
+
+/** The delivery choices an expressive model can tell apart. */
+export interface DeliveryOptions {
+  choices: string[];
+  intensity: boolean;
+  instruction: boolean;
+}
+
+/** A licence with conditions to accept before downloading. */
+export interface Conditions {
+  licence: string;
+  /** The pinned commit of the licence that is shown. */
+  version: string;
+  url: string;
 }
 
 export interface MusicModel {
@@ -68,6 +97,8 @@ export interface ModelInfo {
   variantOrder: number | null;
   voice: VoiceModel | null;
   music: MusicModel | null;
+  /** Conditions to accept before downloading; null for open licences. */
+  conditions: Conditions | null;
 }
 
 export type ModelSize = "any" | "small" | "medium" | "large";

@@ -72,9 +72,33 @@ pub async fn list_packs(manager: State<'_, ModelManager>) -> Result<Vec<PackStat
   Ok(statuses)
 }
 
+/// Refuses a model whose licence conditions were not accepted, as a clone is refused without consent.
 #[tauri::command]
-pub async fn download_pack(manager: State<'_, ModelManager>, id: String) -> Result<(), ModelError> {
-  manager.start(find(&id)?).await
+pub async fn download_pack(app: AppHandle, manager: State<'_, ModelManager>, id: String) -> Result<(), ModelError> {
+  let pack = find(&id)?;
+  if let Some(conditions) = &pack.conditions
+    && !crate::preferences::accepted(&app, &pack.id, &conditions.version)
+  {
+    return Err(ModelError::Licence);
+  }
+  manager.start(pack).await
+}
+
+/// Records acceptance of a model's licence conditions in the version shown.
+#[tauri::command]
+pub async fn accept_licence(app: AppHandle, id: String, version: String) -> Result<(), ModelError> {
+  let pack = find(&id)?;
+  let conditions = pack.conditions.as_ref().ok_or(ModelError::UnknownPack)?;
+  if conditions.version != version {
+    return Err(ModelError::Licence);
+  }
+  let acceptance = crate::preferences::Acceptance {
+    model: pack.id.clone(),
+    licence: conditions.licence.clone(),
+    version,
+    accepted_ms: crate::projects::store::now_ms(),
+  };
+  crate::preferences::accept(&app, acceptance).map_err(|_| ModelError::Storage)
 }
 
 #[tauri::command]

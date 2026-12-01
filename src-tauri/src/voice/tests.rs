@@ -27,6 +27,9 @@ fn request<'a>(text: &'a str, output: &'a Path) -> Request<'a> {
     steps: 0,
     reference: None,
     embedding: None,
+    expression: None,
+    graphics_memory: 0,
+    cpu_only: false,
     output,
   }
 }
@@ -117,4 +120,36 @@ async fn speaks_with_zonos3() {
   let speech = engine.speak(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
   assert!(speech.duration_ms > 2000 && !speech.peaks.is_empty() && output.exists());
   assert!(!output.with_extension("raw").exists());
+}
+
+/// Set VOXMELODY_TEST_AUDIO_ENGINE and VOXMELODY_TEST_EXPRESSIVE (a folder with the Qwen3-TTS
+/// CustomVoice package) to run Qwen3-TTS with and without a delivery through one engine process.
+#[tokio::test]
+async fn speaks_with_qwen3_and_a_delivery() {
+  let (Some(engine), Some(pack)) =
+    (std::env::var_os("VOXMELODY_TEST_AUDIO_ENGINE"), std::env::var_os("VOXMELODY_TEST_EXPRESSIVE"))
+  else {
+    return;
+  };
+  let engine = VoiceEngine::new(PathBuf::new(), engine.into());
+  let (dir, pack) = (tempfile::tempdir().unwrap(), PathBuf::from(pack));
+  let excited = super::super::engine::Expression { instruct: Some("Very excited and happy.".into()), ..Default::default() };
+  let mut seconds = Vec::new();
+  for (index, expression) in [None, Some(&excited)].into_iter().enumerate() {
+    let output = dir.path().join(format!("{index}.wav"));
+    let request = Request {
+      family: "qwen3_tts",
+      model: "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+      embedding: Some("Ryan"),
+      expression,
+      graphics_memory: 3 << 30,
+      ..request("We won the final game.", &output)
+    };
+    let started = std::time::Instant::now();
+    let speech = engine.speak(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
+    seconds.push(started.elapsed().as_secs_f32());
+    assert!(speech.duration_ms > 1000 && output.exists());
+  }
+  // The second sentence reuses the loaded model.
+  assert!(seconds[1] < seconds[0], "{seconds:?}");
 }

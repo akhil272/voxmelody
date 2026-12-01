@@ -78,7 +78,8 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
       let kind = if request.is_preview() { JobKind::Preview } else { JobKind::Voice };
       let units = voice::spoken(&request).chars().count() as f64;
       let title = voice::title(&request);
-      Ok(Described { kind, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model: request.model, units })
+      let lane = if voice::uses_graphics(app, [request.model.as_str()]) { Lane::Graphics } else { Lane::Processor };
+      Ok(Described { kind, lane, title, memory: SMALL_JOB_MEMORY, model: request.model, units })
     }
     Submission::Music => {
       let request: MusicRequest = parse(request)?;
@@ -96,7 +97,10 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
       let units = pending.iter().map(|(index, _)| found.sentences[*index].text.chars().count()).sum::<usize>() as f64;
       let (title, model) = (found.title.clone(), found.voice.model.clone());
       let kind = if request.interactive { JobKind::Preview } else { JobKind::Voice };
-      Ok(Described { kind, lane: Lane::Processor, title, memory: SMALL_JOB_MEMORY, model, units })
+      let models: Vec<String> = found.sentences.iter().map(|sentence| found.settings_of(sentence).model).collect();
+      let graphics = voice::uses_graphics(app, models.iter().map(String::as_str));
+      let lane = if graphics { Lane::Graphics } else { Lane::Processor };
+      Ok(Described { kind, lane, title, memory: SMALL_JOB_MEMORY, model, units })
     }
     Submission::Mix => {
       let request: MixRequest = parse(request)?;

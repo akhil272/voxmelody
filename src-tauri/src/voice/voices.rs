@@ -27,8 +27,9 @@ pub fn region(language: &str) -> Option<String> {
   language.split_once('-').map(|(_, region)| region.to_string())
 }
 
-/// The family that speaks in the voice of a recording.
-const CLONING: &str = "pocket";
+/// Families that speak in the voice of a recording: Pocket TTS makes My Voices, and IndexTTS2
+/// speaks in them too.
+const CLONING: [&str; 2] = ["pocket", "index_tts2"];
 
 struct Speaker {
   id: &'static str,
@@ -119,6 +120,25 @@ const ZONOS3: [(&str, &str, &str); 10] = [
   ("Sakura_en-anime_F_1", "Sakura", "en-us"),
 ];
 
+/// Qwen3-TTS's built-in voices with their own language, the default first: id, name, language, gender.
+const QWEN3: [(&str, &str, &str, &str); 9] = [
+  ("Ryan", "Ryan", "en-us", MALE),
+  ("Aiden", "Aiden", "en-us", MALE),
+  ("Vivian", "Vivian", "zh", FEMALE),
+  ("Serena", "Serena", "zh", FEMALE),
+  ("Uncle_Fu", "Uncle Fu", "zh", MALE),
+  ("Dylan", "Dylan", "zh", MALE),
+  ("Eric", "Eric", "zh", MALE),
+  ("Ono_Anna", "Ono Anna", "ja", FEMALE),
+  ("Sohee", "Sohee", "ko", FEMALE),
+];
+
+/// The name a Qwen3-TTS voice is asked for by.
+pub fn built_in(speaker: i32) -> Option<String> {
+  let (id, _, _, _) = QWEN3.get(usize::try_from(speaker).ok()?)?;
+  Some((*id).to_string())
+}
+
 /// The speaker embedding of a ZONOS3 voice, relative to the pack folder.
 pub fn embedding(speaker: i32) -> Option<String> {
   let (file, _, _) = ZONOS3.get(usize::try_from(speaker).ok()?)?;
@@ -161,12 +181,16 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
         preset
       })
       .collect(),
+    Some("qwen3_tts") => (0..)
+      .zip(&QWEN3)
+      .map(|(number, (id, name, language, gender))| voice(id.to_lowercase(), name, language, gender, number))
+      .collect(),
     _ => Vec::new(),
   }
 }
 
 pub fn can_clone(model: &PackInfo) -> bool {
-  model.voice.as_ref().is_some_and(|voice| voice.family == CLONING)
+  model.voice.as_ref().is_some_and(|voice| CLONING.contains(&voice.family.as_str()))
 }
 
 /// Reads a sentence differently each time, so another take is worth asking for.

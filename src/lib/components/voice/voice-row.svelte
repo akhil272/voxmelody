@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { COPY } from "#lib/constants.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import FavouriteButton from "#lib/components/models/favourite-button.svelte";
   import SampleButton from "#lib/components/voice/sample-button.svelte";
@@ -41,6 +42,7 @@
     </span>
     <span class="truncate text-xs text-muted-foreground">{describeVoice(choice)}</span>
   </div>
+  {#if choice.expressive}<Badge tone="success">{COPY.voice.picker.expressive}</Badge>{/if}
   {#if preferences.advanced}<Badge>{choice.modelName}</Badge>{/if}
   {#if !choice.cloned}
     <!-- Only the star takes a click of its own; the row chooses the voice. -->

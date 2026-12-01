@@ -783,6 +783,105 @@
       ]
     },
     {
+      "id": "qwen3-tts",
+      "kind": "voice",
+      "name": "Qwen3-TTS 1.7B",
+      "author": "Qwen",
+      "released": "2026-01-22",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "runsOn": "either",
+      "processorSeconds": 2.1,
+      "parameters": "1.7B",
+      "precision": "8-bit",
+      "languages": [
+        "en-us",
+        "zh",
+        "ja",
+        "ko"
+      ],
+      "recommendedMemory": 8589934592,
+      "voice": {
+        "family": "qwen3_tts",
+        "file": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+        "variesEachTake": true,
+        "graphicsMemory": 3221225472,
+        "speed": false,
+        "delivery": {
+          "choices": [
+            "natural",
+            "excited",
+            "calm",
+            "serious"
+          ],
+          "intensity": false,
+          "instruction": true
+        }
+      },
+      "pageUrl": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "sources": [
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
+      ],
+      "files": [
+        {
+          "path": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+          "size": 2817055200,
+          "sha256": "c8ac3f94b6e73f137c0e7ecc9270bc8faec7a476ff799b87e48844d1d0987ac3"
+        }
+      ]
+    },
+    {
+      "id": "indextts2",
+      "kind": "voice",
+      "name": "IndexTTS2",
+      "author": "bilibili",
+      "released": "2025-09-08",
+      "licence": "bilibili Model Use License",
+      "restricted": true,
+      "runsOn": "graphics",
+      "processorSeconds": 20,
+      "parameters": "1.5B",
+      "precision": "8-bit",
+      "languages": [
+        "en-us",
+        "zh"
+      ],
+      "recommendedMemory": 8589934592,
+      "conditions": {
+        "licence": "bilibili Model Use License",
+        "version": "740dcaff396282ffb241903d150ac011cd4b1ede",
+        "url": "https://huggingface.co/IndexTeam/IndexTTS-2/blob/740dcaff396282ffb241903d150ac011cd4b1ede/LICENSE.txt"
+      },
+      "voice": {
+        "family": "index_tts2",
+        "file": "IndexTTS2-GGUF/index-tts2-q8_0.gguf",
+        "variesEachTake": true,
+        "graphicsMemory": 5905580032,
+        "speed": false,
+        "delivery": {
+          "choices": [
+            "natural",
+            "excited",
+            "calm",
+            "serious"
+          ],
+          "intensity": true,
+          "instruction": false
+        }
+      },
+      "pageUrl": "https://huggingface.co/IndexTeam/IndexTTS-2",
+      "sources": [
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
+      ],
+      "files": [
+        {
+          "path": "IndexTTS2-GGUF/index-tts2-q8_0.gguf",
+          "size": 3633895968,
+          "sha256": "a56e09f49fd39a894dfe1b065ab94884e9ed3515a92f75aff06fb6e6714b6b2c"
+        }
+      ]
+    },
+    {
       "kind": "music",
       "runsOn": "either",
       "author": "ACE-Step",

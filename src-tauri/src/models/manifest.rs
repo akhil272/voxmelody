@@ -25,6 +25,43 @@ pub struct VoiceModel {
   /// Reads the same text differently each time, measured before it is set.
   #[serde(default, rename = "variesEachTake")]
   pub varies_each_take: bool,
+  /// Graphics memory it uses on the card; zero for a model that stays on the processor.
+  #[serde(default, rename = "graphicsMemory")]
+  pub graphics_memory: u64,
+  /// Speed changes how it speaks; false for models without a pace control.
+  #[serde(default = "yes")]
+  pub speed: bool,
+  /// How a sentence can be said, for expressive voices.
+  #[serde(default)]
+  pub delivery: Option<DeliveryOptions>,
+}
+
+fn yes() -> bool {
+  true
+}
+
+/// The delivery choices an expressive model can tell apart, measured before they are offered.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveryOptions {
+  pub choices: Vec<String>,
+  /// A strength from subtle to strong.
+  #[serde(default)]
+  pub intensity: bool,
+  /// A written instruction, in Advanced.
+  #[serde(default)]
+  pub instruction: bool,
+}
+
+/// A licence with conditions that must be accepted before the model downloads (D059).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conditions {
+  /// The licence's name.
+  pub licence: String,
+  /// The pinned commit of the licence file; a new one asks again.
+  pub version: String,
+  pub url: String,
 }
 
 /// The engine process a music model runs in.
@@ -107,6 +144,9 @@ pub struct PackInfo {
   pub variant_order: Option<u32>,
   pub voice: Option<VoiceModel>,
   pub music: Option<MusicModel>,
+  /// Conditions to accept before downloading; none for open licences.
+  #[serde(default)]
+  pub conditions: Option<Conditions>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -8,7 +8,7 @@ const MINUTE = 60;
 
 /** The graphics memory a model wants, or zero when it needs no card. */
 function graphicsNeed(model: ModelInfo) {
-  return model.music?.graphicsMemory ?? 0;
+  return model.music?.graphicsMemory ?? model.voice?.graphicsMemory ?? 0;
 }
 
 /** Why a model that could use a graphics card runs on the processor here, if it does. */
