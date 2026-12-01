@@ -61,6 +61,7 @@ export {
 } from "./utils/sentences.js";
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
+export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
 export { isActiveJob, isDoneJob, jobsProgress, mergeJob } from "./utils/jobs.js";

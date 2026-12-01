@@ -32,6 +32,8 @@ sysinfo = { version = "0.38.4", default-features = false, features = ["system"] 
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-notification = "2"
+mp3lame-encoder = "0.3.0"
+flacenc = { version = "0.5.1", default-features = false }
 
 [profile.release]
 opt-level = "s"

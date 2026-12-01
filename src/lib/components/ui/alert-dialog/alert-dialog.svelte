@@ -2,6 +2,7 @@
   import { AlertDialog as Primitive } from "bits-ui";
   import type { Snippet } from "svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.js";
+  import { cn } from "#lib/utils.js";
 
   interface Props {
     open: boolean;
@@ -38,7 +39,10 @@
     <Primitive.Overlay class="fixed inset-0 z-50 bg-foreground/40" />
     <Primitive.Content
       data-slot="alert-dialog"
-      class="fixed top-1/2 left-1/2 z-50 flex w-full max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-2 rounded-xl border bg-card p-6 shadow-lg outline-none"
+      class={cn(
+        "fixed top-1/2 left-1/2 z-50 flex w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-2 rounded-xl border bg-card p-6 shadow-lg outline-none",
+        secondary ? "max-w-md" : "max-w-sm",
+      )}
     >
       <Primitive.Title class="font-heading text-lg font-semibold">{title}</Primitive.Title>
       <Primitive.Description class="text-sm text-muted-foreground">{description}</Primitive.Description>

@@ -3,7 +3,7 @@ import { AUTO, AUTOSAVE_DELAY, DEFAULT_PAUSE, DEFAULT_SPEED, INTERACTIVE_SENTENC
 import { estimateRender } from "#lib/jobs/api.js";
 import { jobs } from "#lib/jobs/store.svelte.js";
 import type { Job } from "#lib/jobs/types.js";
-import { exportRecording, listRecordings, loadRecording } from "#lib/library/api.js";
+import { listRecordings, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import * as projects from "#lib/projects/api.js";
@@ -37,7 +37,6 @@ class VoiceStore {
   estimate = $state<number | null>(null);
   clip = $state<Clip | null>(null);
   error = $state<VoiceError | null>(null);
-  exported = $state(false);
   sample = $state<Sample | null>(null);
   #preview: HTMLAudioElement | null = null;
   #sampleAudio: HTMLAudioElement | null = null;
@@ -469,18 +468,6 @@ class VoiceStore {
     if (this.clip?.id !== id) return;
     URL.revokeObjectURL(this.clip.url);
     this.clip = null;
-  }
-
-  /** Exports the project's Current render. */
-  async export() {
-    const project = this.project;
-    if (project?.libraryId === null || project?.libraryId === undefined) return;
-    this.error = null;
-    try {
-      this.exported = await exportRecording(project.libraryId, project.title);
-    } catch {
-      this.error = "output";
-    }
   }
 
   #stopPreview() {

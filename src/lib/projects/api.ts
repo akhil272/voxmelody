@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readTakeClip, toAudioUrl } from "#lib/utils.js";
 import type {
+  ExportChoices,
   OwnChange,
   Project,
   ProjectSummary,
@@ -136,4 +137,12 @@ export function setChapters(id: string, chapters: string[], add: boolean) {
 /** Runs when a project's sentences or render change, with its id. */
 export function onProjectChanged(handler: (id: string) => void) {
   return listen<string>("projects://changed", (event) => handler(event.payload));
+}
+
+/**
+ * Exports audio, and captions if chosen, after asking where to save; null when that is closed.
+ * `anyway` exports audio that no longer matches the script.
+ */
+export function exportProject(id: string, choices: ExportChoices, sentences: number[], anyway: boolean) {
+  return invoke<{ files: number } | null>("export_project", { request: { id, choices, sentences, anyway } });
 }

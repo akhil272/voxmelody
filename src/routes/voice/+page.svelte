@@ -8,6 +8,7 @@
   import TakesPanel from "#lib/components/voice/takes-panel.svelte";
   import ImportButton from "#lib/components/voice/import-button.svelte";
   import ImportDialog from "#lib/components/voice/import-dialog.svelte";
+  import ExportDialog from "#lib/components/voice/export-dialog.svelte";
   import VoiceControls from "#lib/components/voice/voice-controls.svelte";
   import { onMount, untrack } from "svelte";
   import { jobs } from "#lib/jobs/store.svelte.js";
@@ -15,6 +16,7 @@
   import type { SentenceState } from "#lib/projects/types.js";
   import { countWords, formatSpokenLength, locateSentences, projectSeconds, sentenceState, spanAt } from "#lib/utils.js";
   import { speakingRate } from "#lib/projects/api.js";
+  import { exporter } from "#lib/voice/exporter.svelte.js";
   import { importer } from "#lib/voice/importer.svelte.js";
   import { words } from "#lib/voice/words.svelte.js";
   import { playback } from "#lib/voice/playback.svelte.js";
@@ -127,6 +129,7 @@
           oncaret={caret}
           onselect={(ids: number[], at: { left: number; top: number } | null, text: string) => {
             selected = ids;
+            exporter.selection = ids;
             anchor = at;
             selectedText = text;
           }}
@@ -165,5 +168,6 @@
     <ProjectTransport {selected} />
     <RenderBar job={voice.job} label={COPY.voice.generating} />
     <ImportDialog />
+    <ExportDialog />
   </div>
 </StudioPage>

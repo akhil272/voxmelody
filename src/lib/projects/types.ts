@@ -27,7 +27,31 @@ export interface Project extends ProjectSummary {
   named: boolean;
   sentences: Sentence[];
   spans: Span[];
+  /** Chapter headings found in the script, in order. */
+  chapters: string[];
+  /** The choices of the last export. */
+  export: ExportChoices | null;
 }
+
+export type ExportFormat = "wav" | "mp3" | "flac";
+export type CaptionFormat = "srt" | "vtt";
+export type ExportLoudness = "standard" | "video" | "audiobook";
+export type ExportRange = "whole" | "selection" | "chapter";
+
+/** What the export dialog asks; the project remembers the last choices. */
+export interface ExportChoices {
+  format: ExportFormat;
+  /** null leaves captions out. */
+  captions: CaptionFormat | null;
+  loudness: ExportLoudness;
+  /** MP3 only, in kbps. */
+  bitrate: number;
+  range: ExportRange;
+  chapter: number;
+  perChapter: boolean;
+}
+
+export type ExportError = "empty" | "outOfDate" | "missing" | "diskFull" | "output" | "request";
 
 /** What keeps Generate from running, or what it will do. */
 export type ProjectStatus = "generate" | "update" | "upToDate";
