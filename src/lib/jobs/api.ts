@@ -23,6 +23,20 @@ export function resumeJobs() {
   return invoke<void>("resume_jobs");
 }
 
+/** Holds the queue: the running job finishes and the rest wait. */
+export function pauseQueue(paused: boolean) {
+  return invoke<void>("pause_queue", { paused });
+}
+
+export function queuePaused() {
+  return invoke<boolean>("queue_paused");
+}
+
+/** Moves a waiting job to just before another, or to the end. */
+export function moveJob(id: number, before: number | null) {
+  return invoke<boolean>("move_job", { id, before });
+}
+
 export function discardJobs() {
   return invoke<void>("discard_jobs");
 }

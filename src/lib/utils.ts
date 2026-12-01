@@ -88,6 +88,6 @@ export {
 } from "./utils/listening.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
-export { isActiveJob, isDoneJob, jobsProgress, mergeJob } from "./utils/jobs.js";
+export { isActiveJob, isDoneJob, jobsProgress, mergeJob, moveBefore } from "./utils/jobs.js";
 export { fitPeaks, waveBand, waveformHeights, wavePath } from "./utils/wave.js";
 export type { WithElementRef, WithoutChild, WithoutChildren, WithoutChildrenOrChild } from "./utils/types.js";

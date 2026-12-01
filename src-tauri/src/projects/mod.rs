@@ -2,6 +2,7 @@
 
 pub mod commands;
 pub mod documents;
+pub mod joins;
 pub mod render;
 pub mod speakers;
 pub mod split;

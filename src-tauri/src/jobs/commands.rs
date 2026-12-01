@@ -231,6 +231,23 @@ pub fn resume_jobs(app: AppHandle) {
   }
 }
 
+/// Holds the queue: the running job finishes and the rest wait.
+#[tauri::command]
+pub fn pause_queue(queue: State<'_, Queue>, paused: bool) {
+  queue.set_paused(paused);
+}
+
+#[tauri::command]
+pub fn queue_paused(queue: State<'_, Queue>) -> bool {
+  queue.is_paused()
+}
+
+/// Moves a waiting job to just before another, or to the end.
+#[tauri::command]
+pub fn move_job(queue: State<'_, Queue>, id: u64, before: Option<u64>) -> bool {
+  queue.move_before(id, before)
+}
+
 #[tauri::command]
 pub fn discard_jobs(queue: State<'_, Queue>) {
   for id in queue.stopped() {

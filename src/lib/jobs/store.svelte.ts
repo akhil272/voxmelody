@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { isActiveJob, isDoneJob, mergeJob } from "#lib/utils.js";
+import { isActiveJob, isDoneJob, mergeJob, moveBefore } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { Job, JobLane } from "./types.js";
 
@@ -7,6 +7,8 @@ const HISTORY = 10;
 
 class JobsStore {
   jobs = $state<Job[]>([]);
+  /** Waiting jobs are held; the running one finishes. */
+  paused = $state(false);
   #waiters = new Map<number, ((job: Job) => void)[]>();
   #offered = false;
 
@@ -22,6 +24,7 @@ class JobsStore {
     if (!isTauri()) return;
     await api.onJobChanged((job) => this.#update(job));
     await this.refresh();
+    this.paused = await api.queuePaused();
   }
 
   async refresh() {
@@ -66,6 +69,19 @@ class JobsStore {
 
   async resume() {
     await api.resumeJobs();
+    await this.refresh();
+  }
+
+  async setPaused(paused: boolean) {
+    await api.pauseQueue(paused);
+    this.paused = paused;
+  }
+
+  /** Moves a waiting job to `to` among the waiting jobs. */
+  async move(id: number, to: number) {
+    const ids = this.waiting.map((job) => job.id);
+    if (to < 0 || to >= ids.length) return;
+    await api.moveJob(id, moveBefore(ids, id, to));
     await this.refresh();
   }
 

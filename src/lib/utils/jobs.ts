@@ -23,3 +23,12 @@ export function jobsProgress(jobs: Job[]) {
   if (running.length === 0) return 0;
   return running.reduce((total, { progress }) => total + progress, 0) / running.length;
 }
+
+/**
+ * The job that `id` should go just before to land at `to` among `ids` (its own place removed
+ * first), or null for the end.
+ */
+export function moveBefore(ids: number[], id: number, to: number): number | null {
+  const rest = ids.filter((other) => other !== id);
+  return rest[Math.max(0, to)] ?? null;
+}
