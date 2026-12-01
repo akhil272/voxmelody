@@ -873,6 +873,11 @@ impl Projects {
     if is_id(id) { Ok(self.dir.join(id)) } else { Err(ProjectError::Missing) }
   }
 
+  /// Where a long project keeps its chapters joined.
+  pub fn joins_path(&self, id: &str) -> Result<PathBuf, ProjectError> {
+    Ok(self.folder(id)?.join("joins"))
+  }
+
   pub fn take_path(&self, id: &str, key: &str) -> Result<PathBuf, ProjectError> {
     if !key.chars().all(|c| c.is_ascii_hexdigit()) {
       return Err(ProjectError::Missing);

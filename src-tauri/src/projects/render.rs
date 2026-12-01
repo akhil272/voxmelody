@@ -122,7 +122,7 @@ fn match_levels(parts: &mut [Part]) {
 }
 
 /// Each take's gain, from how its level is matched, its loudness and its peak.
-fn level_gains(takes: &[(Level, Option<f64>, f32)]) -> Vec<f32> {
+pub(super) fn level_gains(takes: &[(Level, Option<f64>, f32)]) -> Vec<f32> {
   let medians: std::collections::HashMap<Option<u32>, f64> = takes
     .iter()
     .filter_map(|(level, _, _)| {
@@ -137,63 +137,59 @@ fn level_gains(takes: &[(Level, Option<f64>, f32)]) -> Vec<f32> {
       if level.own || (loudness - target).abs() <= LEVEL_TOLERANCE_LU {
         return 1.0;
       }
-      let wanted = from_db((target - loudness) as f32);
+      // In steps of 0.1 dB, so an edit that moves the median a little leaves other chapters' joins as they are.
+      let wanted = from_db(((target - loudness) * 10.0).round() as f32 / 10.0);
       let headroom = (CEILING / loudest.max(f32::MIN_POSITIVE)).max(1.0);
       if wanted > 1.0 { wanted.min(headroom) } else { wanted }
     })
     .collect()
 }
 
-/// A take measured for the streaming join.
-struct Measured {
-  id: u64,
-  path: PathBuf,
-  start: Start,
-  pause_after: f32,
+/// A take ready for the streaming join: its sentence, file, what it starts, pause after and gain.
+pub(super) struct Measured {
+  pub id: u64,
+  pub path: PathBuf,
+  pub start: Start,
+  pub pause_after: f32,
+  pub gain: f32,
 }
 
-/// Joins takes straight into a mono file with only one take in memory at a time: the same audio
-/// as `join_levelled`, for projects as long as a book. Returns the rate, frames written and spans.
-pub fn join_to_file(
-  pieces: Vec<Piece>,
+/// The gap before a take, in seconds: from what it starts, the project's Pause and the pause
+/// after the take before it. Below zero trims that take's trailing silence.
+pub(super) fn gap_before(start: Start, pause: f32, after: f32) -> f32 {
+  let base = match start {
+    Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
+    Start::Paragraph => PARAGRAPH_GAP * pause,
+    Start::Turn => TURN_GAP * pause,
+  };
+  base + after
+}
+
+/// Where a sentence sits in a joined file, in frames.
+pub(super) type FrameSpan = (u64, u64, u64);
+
+/// Writes takes one after another into `writer` at `rate`, one take in memory at a time. Returns
+/// where each sits, in frames from the writer's start.
+pub(super) fn write_takes(
+  takes: Vec<Measured>,
   pause: f32,
-  levels: &std::collections::HashMap<u64, Level>,
-  output: &std::path::Path,
-) -> Result<(u32, u64, Vec<Span>), VoiceError> {
-  // First pass: each take's rate, loudness and peak.
-  let mut measured = Vec::with_capacity(pieces.len());
-  let mut takes = Vec::with_capacity(pieces.len());
-  let mut rate = 0;
-  for (id, path, start, pause_after) in pieces {
-    let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
-    let level = levels.get(&id).copied().unwrap_or_default();
-    takes.push((level, loudness::measure(&audio.samples, audio.rate), peak(&audio.samples)));
-    rate = rate.max(audio.rate);
-    measured.push(Measured { id, path, start, pause_after });
-  }
-  let gains = level_gains(&takes);
-  let rate = if rate == 0 { 24_000 } else { rate };
+  rate: u32,
+  writer: &mut wav::MonoWriter,
+) -> Result<Vec<FrameSpan>, VoiceError> {
   let frames = |seconds: f32| crate::audio::frames(seconds.max(0.0), rate);
-  let ms = |length: u64| length * 1000 / u64::from(rate);
-  let mut writer = wav::MonoWriter::create(output, rate).map_err(|_| VoiceError::Output)?;
   let mut written = 0u64;
   // The last take waits unwritten, so a shorter pause can still trim its trailing silence.
   let mut pending: Vec<f32> = Vec::new();
-  let mut spans: Vec<Span> = Vec::new();
+  let mut spans: Vec<FrameSpan> = Vec::new();
   let mut after = 0.0f32;
-  for (index, (take, gain)) in measured.into_iter().zip(gains).enumerate() {
+  for (index, take) in takes.into_iter().enumerate() {
     if index > 0 {
-      let base = match take.start {
-        Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
-        Start::Paragraph => PARAGRAPH_GAP * pause,
-        Start::Turn => TURN_GAP * pause,
-      };
-      let gap = base + after;
+      let gap = gap_before(take.start, pause, after);
       if gap < 0.0 {
         let trim = trailing_silence(&pending, frames(-gap));
         pending.truncate(pending.len() - trim);
         if let Some(last) = spans.last_mut() {
-          last.end_ms = last.end_ms.min(ms(written + pending.len() as u64));
+          last.2 = last.2.min(written + pending.len() as u64);
         }
       }
       writer.append(&pending).map_err(|_| VoiceError::Output)?;
@@ -205,12 +201,50 @@ pub fn join_to_file(
     }
     let audio = wav::read(&take.path).map_err(|_| VoiceError::Output)?;
     let stereo = resample::convert(audio.samples, audio.rate, rate);
-    pending = stereo.iter().step_by(CHANNELS).map(|sample| sample * gain).collect();
-    spans.push(Span { id: take.id, start_ms: ms(written), end_ms: ms(written + pending.len() as u64) });
+    pending = stereo.iter().step_by(CHANNELS).map(|sample| sample * take.gain).collect();
+    spans.push((take.id, written, written + pending.len() as u64));
     after = take.pause_after;
   }
   writer.append(&pending).map_err(|_| VoiceError::Output)?;
+  Ok(spans)
+}
+
+/// Frames as milliseconds at `rate`.
+pub(super) fn to_ms(frames: u64, rate: u32) -> u64 {
+  frames * 1000 / u64::from(rate)
+}
+
+/// Joins takes straight into a mono file with only one take in memory at a time: the same audio
+/// as `join_levelled`, for projects as long as a book. Returns the rate, frames written and spans.
+pub fn join_to_file(
+  pieces: Vec<Piece>,
+  pause: f32,
+  levels: &std::collections::HashMap<u64, Level>,
+  output: &std::path::Path,
+) -> Result<(u32, u64, Vec<Span>), VoiceError> {
+  // First pass: each take's rate, loudness and peak.
+  let mut takes = Vec::with_capacity(pieces.len());
+  let mut rate = 0;
+  for (id, path, _, _) in &pieces {
+    let audio = wav::read(path).map_err(|_| VoiceError::Output)?;
+    let level = levels.get(id).copied().unwrap_or_default();
+    takes.push((level, loudness::measure(&audio.samples, audio.rate), peak(&audio.samples)));
+    rate = rate.max(audio.rate);
+  }
+  let gains = level_gains(&takes);
+  let rate = if rate == 0 { 24_000 } else { rate };
+  let measured = pieces
+    .into_iter()
+    .zip(gains)
+    .map(|((id, path, start, pause_after), gain)| Measured { id, path, start, pause_after, gain })
+    .collect();
+  let mut writer = wav::MonoWriter::create(output, rate).map_err(|_| VoiceError::Output)?;
+  let spans = write_takes(measured, pause, rate, &mut writer)?;
   let total = writer.finish().map_err(|_| VoiceError::Output)?;
+  let spans = spans
+    .into_iter()
+    .map(|(id, start, end)| Span { id, start_ms: to_ms(start, rate), end_ms: to_ms(end, rate) })
+    .collect();
   Ok((rate, total, spans))
 }
 
@@ -236,7 +270,7 @@ pub fn join_levelled(
 }
 
 /// Mono samples at the end of `samples` that are silent, up to `limit`.
-fn trailing_silence(samples: &[f32], limit: usize) -> usize {
+pub(super) fn trailing_silence(samples: &[f32], limit: usize) -> usize {
   samples.iter().rev().take(limit).take_while(|sample| sample.abs() < SILENCE).count()
 }
 
@@ -472,16 +506,22 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let current = project.current_render.as_ref().map(|current| current.library_id);
   let keys = project.render_keys();
   let turns = project.turns();
-  let sounding: Vec<Piece> = project
+  let starts: Vec<usize> = project.chapter_starts().into_iter().map(|(index, _)| index).collect();
+  let mut audible_ms = 0u64;
+  let sounding: Vec<(usize, Piece)> = project
     .sentences
     .iter()
-    .filter_map(|sentence| {
+    .enumerate()
+    .filter_map(|(index, sentence)| {
       let key = sentence.take.as_ref()?;
-      let silent = project.takes.get(key).is_none_or(|take| take.silent);
+      let info = project.takes.get(key);
+      let silent = info.is_none_or(|take| take.silent);
+      audible_ms += info.map_or(0, |take| take.duration_ms);
       let path = projects.take_path(&project.id, key).ok()?;
       let pause_after = sentence.own.pause_after.unwrap_or_default();
       let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
-      (!silent).then_some((sentence.id, path, start, pause_after))
+      let chapter = starts.iter().filter(|first| **first <= index).count();
+      (!silent).then_some((chapter, (sentence.id, path, start, pause_after)))
     })
     .collect();
   if sounding.is_empty() {
@@ -490,11 +530,24 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let (output_id, output) = app.state::<Takes>().reserve();
   let pause = project.voice.pause;
   let levels = project.levels();
+  // A long book is joined chapter by chapter, so an edit re-joins only its chapter.
+  let joins = projects.joins_path(&project.id).map_err(|_| VoiceError::Output)?;
+  let by_chapter = starts.len() > 1 && audible_ms >= super::joins::CHAPTER_JOIN_MS;
   let work = {
     let output = output.clone();
     move || -> Result<(u64, Vec<f32>, Vec<Span>), VoiceError> {
       // Streams to the file, so a book-length project never sits in memory whole.
-      let (rate, frames, spans) = join_to_file(sounding, pause, &levels, &output)?;
+      let (rate, frames, spans) = if by_chapter {
+        let mut chapters: Vec<Vec<Piece>> = Vec::new();
+        for (chapter, piece) in sounding {
+          chapters.resize_with(chapters.len().max(chapter + 1), Vec::new);
+          chapters[chapter].push(piece);
+        }
+        super::joins::join_chapters(chapters, pause, &levels, &joins, &output)?
+      } else {
+        let _ = std::fs::remove_dir_all(&joins);
+        join_to_file(sounding.into_iter().map(|(_, piece)| piece).collect(), pause, &levels, &output)?
+      };
       let peaks = wav::file_peaks(&output, frames, WAVEFORM_BARS).map_err(|_| VoiceError::Output)?;
       Ok((frames * 1000 / u64::from(rate), peaks, spans))
     }

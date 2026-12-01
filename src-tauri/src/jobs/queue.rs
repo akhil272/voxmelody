@@ -92,6 +92,8 @@ struct Inner {
   next: u64,
   /// Running jobs asked to stop.
   cancelling: HashSet<u64>,
+  /// No job starts but samples someone is waiting to hear; the running one finishes.
+  paused: bool,
 }
 
 impl Inner {
@@ -110,8 +112,10 @@ impl Inner {
     if jobs.clone().any(|job| job.state == JobState::Running) {
       return None;
     }
-    let waiting = jobs.filter(|job| job.state == JobState::Waiting);
-    waiting.min_by_key(|job| (!job.kind.is_interactive(), job.id)).map(|job| job.id)
+    // Waiting jobs start in the order listed, which the user may change.
+    let waiting = jobs.enumerate().filter(|(_, job)| job.state == JobState::Waiting);
+    let allowed = waiting.filter(|(_, job)| !self.paused || job.kind.is_interactive());
+    allowed.min_by_key(|(position, job)| (!job.kind.is_interactive(), *position)).map(|(_, job)| job.id)
   }
 
   /// Keeps unfinished jobs and the newest finished ones.
@@ -170,7 +174,7 @@ impl Queue {
       }
     }
     let next = records.iter().map(|record| record.job.id).max().unwrap_or(0) + 1;
-    let queue = Self { inner: Mutex::new(Inner { records, next, cancelling: HashSet::new() }), changed: Notify::new(), file, listener, gate };
+    let queue = Self { inner: Mutex::new(Inner { records, next, cancelling: HashSet::new(), paused: false }), changed: Notify::new(), file, listener, gate };
     if let Ok(mut inner) = queue.inner.lock() {
       inner.prune();
       queue.save(&inner);
@@ -329,6 +333,33 @@ impl Queue {
       }
       notified.await;
     }
+  }
+
+  /// Holds every waiting job, or lets them start again.
+  pub fn set_paused(&self, paused: bool) {
+    self.lock().paused = paused;
+    self.changed.notify_waiters();
+  }
+
+  pub fn is_paused(&self) -> bool {
+    self.lock().paused
+  }
+
+  /// Moves a waiting job to just before `before`, or to the end. False when it is not waiting.
+  pub fn move_before(&self, id: u64, before: Option<u64>) -> bool {
+    let mut inner = self.lock();
+    let Some(from) = inner.records.iter().position(|record| record.job.id == id && record.job.state == JobState::Waiting)
+    else {
+      return false;
+    };
+    let record = inner.records.remove(from);
+    let to = before
+      .and_then(|before| inner.records.iter().position(|record| record.job.id == before))
+      .unwrap_or(inner.records.len());
+    inner.records.insert(to, record);
+    self.save(&inner);
+    self.changed.notify_waiters();
+    true
   }
 
   /// Jobs that are running or waiting, with their kinds.
@@ -512,5 +543,25 @@ mod tests {
     assert_eq!(jobs.len(), HISTORY);
     assert!(jobs.iter().all(|job| job.kind == JobKind::Voice && job.error.as_deref() == Some("engine")));
     assert!(jobs.windows(2).all(|pair| pair[0].id < pair[1].id));
+  }
+
+  #[test]
+  fn waits_while_paused_and_starts_in_the_order_set() {
+    let queue = Queue::new(None, Box::new(|_| {}), Box::new(|_| true));
+    let first = queue.add(JobKind::Voice, Lane::Processor, 0, "One", Value::Null);
+    let second = queue.add(JobKind::Voice, Lane::Processor, 0, "Two", Value::Null);
+    let third = queue.add(JobKind::Voice, Lane::Processor, 0, "Three", Value::Null);
+    queue.set_paused(true);
+    assert_eq!(queue.lock().next_in(Lane::Processor), None);
+    let sample = queue.add(JobKind::Preview, Lane::Processor, 0, "Sample", Value::Null);
+    assert_eq!(queue.lock().next_in(Lane::Processor), Some(sample));
+    queue.cancel(sample);
+    queue.set_paused(false);
+    assert!(queue.move_before(third, Some(first)));
+    assert_eq!(queue.lock().next_in(Lane::Processor), Some(third));
+    assert!(queue.move_before(third, None));
+    assert_eq!(queue.lock().next_in(Lane::Processor), Some(first));
+    let order: Vec<u64> = queue.list().iter().filter(|job| job.state == JobState::Waiting).map(|job| job.id).collect();
+    assert_eq!(order, vec![first, second, third]);
   }
 }

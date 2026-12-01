@@ -64,6 +64,20 @@ impl MonoWriter {
     Ok(())
   }
 
+  /// Frames written so far.
+  pub fn frames(&self) -> u64 {
+    self.frames
+  }
+
+  /// Copies the audio of a mono 16-bit file this writer made, at the same rate, as it is.
+  pub fn append_file(&mut self, path: &Path) -> std::io::Result<()> {
+    let mut file = std::fs::File::open(path)?;
+    file.seek(SeekFrom::Start(u64::from(HEADER_BYTES) + 8))?;
+    let copied = std::io::copy(&mut file, &mut self.file)?;
+    self.frames += copied / u64::from(SAMPLE_BYTES);
+    Ok(())
+  }
+
   /// Writes the sizes; returns the frames written.
   pub fn finish(mut self) -> std::io::Result<u64> {
     let data = u32::try_from(self.frames * u64::from(SAMPLE_BYTES)).map_err(|_| invalid())?;

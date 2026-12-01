@@ -29,6 +29,7 @@
   const running = $derived(own || jobs.running.length > 0);
   const percent = $derived(toPercent(own && job ? job.progress : jobsProgress(jobs.running), 1));
   const status = $derived.by(() => {
+    if (jobs.paused && jobs.running.length === 0 && job?.state !== "running") return copy.held(jobs.waiting.length);
     if (!own || !job) return copy.button(jobs.active.length);
     return job.state === "waiting" ? copy.queued : label;
   });
