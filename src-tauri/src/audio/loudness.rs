@@ -79,6 +79,13 @@ pub fn measure_frames(frames: impl Iterator<Item = [f32; CHANNELS]>, count: usiz
   (!loud.is_empty()).then(|| to_lufs(mean(&loud)))
 }
 
+/// Plain RMS in dBFS of every sample, or `None` for silence.
+pub fn rms_frames(frames: impl Iterator<Item = [f32; CHANNELS]>, count: usize) -> Option<f64> {
+  let total: f64 = frames.flat_map(|frame| frame.map(|sample| f64::from(sample) * f64::from(sample))).sum();
+  let power = total / (count * CHANNELS).max(1) as f64;
+  (power > 0.0).then(|| 10.0 * power.log10())
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

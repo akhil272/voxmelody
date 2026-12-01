@@ -9,12 +9,14 @@
   import { Card } from "#lib/components/ui/card/index.js";
   import { COPY } from "#lib/constants.js";
   import { cn, formatTime } from "#lib/utils.js";
+  import { exporter } from "#lib/voice/exporter.svelte.js";
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
   let { selected }: { selected: number[] } = $props();
 
   const copy = COPY.player;
+  const exportCopy = COPY.voice.exporter;
   const busy = $derived(playback.playing || playback.sentence !== null);
 </script>
 
@@ -49,10 +51,18 @@
       >
         <RepeatIcon />
       </Button>
-      {#if voice.exported}<Badge tone="success">{COPY.clip.exported}</Badge>{/if}
-      <Button variant="outline" onclick={() => voice.export()}>
+      <span class="shrink-0 text-sm" aria-live="polite">
+        {#if exporter.error}
+          <span role="alert" class="text-destructive">{exportCopy.errors[exporter.error]}</span>
+        {:else if exporter.state !== "idle"}
+          <span class="text-muted-foreground">{exportCopy[exporter.state]}</span>
+        {:else if exporter.done !== null}
+          <Badge tone="success">{exportCopy.done(exporter.done)}</Badge>
+        {/if}
+      </span>
+      <Button variant="outline" disabled={exporter.state !== "idle"} onclick={() => void exporter.show()}>
         <DownloadIcon />
-        {COPY.clip.export}
+        {exportCopy.button}
       </Button>
     </div>
   </Card>

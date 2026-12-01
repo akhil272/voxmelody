@@ -85,6 +85,10 @@ pub struct ProjectView {
   pub sentences: Vec<SentenceView>,
   /// Where each sentence sits in the Current render.
   pub spans: Vec<Span>,
+  /// Chapter headings found in the script, in order.
+  pub chapters: Vec<String>,
+  /// The choices of the last export.
+  pub export: Option<crate::export::ExportChoices>,
 }
 
 impl From<&Project> for ProjectView {
@@ -118,6 +122,8 @@ impl From<&Project> for ProjectView {
       named: project.named,
       sentences,
       spans: project.current_render.as_ref().map(|current| current.spans.clone()).unwrap_or_default(),
+      chapters: project.chapter_starts().into_iter().map(|(_, title)| title).collect(),
+      export: project.export.clone(),
     }
   }
 }

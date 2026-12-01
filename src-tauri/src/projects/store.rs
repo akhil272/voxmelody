@@ -305,6 +305,9 @@ pub struct Project {
   /// Headings of an imported script, kept as chapter markers for export.
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub chapters: Vec<String>,
+  /// The choices of the last export, offered again next time.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub export: Option<crate::export::ExportChoices>,
   /// Words said another way in every project, read with the project and never saved in it.
   #[serde(skip)]
   pub common: Vec<Rule>,
@@ -520,6 +523,36 @@ impl Project {
       !drop
     });
     true
+  }
+
+  /// Records an export as a version that is always kept, unless the latest version is the same export.
+  pub fn record_export(&mut self, format: &str) {
+    if self.sentences.is_empty() {
+      return;
+    }
+    let change = Change::Exported { format: format.to_string() };
+    let mut version = self.snapshot(change.clone());
+    version.exported = true;
+    if self.versions.last().is_some_and(|latest| latest.change == change && latest.sounds_like(&version)) {
+      return;
+    }
+    self.versions.push(version);
+  }
+
+  /// Where each chapter starts: the first paragraph at or after the last chapter whose text is its heading.
+  pub fn chapter_starts(&self) -> Vec<(usize, String)> {
+    let mut starts = Vec::new();
+    let mut from = 0;
+    for heading in &self.chapters {
+      let found = self.sentences[from.min(self.sentences.len())..]
+        .iter()
+        .position(|sentence| sentence.paragraph && sentence.text.trim() == heading.trim());
+      if let Some(offset) = found {
+        starts.push((from + offset, heading.clone()));
+        from += offset + 1;
+      }
+    }
+    starts
   }
 
   /// Brings back a version as a new one; the project as it was is recorded first, so nothing is lost.
@@ -798,6 +831,7 @@ impl Projects {
       versions: Vec::new(),
       words: Vec::new(),
       chapters: Vec::new(),
+      export: None,
       common: self.words.load(),
     };
     project.update(script, voice);

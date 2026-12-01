@@ -14,11 +14,44 @@ const MAX_REDUCTION_DB: f32 = 12.0;
 const TOLERANCE_LU: f64 = 0.05;
 const PASSES: usize = 8;
 
+/// How loud the result should be, and the highest a sample may reach.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Target {
+  pub level: Level,
+  pub ceiling: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Level {
+  /// Integrated loudness, for listening.
+  Lufs(f64),
+  /// Plain RMS in dBFS over the whole file, as audiobook platforms measure it.
+  Rms(f64),
+}
+
+impl Level {
+  fn value(self) -> f64 {
+    match self {
+      Self::Lufs(value) | Self::Rms(value) => value,
+    }
+  }
+
+  fn measure(self, frames: impl Iterator<Item = [f32; CHANNELS]>, count: usize, rate: u32) -> Option<f64> {
+    match self {
+      Self::Lufs(_) => loudness::measure_frames(frames, count, rate),
+      Self::Rms(_) => loudness::rms_frames(frames, count),
+    }
+  }
+}
+
+/// Music and mixes.
+pub const LOUD: Target = Target { level: Level::Lufs(TARGET_LUFS), ceiling: CEILING };
+
 /// The gain for each frame that keeps every sample at or below the ceiling.
-fn curve(samples: &[f32], gain: f32, rate: u32) -> Vec<f32> {
+fn curve(samples: &[f32], gain: f32, rate: u32, ceiling: f32) -> Vec<f32> {
   let window = frames(LOOKAHEAD_SECONDS, rate).max(1);
   let release = 1.0 - (-1.0 / (RELEASE_SECONDS * rate as f32)).exp();
-  let needed = |frame: &[f32; CHANNELS]| (CEILING / (peak(frame) * gain).max(f32::MIN_POSITIVE)).min(1.0);
+  let needed = |frame: &[f32; CHANNELS]| (ceiling / (peak(frame) * gain).max(f32::MIN_POSITIVE)).min(1.0);
   let mut gains: Vec<f32> = samples.as_chunks::<CHANNELS>().0.iter().map(needed).collect();
 
   // Each frame takes the lowest gain needed within the lookahead.
@@ -54,22 +87,29 @@ fn curve(samples: &[f32], gain: f32, rate: u32) -> Vec<f32> {
 
 /// Limiting lowers loudness, so the gain is corrected until the result is on target.
 pub fn normalise(samples: &mut [f32], rate: u32) {
-  let Some(current) = loudness::measure(samples, rate) else { return };
-  let highest = from_db(MAX_REDUCTION_DB) * CEILING / peak(samples).max(f32::MIN_POSITIVE);
-  let mut gain = from_db((TARGET_LUFS - current) as f32).min(highest);
-  let mut gains = curve(samples, gain, rate);
+  normalise_to(samples, rate, LOUD);
+}
+
+/// The same for any target, such as an export preset.
+pub fn normalise_to(samples: &mut [f32], rate: u32, target: Target) {
+  let (level, ceiling) = (target.level, target.ceiling);
+  let count = samples.len() / CHANNELS;
+  let Some(current) = level.measure(samples.as_chunks::<CHANNELS>().0.iter().copied(), count, rate) else { return };
+  let highest = from_db(MAX_REDUCTION_DB) * ceiling / peak(samples).max(f32::MIN_POSITIVE);
+  let mut gain = from_db((level.value() - current) as f32).min(highest);
+  let mut gains = curve(samples, gain, rate, ceiling);
   for _ in 0..PASSES {
     let limited = samples.as_chunks::<CHANNELS>().0.iter().zip(&gains).map(|(frame, gain)| frame.map(|x| x * gain));
-    let Some(result) = loudness::measure_frames(limited, gains.len(), rate) else { break };
-    let next = (gain * from_db((TARGET_LUFS - result) as f32)).min(highest);
-    if (TARGET_LUFS - result).abs() < TOLERANCE_LU || next == gain {
+    let Some(result) = level.measure(limited, gains.len(), rate) else { break };
+    let next = (gain * from_db((level.value() - result) as f32)).min(highest);
+    if (level.value() - result).abs() < TOLERANCE_LU || next == gain {
       break;
     }
     gain = next;
-    gains = curve(samples, gain, rate);
+    gains = curve(samples, gain, rate, ceiling);
   }
   for (frame, gain) in samples.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(gains) {
-    frame.iter_mut().for_each(|sample| *sample = (*sample * gain).clamp(-CEILING, CEILING));
+    frame.iter_mut().for_each(|sample| *sample = (*sample * gain).clamp(-ceiling, ceiling));
   }
 }
 
@@ -88,13 +128,28 @@ mod tests {
         [amplitude * (i as f32 * 0.06).sin(); CHANNELS]
       })
       .collect();
-    let raised = curve(&samples, 4.0, RATE);
+    let raised = curve(&samples, 4.0, RATE, CEILING);
     for (frame, gain) in samples.as_chunks::<CHANNELS>().0.iter().zip(raised) {
       assert!(peak(frame) * gain <= CEILING + 0.001);
     }
     normalise(&mut samples, RATE);
     assert!(peak(&samples) <= CEILING);
     assert!((loudness::measure(&samples, RATE).unwrap() - TARGET_LUFS).abs() < 0.1);
+  }
+
+  #[test]
+  fn reaches_an_rms_target_under_a_lower_ceiling() {
+    let mut samples: Vec<f32> = (0..RATE as usize * 10)
+      .flat_map(|i| {
+        let amplitude = if i % 24_000 < 1_000 { 0.9 } else { 0.05 };
+        [amplitude * (i as f32 * 0.06).sin(); CHANNELS]
+      })
+      .collect();
+    let ceiling = from_db(-3.5);
+    normalise_to(&mut samples, RATE, Target { level: Level::Rms(-20.0), ceiling });
+    assert!(peak(&samples) <= ceiling);
+    let rms = loudness::rms_frames(samples.as_chunks::<CHANNELS>().0.iter().copied(), samples.len() / CHANNELS).unwrap();
+    assert!((rms + 20.0).abs() < 0.1, "{rms}");
   }
 
   #[test]

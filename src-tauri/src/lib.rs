@@ -2,6 +2,7 @@ mod audio;
 mod background;
 mod clones;
 mod engine;
+mod export;
 mod jobs;
 mod library;
 mod load;
@@ -95,6 +96,7 @@ pub fn run() {
       projects::commands::speaking_rate,
       projects::commands::set_chapters,
       projects::commands::render_project,
+      export::commands::export_project,
       voice::commands::speak,
       music::commands::compose,
       music::commands::graphics_info,

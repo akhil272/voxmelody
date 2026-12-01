@@ -26,7 +26,7 @@ fn is_reserved(stem: &str) -> bool {
 }
 
 /// A file name stem that is valid on every system.
-fn stem(title: &str) -> String {
+pub fn stem(title: &str) -> String {
   // Dots go too: a title must not look like an extension or a parent folder.
   let unsafe_character = |c: char| c.is_control() || r#"<>:"/\|?*."#.contains(c);
   let clean: String = title.chars().map(|c| if unsafe_character(c) { ' ' } else { c }).collect();

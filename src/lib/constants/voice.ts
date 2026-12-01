@@ -1,3 +1,5 @@
+import type { CaptionFormat, ExportChoices, ExportFormat, ExportLoudness, ExportRange } from "#lib/projects/types.js";
+
 /** A project renders a sentence at a time, so it can be as long as a set of book chapters. */
 export const MAX_SCRIPT_LENGTH = 500_000;
 /** Longest selection offered for Pronunciation, in characters. */
@@ -121,3 +123,21 @@ export const VOICE_SAMPLES: Record<string, string> = {
   vi: "Xin chào, đây là giọng nói của tôi.",
   zh: "你好，这就是我的声音。",
 };
+
+/** Export choices for a project that has not been exported yet. */
+export const EXPORT_DEFAULTS: ExportChoices = {
+  format: "mp3",
+  captions: null,
+  loudness: "standard",
+  bitrate: 192,
+  range: "whole",
+  chapter: 0,
+  perChapter: false,
+};
+export const EXPORT_FORMATS: readonly ExportFormat[] = ["mp3", "wav", "flac"];
+export const CAPTION_FORMATS: readonly CaptionFormat[] = ["srt", "vtt"];
+export const EXPORT_LOUDNESS: readonly ExportLoudness[] = ["standard", "video", "audiobook"];
+export const EXPORT_BITRATES = [128, 192, 256, 320] as const;
+/** How long "Exported" shows in the header. */
+export const EXPORT_NOTICE_MS = 4000;
+export const EXPORT_RANGES: readonly ExportRange[] = ["whole", "selection", "chapter"];
