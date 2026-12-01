@@ -43,7 +43,10 @@ export {
   rangesField,
   sentenceGutter,
   setCounts,
+  setSpeakers,
   setWords,
+  speakerGutter,
+  speakersField,
   wordMarks,
   setPlaying,
   setRanges,
@@ -61,6 +64,9 @@ export {
 } from "./utils/sentences.js";
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
+export { detectDialogue } from "./utils/dialogue.js";
+export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours, speakerTags } from "./utils/speakers.js";
+export type { SpeakerTag } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";

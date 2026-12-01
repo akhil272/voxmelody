@@ -11,6 +11,7 @@ import {
 } from "@codemirror/view";
 import type { Rule, SentenceRange, SentenceState } from "#lib/projects/types.js";
 import { worstState } from "./sentences.js";
+import type { SpeakerTag } from "./speakers.js";
 import { ruleFor, wordPattern } from "./words.js";
 
 /** Pieces of the script editor built on CodeMirror. */
@@ -20,6 +21,7 @@ export const setStates = StateEffect.define<Record<number, SentenceState>>();
 export const setPlaying = StateEffect.define<number | null>();
 export const setCounts = StateEffect.define<Record<number, number>>();
 export const setWords = StateEffect.define<Rule[]>();
+export const setSpeakers = StateEffect.define<Record<number, SpeakerTag>>();
 
 /** Sentence ranges, moved along as text is typed until the next save brings exact ones. */
 export const rangesField = StateField.define<SentenceRange[]>({
@@ -45,6 +47,15 @@ export const countsField = StateField.define<Record<number, number>>({
   create: () => ({}),
   update(value, transaction) {
     for (const effect of transaction.effects) if (effect.is(setCounts)) return effect.value;
+    return value;
+  },
+});
+
+/** Speaker tags for sentences that start a paragraph, by sentence. */
+export const speakersField = StateField.define<Record<number, SpeakerTag>>({
+  create: () => ({}),
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setSpeakers)) return effect.value;
     return value;
   },
 });
@@ -174,6 +185,68 @@ export function sentenceGutter(
   });
 }
 
+/** A paragraph's speaker, as a quiet tag in its colour that opens the speaker list. */
+class SpeakerMark extends GutterMarker {
+  id: number;
+  tag: SpeakerTag;
+  label: (name: string) => string;
+
+  constructor(id: number, tag: SpeakerTag, label: (name: string) => string) {
+    super();
+    this.id = id;
+    this.tag = tag;
+    this.label = label;
+  }
+
+  eq(other: SpeakerMark) {
+    return other.id === this.id && other.tag.name === this.tag.name && other.tag.colour === this.tag.colour;
+  }
+
+  toDOM() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-speaker-tag";
+    button.style.setProperty("--tag", `var(--speaker-${this.tag.colour})`);
+    button.textContent = this.tag.name;
+    button.title = this.label(this.tag.name);
+    button.setAttribute("aria-label", button.title);
+    button.dataset.sentence = String(this.id);
+    return button;
+  }
+}
+
+/** Speaker tags beside paragraphs, once a project has two or more speakers. */
+export function speakerGutter(
+  label: (name: string) => string,
+  onspeaker: (id: number, anchor: { left: number; top: number }) => void,
+): Extension {
+  return gutter({
+    class: "cm-speaker-gutter",
+    lineMarker(view, line) {
+      const tags = view.state.field(speakersField);
+      const starting = view.state
+        .field(rangesField)
+        .find((range) => range.from >= line.from && range.from <= line.to && tags[range.id]);
+      return starting ? new SpeakerMark(starting.id, tags[starting.id], label) : null;
+    },
+    lineMarkerChange: (update) =>
+      update.docChanged ||
+      update.transactions.some((transaction) =>
+        transaction.effects.some((effect) => effect.is(setRanges) || effect.is(setSpeakers)),
+      ),
+    domEventHandlers: {
+      mousedown(view, _line, event) {
+        const target = (event.target as HTMLElement).closest<HTMLElement>(".cm-speaker-tag");
+        if (!target?.dataset.sentence) return false;
+        const box = target.getBoundingClientRect();
+        const host = view.dom.getBoundingClientRect();
+        onspeaker(Number(target.dataset.sentence), { left: box.left - host.left, top: box.bottom - host.top });
+        return true;
+      },
+    },
+  });
+}
+
 /** Underlines each word said another way, with how it is said on hover. Only visible lines are searched. */
 export function wordMarks(saidAs: (say: string) => string) {
   const build = (rules: Rule[]) => {
@@ -219,6 +292,28 @@ export const editorTheme = EditorView.theme({
   ".cm-gutters": { backgroundColor: "transparent", border: "none" },
   ".cm-sentence-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "center", width: "2rem" },
   ".cm-line-marks": { display: "flex", flexDirection: "column", alignItems: "center" },
+  ".cm-speaker-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "end", maxWidth: "6.5rem", paddingLeft: "0.5rem" },
+  ".cm-speaker-tag": {
+    marginTop: "0.3rem",
+    maxWidth: "6rem",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    borderRadius: "9999px",
+    padding: "0 0.5rem",
+    fontSize: "0.6875rem",
+    fontWeight: "600",
+    letterSpacing: "0.04em",
+    lineHeight: "1.25rem",
+    textTransform: "uppercase",
+    cursor: "pointer",
+    color: "var(--tag)",
+    backgroundColor: "color-mix(in oklab, var(--tag) 10%, transparent)",
+  },
+  ".cm-speaker-tag:hover, .cm-speaker-tag:focus-visible": {
+    outline: "none",
+    backgroundColor: "color-mix(in oklab, var(--tag) 20%, transparent)",
+  },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "color-mix(in oklab, var(--primary) 22%, transparent) !important",
   },

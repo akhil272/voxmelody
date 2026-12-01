@@ -17,6 +17,8 @@
     tone?: "destructive" | "default";
     /** Another way to go ahead, shown before confirm. */
     secondary?: { label: string; onclick: () => void };
+    /** Confirm waits until something in the dialog is done. */
+    disabled?: boolean;
     children?: Snippet;
   }
 
@@ -30,6 +32,7 @@
     oncancel,
     tone = "destructive",
     secondary,
+    disabled = false,
     children,
   }: Props = $props();
 </script>
@@ -54,7 +57,7 @@
             {secondary.label}
           </Primitive.Action>
         {/if}
-        <Primitive.Action class={buttonVariants({ variant: tone })} onclick={onconfirm}>
+        <Primitive.Action class={buttonVariants({ variant: tone })} {disabled} onclick={onconfirm}>
           {confirm}
         </Primitive.Action>
       </div>

@@ -10,10 +10,12 @@
     positionMs: number;
     /** Sentences selected in the text, marked on the timeline. */
     selected: number[];
+    /** Each sentence's speaker colour; empty for a single voice. */
+    colours: Record<number, number>;
     onseek: (ms: number) => void;
   }
 
-  let { spans, sentences, durationMs, positionMs, selected, onseek }: Props = $props();
+  let { spans, sentences, durationMs, positionMs, selected, colours, onseek }: Props = $props();
 
   const byId = $derived(new Map(sentences.map((sentence) => [sentence.id, sentence])));
   // Takes from before waveforms were kept show a flat bar.
@@ -67,6 +69,12 @@
           style:height="{Math.min(peaks === flat ? peak : peak / loudest, 1) * 100}%"
         ></span>
       {/each}
+      {#if colours[span.id] !== undefined}
+        <span
+          class="absolute inset-x-0 bottom-0 h-0.5 rounded-full opacity-70"
+          style:background-color="var(--speaker-{colours[span.id]})"
+        ></span>
+      {/if}
     </div>
   {/each}
   <div class="pointer-events-none absolute inset-y-0 w-0.5 rounded-full bg-primary" style:left="{percent(positionMs)}%"></div>

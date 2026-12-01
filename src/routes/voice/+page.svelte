@@ -9,15 +9,26 @@
   import ImportButton from "#lib/components/voice/import-button.svelte";
   import ImportDialog from "#lib/components/voice/import-dialog.svelte";
   import ExportDialog from "#lib/components/voice/export-dialog.svelte";
+  import DialogueBar from "#lib/components/voice/dialogue-bar.svelte";
+  import SpeakerMenu from "#lib/components/voice/speaker-menu.svelte";
   import VoiceControls from "#lib/components/voice/voice-controls.svelte";
   import { onMount, untrack } from "svelte";
   import { jobs } from "#lib/jobs/store.svelte.js";
   import { COPY, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
   import type { SentenceState } from "#lib/projects/types.js";
-  import { countWords, formatSpokenLength, locateSentences, projectSeconds, sentenceState, spanAt } from "#lib/utils.js";
+  import {
+    countWords,
+    formatSpokenLength,
+    locateSentences,
+    projectSeconds,
+    sentenceState,
+    spanAt,
+    speakerTags,
+  } from "#lib/utils.js";
   import { speakingRate } from "#lib/projects/api.js";
   import { exporter } from "#lib/voice/exporter.svelte.js";
   import { importer } from "#lib/voice/importer.svelte.js";
+  import { speakers } from "#lib/voice/speakers.svelte.js";
   import { words } from "#lib/voice/words.svelte.js";
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
@@ -29,6 +40,9 @@
   /** Seconds per character the chosen voice takes, once it has spoken here. */
   let rate = $state<number | null>(null);
   let anchor = $state<{ left: number; top: number } | null>(null);
+  /** The speaker list opened from a paragraph's tag. */
+  let speakerMenu = $state<{ sentence: number; anchor: { left: number; top: number } } | null>(null);
+  const tags = $derived(speakerTags(voice.project));
 
   const sentences = $derived(voice.project?.sentences ?? []);
   const spans = $derived(voice.project?.spans ?? []);
@@ -106,6 +120,7 @@
 <StudioPage id="voice">
   <div class="flex h-full flex-col gap-5 p-8">
     <ProjectHeader />
+    <DialogueBar />
     <div class="flex min-h-0 flex-1 gap-5">
       <div
         class="relative flex min-h-0 flex-1 flex-col gap-2"
@@ -136,7 +151,13 @@
           onplay={(ids: number[]) => voice.playSentences(ids)}
           onplayshortcut={() => (selected.length > 0 ? voice.playSentences(selected) : playback.toggle())}
           ontakes={(id: number) => takes.open(id)}
+          speakers={tags}
+          onspeaker={(sentence: number, at: { left: number; top: number }) => (speakerMenu = { sentence, anchor: at })}
+          onnextspeaker={(id: number) => void speakers.next(id)}
         />
+        {#if speakerMenu}
+          <SpeakerMenu sentence={speakerMenu.sentence} anchor={speakerMenu.anchor} onclose={() => (speakerMenu = null)} />
+        {/if}
         {#if anchor && selected.length > 0 && voice.project}
           <SelectionToolbar ids={selected} {anchor} text={selectedText} />
         {/if}

@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 
-use super::render::{Piece, join_files};
+use super::render::{Piece, Start, join_files};
+use super::speakers::{NewSpeaker, Speaker, SpeakerChange};
 use super::store::{Change, Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
 use super::words::{self, Rule};
 use crate::audio::wav;
@@ -37,6 +38,8 @@ pub struct SentenceView {
   pub take_count: usize,
   /// Its voice reads differently each time, so New take is offered.
   pub new_take: bool,
+  /// Who says it, once the project has speakers.
+  pub speaker: Option<u32>,
 }
 
 /// One of a sentence's takes, as the take list shows it.
@@ -89,6 +92,9 @@ pub struct ProjectView {
   pub chapters: Vec<String>,
   /// The choices of the last export.
   pub export: Option<crate::export::ExportChoices>,
+  pub speakers: Vec<Speaker>,
+  /// The offer to set up speakers was answered.
+  pub dialogue_dismissed: bool,
 }
 
 impl From<&Project> for ProjectView {
@@ -111,7 +117,8 @@ impl From<&Project> for ProjectView {
           peaks: take.map(|take| take.peaks.clone()).unwrap_or_default(),
           own: sentence.own.clone(),
           take_count: project.takes_of(sentence.id).len(),
-          new_take: varies(&project.settings_for(&sentence.own).model),
+          new_take: varies(&project.settings_of(sentence).model),
+          speaker: sentence.speaker,
         }
       })
       .collect();
@@ -124,6 +131,8 @@ impl From<&Project> for ProjectView {
       spans: project.current_render.as_ref().map(|current| current.spans.clone()).unwrap_or_default(),
       chapters: project.chapter_starts().into_iter().map(|(_, title)| title).collect(),
       export: project.export.clone(),
+      speakers: project.speakers.clone(),
+      dialogue_dismissed: project.dialogue_dismissed,
     }
   }
 }
@@ -305,11 +314,11 @@ pub async fn keep_take(projects: State<'_, Projects>, id: String, key: String, k
 }
 
 /// The takes as pieces to join, leaving out silent and missing ones.
-fn pieces(projects: &Projects, project: &Project, takes: impl IntoIterator<Item = (u64, String, bool, f32)>) -> Vec<Piece> {
+fn pieces(projects: &Projects, project: &Project, takes: impl IntoIterator<Item = (u64, String, Start, f32)>) -> Vec<Piece> {
   takes
     .into_iter()
     .filter(|(_, key, _, _)| project.takes.get(key).is_some_and(|take| !take.silent))
-    .filter_map(|(id, key, paragraph, pause_after)| Some((id, projects.take_path(&project.id, &key).ok()?, paragraph, pause_after)))
+    .filter_map(|(id, key, start, pause_after)| Some((id, projects.take_path(&project.id, &key).ok()?, start, pause_after)))
     .filter(|(_, path, _, _)| path.exists())
     .collect()
 }
@@ -336,9 +345,11 @@ pub async fn read_take_clip(
   let project = projects.load(&id)?;
   let index = project.sentences.iter().position(|item| item.id == sentence).ok_or(ProjectError::Missing)?;
   let range = if context { index.saturating_sub(1)..=(index + 1).min(project.sentences.len() - 1) } else { index..=index };
+  let turns = project.turns();
   let takes = project.sentences[range].iter().filter_map(|item| {
     let take = if item.id == sentence { Some(key.clone()) } else { item.take.clone() };
-    Some((item.id, take?, item.paragraph, item.own.pause_after.unwrap_or_default()))
+    let start = Start::of(item.paragraph, turns.contains(&item.id));
+    Some((item.id, take?, start, item.own.pause_after.unwrap_or_default()))
   });
   let pieces = pieces(&projects, &project, takes);
   if !pieces.iter().any(|(item, _, _, _)| *item == sentence) {
@@ -394,8 +405,10 @@ pub async fn list_versions(projects: State<'_, Projects>, id: String) -> Result<
 pub async fn read_version_audio(projects: State<'_, Projects>, id: String, version: u64) -> Result<Response, ProjectError> {
   let project = projects.load(&id)?;
   let version = project.versions.iter().find(|item| item.id == version).ok_or(ProjectError::Missing)?;
+  let turns = super::speakers::turns(version.sentences.iter().map(|kept| (kept.id, kept.paragraph, kept.speaker)));
   let takes = version.sentences.iter().filter_map(|kept| {
-    Some((kept.id, kept.take.clone()?, kept.paragraph, kept.own.pause_after.unwrap_or_default()))
+    let start = Start::of(kept.paragraph, turns.contains(&kept.id));
+    Some((kept.id, kept.take.clone()?, start, kept.own.pause_after.unwrap_or_default()))
   });
   let pieces = pieces(&projects, &project, takes);
   if pieces.is_empty() {
@@ -504,7 +517,7 @@ pub fn hear_word(app: AppHandle, id: String, sentence: u64, rule: Rule) -> Resul
   }
   let project = app.state::<Projects>().load(&id).map_err(|_| "request".to_string())?;
   let found = project.sentences.iter().find(|item| item.id == sentence).ok_or("request")?;
-  let settings = project.settings_for(&found.own);
+  let settings = project.settings_of(found);
   let text = words::apply(&found.text, &[std::slice::from_ref(&rule), &project.words, &project.common]);
   let request = serde_json::json!({
     "text": text,
@@ -532,6 +545,69 @@ pub async fn set_chapters(projects: State<'_, Projects>, id: String, chapters: V
     let room = MAX_CHAPTERS.saturating_sub(project.chapters.len());
     project.chapters.extend(chapters.into_iter().map(|chapter| chapter.trim().to_string()).filter(|chapter| !chapter.is_empty()).take(room));
   })?;
+  Ok(())
+}
+
+/// Adds a speaker with a voice; the first adds the project's own voice as `narrator` too.
+#[tauri::command]
+pub async fn add_speaker(
+  projects: State<'_, Projects>,
+  id: String,
+  name: String,
+  narrator: String,
+  model: String,
+  voice: String,
+) -> Result<ProjectView, ProjectError> {
+  let (project, added) = projects.change(&id, |project| project.add_speaker(&name, &narrator, &model, &voice))?;
+  if added.is_some() { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
+}
+
+/// Renames a speaker or changes their voice or speed; their lines follow.
+#[tauri::command]
+pub async fn change_speaker(
+  projects: State<'_, Projects>,
+  id: String,
+  speaker: u32,
+  change: SpeakerChange,
+) -> Result<ProjectView, ProjectError> {
+  let (project, changed) = projects.change(&id, |project| project.change_speaker(speaker, &change))?;
+  if changed { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
+}
+
+/// Removes a speaker and gives their lines to another.
+#[tauri::command]
+pub async fn remove_speaker(projects: State<'_, Projects>, id: String, speaker: u32, to: u32) -> Result<ProjectView, ProjectError> {
+  let (project, removed) = projects.change(&id, |project| project.remove_speaker(speaker, to))?;
+  if removed { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
+}
+
+/// Gives the paragraphs of these sentences to a speaker.
+#[tauri::command]
+pub async fn set_speaker(projects: State<'_, Projects>, id: String, ids: Vec<u64>, speaker: u32) -> Result<ProjectView, ProjectError> {
+  let (project, set) = projects.change(&id, |project| project.set_speaker(&ids, speaker))?;
+  if set { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
+}
+
+/// Replaces a labelled script with its lines and sets up a speaker for each name.
+#[tauri::command]
+pub async fn set_up_dialogue(
+  projects: State<'_, Projects>,
+  id: String,
+  script: String,
+  speakers: Vec<NewSpeaker>,
+  paragraphs: Vec<usize>,
+) -> Result<ProjectView, ProjectError> {
+  if script.chars().count() > MAX_PROJECT_CHARACTERS {
+    return Err(ProjectError::Storage);
+  }
+  let (project, done) = projects.change(&id, |project| project.set_up_dialogue(&script, &speakers, &paragraphs))?;
+  if done { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
+}
+
+/// The offer to set up speakers is not shown again for this project.
+#[tauri::command]
+pub async fn dismiss_dialogue(projects: State<'_, Projects>, id: String) -> Result<(), ProjectError> {
+  projects.change(&id, |project| project.dialogue_dismissed = true)?;
   Ok(())
 }
 

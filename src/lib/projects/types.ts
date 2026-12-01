@@ -31,6 +31,38 @@ export interface Project extends ProjectSummary {
   chapters: string[];
   /** The choices of the last export. */
   export: ExportChoices | null;
+  /** Named voices for dialogue; empty for a single voice. */
+  speakers: Speaker[];
+  /** The offer to set up speakers was answered. */
+  dialogueDismissed: boolean;
+}
+
+export interface Speaker {
+  id: number;
+  name: string;
+  model: string;
+  voice: string;
+  /** Absent uses the project's speed. */
+  speed?: number;
+  /** Index of a speaker colour token. */
+  colour: number;
+}
+
+/** A change to one speaker; absent fields stay, a null speed returns to the project's. */
+export interface SpeakerChange {
+  name?: string;
+  model?: string;
+  voice?: string;
+  speed?: number | null;
+}
+
+/** A conversation found in a script: its speakers by name, and who says each paragraph. */
+export interface Dialogue {
+  names: string[];
+  /** The script without the labels. */
+  script: string;
+  /** For each paragraph, its speaker's place in `names`. */
+  paragraphs: number[];
 }
 
 export type ExportFormat = "wav" | "mp3" | "flac";
@@ -49,6 +81,8 @@ export interface ExportChoices {
   range: ExportRange;
   chapter: number;
   perChapter: boolean;
+  /** One file per speaker, the length of the whole. */
+  perSpeaker: boolean;
 }
 
 export type ExportError = "empty" | "outOfDate" | "missing" | "diskFull" | "output" | "request";
@@ -95,6 +129,8 @@ export interface Sentence {
   takeCount: number;
   /** Its voice reads differently each time, so New take is offered. */
   newTake: boolean;
+  /** Who says it, once the project has speakers. */
+  speaker: number | null;
 }
 
 /** One of a sentence's takes. */

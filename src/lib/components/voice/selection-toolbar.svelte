@@ -8,7 +8,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
   import { COPY, MAX_RESPELL_LENGTH, PAUSE_AFTER_OPTIONS, SPEED_OPTIONS } from "#lib/constants.js";
-  import { isRespellable } from "#lib/utils.js";
+  import { contextSentences, isRespellable } from "#lib/utils.js";
   import type { OwnChange } from "#lib/projects/types.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import { takes } from "#lib/voice/takes.svelte.js";
@@ -44,6 +44,12 @@
 
   function setOpen(menu: typeof open, next: boolean) {
     open = next ? menu : open === menu ? null : open;
+  }
+
+  /** The line with the paragraphs before and after it, to hear how a turn lands. */
+  function playContext() {
+    open = null;
+    void voice.playSentences(contextSentences(voice.project?.sentences ?? [], ids[0]));
   }
 
   async function copyText() {
@@ -146,6 +152,11 @@
         <Button variant="ghost" size="sm" class="w-full justify-start" onclick={showTakes}>{copy.takes}</Button>
       {/if}
       <Button variant="ghost" size="sm" class="w-full justify-start" onclick={copyText}>{copy.copy}</Button>
+      {#if (voice.project?.speakers.length ?? 0) > 1}
+        <Button variant="ghost" size="sm" class="w-full justify-start" onclick={playContext}>
+          {COPY.voice.speakers.context}
+        </Button>
+      {/if}
     </PopoverContent>
   </Popover>
 </div>

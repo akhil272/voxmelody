@@ -8,7 +8,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { COPY } from "#lib/constants.js";
-  import { cn, formatTime } from "#lib/utils.js";
+  import { cn, formatTime, speakerColours } from "#lib/utils.js";
   import { exporter } from "#lib/voice/exporter.svelte.js";
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
@@ -30,6 +30,7 @@
         {formatTime(playback.positionMs / 1000)} / {formatTime(playback.durationMs / 1000)}
       </span>
       <ProjectTimeline
+        colours={speakerColours(voice.project)}
         spans={voice.project.spans}
         sentences={voice.project.sentences}
         durationMs={playback.durationMs}
