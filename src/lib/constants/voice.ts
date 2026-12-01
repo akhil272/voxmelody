@@ -134,6 +134,7 @@ export const EXPORT_DEFAULTS: ExportChoices = {
   chapter: 0,
   perChapter: false,
   perSpeaker: false,
+  phrases: false,
 };
 export const EXPORT_FORMATS: readonly ExportFormat[] = ["mp3", "wav", "flac"];
 export const CAPTION_FORMATS: readonly CaptionFormat[] = ["srt", "vtt"];

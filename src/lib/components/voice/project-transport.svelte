@@ -13,7 +13,8 @@
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
-  let { selected }: { selected: number[] } = $props();
+  /** `word` is a word picked in the script, marked on the timeline. */
+  let { selected, word = null }: { selected: number[]; word?: { startMs: number; endMs: number } | null } = $props();
 
   const copy = COPY.player;
   const exportCopy = COPY.voice.exporter;
@@ -36,6 +37,7 @@
         durationMs={playback.durationMs}
         positionMs={playback.positionMs}
         {selected}
+        {word}
         onseek={(ms: number) => {
           playback.clearRange();
           playback.seek(ms);

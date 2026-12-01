@@ -43,6 +43,7 @@ static const char * FAMILY_HEARTMULA = "heartmula";
 static const char * FAMILY_ZONOS3    = "zonos3";
 static const char * FAMILY_QWEN3_TTS = "qwen3_tts";
 static const char * FAMILY_INDEX_TTS2 = "index_tts2";
+static const char * FAMILY_QWEN3_ASR = "qwen3_asr";
 static const char * QWEN_NEUTRAL     = "Speak in a neutral, natural tone.";
 static const int    CHANNELS         = 2;
 static const uint32_t MAX_RANDOM_SEED  = 0x7fffffff;
@@ -494,6 +495,104 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     return 0;
 }
 
+// Hears one take: what was said and, where the aligner knows the language, when each heard word
+// starts and ends, in milliseconds. The audio is raw mono float32 at `rate`. Qwen3 ASR hears; the
+// Qwen3 forced aligner times the words it heard.
+static int listen_one(yyjson_val * root, std::optional<Speaker> & loaded) {
+    const auto text = [root](const char * key) {
+        const char * value = yyjson_get_str(yyjson_obj_get(root, key));
+        return std::string(value ? value : "");
+    };
+    const std::string family   = text("family");
+    const std::string file     = text("file");
+    const std::string aligner  = text("aligner");
+    const std::string audio    = text("audio");
+    const std::string language = text("language");
+    const fs::path    models   = fs::u8path(text("models"));
+    const int64_t     rate     = yyjson_get_int(yyjson_obj_get(root, "rate"));
+    const bool        timed    = yyjson_get_bool(yyjson_obj_get(root, "timed"));
+    if (family != FAMILY_QWEN3_ASR || file.empty() || aligner.empty() || audio.empty() || rate <= 0) {
+        return fail("request");
+    }
+    std::error_code error;
+    fs::current_path(models, error);
+    if (error || !fs::exists(fs::u8path(file), error) || !fs::exists(fs::u8path(aligner), error)) {
+        return fail("model");
+    }
+    const std::vector<float> samples = read_floats(fs::u8path(audio));
+    if (samples.empty()) {
+        return fail("request");
+    }
+    const int64_t     asked   = yyjson_get_int(yyjson_obj_get(root, "threads"));
+    const int         threads = asked > 0 ? (int) asked : (int) std::max(1u, std::thread::hardware_concurrency() / 4);
+    const std::string key     = family + "|" + file + "|" + aligner + "|" + std::to_string(threads);
+    if (!loaded || loaded->key != key) {
+        loaded.reset();
+        loaded.emplace();
+        loaded->key       = key;
+        Handles & handles = loaded->handles;
+        if (audiocpp_registry_create(nullptr, &handles.registry) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("engine");
+        }
+        audiocpp_model_config config = { family.c_str(), nullptr, nullptr, nullptr };
+        if (audiocpp_model_load(handles.registry, file.c_str(), &config, nullptr, &handles.model) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("model");
+        }
+        // Always on the processor, at low priority, so it never competes with rendering.
+        audiocpp_backend_config backend = { "cpu", 0, threads };
+        handles.options                 = audiocpp_options_create();
+        audiocpp_options_set(handles.options, "qwen3_asr.forced_aligner_path", aligner.c_str());
+        if (audiocpp_session_create(handles.model, "asr", "offline", &backend, handles.options, &handles.session) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("engine");
+        }
+    }
+    Handles & handles = loaded->handles;
+    audiocpp_result_free(handles.result);
+    handles.result = nullptr;
+    audiocpp_request_free(handles.request);
+    handles.request = audiocpp_request_create();
+    audiocpp_request_set_audio(handles.request, samples.data(), samples.size(), (int) rate, 1);
+    // The voice's language, so short takes are never heard as another one.
+    audiocpp_request_set_text(handles.request, "", language.empty() ? nullptr : language.c_str());
+    audiocpp_request_set_option(handles.request, "return_timestamps", timed ? "true" : "false");
+    // A take is one sentence, so it is heard whole; the words stay inside it, and the text keeps its punctuation.
+    audiocpp_request_set_option(handles.request, "audio_chunk_mode", "none");
+    audiocpp_request_set_option(handles.request, "clamp_timestamps_to_audio", "true");
+    audiocpp_request_set_option(handles.request, "preserve_punctuation", "true");
+    if (audiocpp_session_run(handles.session, handles.request, &handles.result) != AUDIOCPP_OK) {
+        loaded.reset();
+        return fail_runtime("engine");
+    }
+    const char * heard = nullptr;
+    const char * found = nullptr;
+    if (audiocpp_result_text(handles.result, &heard, &found) != AUDIOCPP_OK) {
+        heard = "";
+    }
+    // Word times count samples of the audio as it was given.
+    const double model_rate = (double) rate;
+    std::string  words      = "[";
+    const size_t count      = audiocpp_result_word_count(handles.result);
+    for (size_t i = 0; i < count; i++) {
+        const char * word  = nullptr;
+        int64_t      start = 0, end = 0;
+        float        confidence = 0;
+        if (audiocpp_result_word(handles.result, i, &word, &start, &end, &confidence) != AUDIOCPP_OK) {
+            continue;
+        }
+        if (words.size() > 1) {
+            words += ",";
+        }
+        words += "{\"word\":" + quote(word ? word : "") + ",\"startMs\":" + std::to_string((int64_t) std::llround(start * 1000.0 / model_rate)) +
+                 ",\"endMs\":" + std::to_string((int64_t) std::llround(end * 1000.0 / model_rate)) + "}";
+    }
+    words += "]";
+    emit("{\"event\":\"done\",\"heard\":" + quote(heard ? heard : "") + ",\"words\":" + words + "}");
+    return 0;
+}
+
 // Speaks one request after another, keeping the model loaded, until the app closes the input.
 static int serve_speech(std::string line) {
     // Creating a registry loads the backends, so the first request can find the graphics card.
@@ -509,7 +608,12 @@ static int serve_speech(std::string line) {
         }
         yyjson_doc * doc  = yyjson_read(line.data(), line.size(), 0);
         yyjson_val * root = yyjson_doc_get_root(doc);
-        code              = yyjson_is_obj(root) ? speak_one(root, loaded) : fail("request");
+        const char * op   = yyjson_is_obj(root) ? yyjson_get_str(yyjson_obj_get(root, "op")) : nullptr;
+        if (op && std::strcmp(op, "listen") == 0) {
+            code = listen_one(root, loaded);
+        } else {
+            code = yyjson_is_obj(root) ? speak_one(root, loaded) : fail("request");
+        }
         yyjson_doc_free(doc);
         audiocpp_log_set(nullptr, nullptr);
     } while (std::getline(std::cin, line));
@@ -533,8 +637,8 @@ int main() {
     yyjson_val * root = yyjson_doc_get_root(doc);
     const char * op   = yyjson_is_obj(root) ? yyjson_get_str(yyjson_obj_get(root, "op")) : nullptr;
     int          code = 0;
-    if (op && std::strcmp(op, "speak") == 0) {
-        // Speech reads further requests from the input and ends when the app closes it.
+    if (op && (std::strcmp(op, "speak") == 0 || std::strcmp(op, "listen") == 0)) {
+        // Speech and listening read further requests from the input and end when the app closes it.
         code = serve_speech(line);
     } else {
         exit_with_app();

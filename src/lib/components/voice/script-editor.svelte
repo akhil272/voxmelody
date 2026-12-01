@@ -18,7 +18,11 @@
     setWords,
     setRanges,
     deliveriesField,
+    flagsField,
     setDeliveries,
+    setFlags,
+    setSpoken,
+    spokenField,
     setSpeakers,
     setStates,
     speakerGutter,
@@ -47,9 +51,13 @@
     speakers: Record<number, SpeakerTag>;
     /** Each sentence with its own delivery, as its label. */
     deliveries: Record<number, string>;
+    /** Sentences the listening check flagged. */
+    flags: number[];
+    /** The word being spoken, as a range of the script; null between words. */
+    spoken: { from: number; to: number } | null;
     oninput: () => void;
-    /** The caret moved into another sentence. */
-    oncaret: (id: number | null) => void;
+    /** The caret moved: the sentence it is in, and where in the script. */
+    oncaret: (id: number | null, offset: number) => void;
     /** The selection changed; empty when nothing is selected. */
     onselect: (ids: number[], anchor: { left: number; top: number } | null, text: string) => void;
     onplay: (ids: number[]) => void;
@@ -73,6 +81,8 @@
     playing,
     speakers,
     deliveries,
+    flags,
+    spoken,
     oninput,
     oncaret,
     onselect,
@@ -87,15 +97,18 @@
   let host = $state<HTMLDivElement | null>(null);
   let view: EditorView | null = null;
   let caret: number | null = null;
+  let caretAt = -1;
   let loaded = "";
 
   function emitSelection(update: EditorView) {
     const { from, to, head } = update.state.selection.main;
     const ranges = update.state.field(rangesField);
     const here = sentenceAt(ranges, head)?.id ?? null;
-    if (here !== caret) {
+    // A click on another word of the same sentence moves to that word.
+    if (here !== caret || (from === to && head !== caretAt)) {
       caret = here;
-      oncaret(here);
+      caretAt = head;
+      oncaret(here, head);
     }
     if (from === to) return onselect([], null, "");
     const coords = update.coordsAtPos(from);
@@ -132,8 +145,10 @@
         playingField,
         speakersField,
         deliveriesField,
+        flagsField,
+        spokenField,
         speakerGutter(COPY.voice.speakers.tag, onspeaker),
-        sentenceGutter({ ...copy, delivery: COPY.voice.delivery.mark }, onplay, ontakes),
+        sentenceGutter({ ...copy, delivery: COPY.voice.delivery.mark, flag: copy.flag }, onplay, ontakes),
         wordMarks(COPY.voice.words.saidAs),
         editorTheme,
         EditorView.updateListener.of((update) => {
@@ -165,7 +180,7 @@
     loaded = text;
     view.setState(create(text));
     view.dispatch({
-      effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words), setSpeakers.of(speakers), setDeliveries.of(deliveries)],
+      effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words), setSpeakers.of(speakers), setDeliveries.of(deliveries), setFlags.of(flags)],
     });
   });
 
@@ -191,6 +206,14 @@
 
   $effect(() => {
     view?.dispatch({ effects: setDeliveries.of(deliveries) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setFlags.of(flags) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setSpoken.of(spoken) });
   });
 
   $effect(() => {

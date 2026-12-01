@@ -305,6 +305,32 @@ const PACKS = [
       delivery: { choices: ["natural", "excited", "calm", "serious"], intensity: true, instruction: false },
     },
   },
+  {
+    // The listening check (Phase 19): Qwen3 ASR hears each take, and the forced aligner times
+    // the words it heard. Both Apache-2.0; about 3 s of processor time per short sentence.
+    id: "listening",
+    kind: "tool",
+    name: "Listening check",
+    author: "Qwen",
+    released: "2026-01-28",
+    ...APACHE,
+    page: "Qwen/Qwen3-ASR-0.6B",
+    parameters: "0.6B + 0.6B",
+    precision: "8-bit",
+    languages: [],
+    repo: "audio-cpp/audio.cpp-gguf",
+    commit: "260c7cdefe0c7508190235869deae079782dd5e4",
+    recommendedMemory: 4 * GIB,
+    files: [
+      "Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf",
+      "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
+    ],
+    listening: {
+      family: "qwen3_asr",
+      file: "Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf",
+      aligner: "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
+    },
+  },
   aceStep({
     id: "music",
     name: "ACE-Step 1.5 Turbo",

@@ -103,6 +103,10 @@
       {#if (voice.project?.speakers.length ?? 0) > 1}
         <Checkbox bind:checked={exporter.choices.perSpeaker} label={copy.perSpeaker} />
       {/if}
+      <!-- Word times exist once the listening check has heard the takes. -->
+      {#if choices.captions && voice.project?.sentences.some(({ words }) => words.length > 0)}
+        <Checkbox bind:checked={exporter.choices.phrases} label={copy.phrases} />
+      {/if}
     {/if}
   </div>
 </AlertDialog>

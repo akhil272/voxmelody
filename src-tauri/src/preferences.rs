@@ -42,6 +42,10 @@ pub struct Preferences {
   variants: std::collections::HashMap<String, String>,
   /// Voices chosen in Voice Studio, newest first, as `family/voice`.
   recent_voices: Vec<String>,
+  /// A sentence the listening check flags gets a new take, up to three in all, for voices that vary.
+  pub retry_misread: bool,
+  /// The listening check was offered in Voice Studio once, or got.
+  listening_offered: bool,
   /// Licences with conditions the person accepted, by model (D059). Only Rust changes these.
   accepted_licences: Vec<Acceptance>,
 }
@@ -96,6 +100,7 @@ pub fn model(app: &AppHandle, kind: PackKind) -> String {
   match kind {
     PackKind::Voice => preferences.voice_model,
     PackKind::Music => preferences.music_model,
+    PackKind::Tool => String::new(),
   }
 }
 

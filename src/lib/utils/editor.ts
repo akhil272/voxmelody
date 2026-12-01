@@ -23,6 +23,9 @@ export const setCounts = StateEffect.define<Record<number, number>>();
 export const setWords = StateEffect.define<Rule[]>();
 export const setSpeakers = StateEffect.define<Record<number, SpeakerTag>>();
 export const setDeliveries = StateEffect.define<Record<number, string>>();
+export const setFlags = StateEffect.define<number[]>();
+/** The word being spoken, as a range of the document; null between words. */
+export const setSpoken = StateEffect.define<{ from: number; to: number } | null>();
 
 /** Sentence ranges, moved along as text is typed until the next save brings exact ones. */
 export const rangesField = StateField.define<SentenceRange[]>({
@@ -70,6 +73,31 @@ export const speakersField = StateField.define<Record<number, SpeakerTag>>({
   },
 });
 
+/** Sentences the listening check flagged. */
+export const flagsField = StateField.define<number[]>({
+  create: () => [],
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setFlags)) return effect.value;
+    return value;
+  },
+});
+
+const spokenMark = Decoration.mark({ class: "cm-spoken" });
+
+/** The word being spoken, underlined. */
+export const spokenField = StateField.define<{ from: number; to: number } | null>({
+  create: () => null,
+  update(value, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setSpoken)) return effect.value;
+    // Typing moves on from a word, until playback reports the next one.
+    return transaction.docChanged ? null : value;
+  },
+  provide: (field) =>
+    EditorView.decorations.from(field, (word) =>
+      word && word.to > word.from ? Decoration.set([spokenMark.range(word.from, word.to)]) : Decoration.none,
+    ),
+});
+
 const playingMark = Decoration.mark({ class: "cm-playing" });
 
 /** The sentence being spoken, highlighted. */
@@ -93,6 +121,8 @@ export interface GutterLabels {
   states: Record<SentenceState, string>;
   takes: (count: number) => string;
   delivery: (choice: string) => string;
+  /** The listening check flagged the sentence. */
+  flag: string;
 }
 
 /** A sentence on the line with more than one take, and how many. */
@@ -109,14 +139,24 @@ class LineMark extends GutterMarker {
   takes: TakeCount | null;
   /** The delivery of a sentence on the line, if one has its own. */
   delivery: string | null;
+  /** A sentence on the line may not match the script. */
+  flagged: boolean;
 
-  constructor(state: SentenceState, ids: number[], labels: GutterLabels, takes: TakeCount | null, delivery: string | null) {
+  constructor(
+    state: SentenceState,
+    ids: number[],
+    labels: GutterLabels,
+    takes: TakeCount | null,
+    delivery: string | null,
+    flagged: boolean,
+  ) {
     super();
     this.state = state;
     this.ids = ids;
     this.labels = labels;
     this.takes = takes;
     this.delivery = delivery;
+    this.flagged = flagged;
   }
 
   eq(other: LineMark) {
@@ -125,7 +165,8 @@ class LineMark extends GutterMarker {
       other.ids.join() === this.ids.join() &&
       other.takes?.id === this.takes?.id &&
       other.takes?.count === this.takes?.count &&
-      other.delivery === this.delivery
+      other.delivery === this.delivery &&
+      other.flagged === this.flagged
     );
   }
 
@@ -152,6 +193,16 @@ class LineMark extends GutterMarker {
       mark.setAttribute("role", "img");
       mark.setAttribute("aria-label", mark.title);
       marks.append(mark);
+    }
+    if (this.flagged) {
+      // An amber "!" with its meaning in the label, so it is never colour alone.
+      const flag = document.createElement("span");
+      flag.className = "cm-flag-mark";
+      flag.textContent = "!";
+      flag.title = this.labels.flag;
+      flag.setAttribute("role", "img");
+      flag.setAttribute("aria-label", flag.title);
+      marks.append(flag);
     }
     return marks;
   }
@@ -190,13 +241,19 @@ export function sentenceGutter(
       const deliveries = view.state.field(deliveriesField);
       const delivered = ids.find((id) => deliveries[id]);
       const delivery = delivered === undefined ? null : deliveries[delivered];
-      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels, takes, delivery);
+      const flagged = ids.some((id) => view.state.field(flagsField).includes(id));
+      return new LineMark(worstState(ids.map((id) => known[id] ?? "current")), ids, labels, takes, delivery, flagged);
     },
     lineMarkerChange: (update) =>
       update.docChanged ||
       update.transactions.some((transaction) =>
         transaction.effects.some(
-          (effect) => effect.is(setRanges) || effect.is(setStates) || effect.is(setCounts) || effect.is(setDeliveries),
+          (effect) =>
+            effect.is(setRanges) ||
+            effect.is(setStates) ||
+            effect.is(setCounts) ||
+            effect.is(setDeliveries) ||
+            effect.is(setFlags),
         ),
       ),
     domEventHandlers: {
@@ -323,6 +380,18 @@ export const editorTheme = EditorView.theme({
   ".cm-sentence-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "center", width: "2rem" },
   ".cm-line-marks": { display: "flex", flexDirection: "column", alignItems: "center" },
   ".cm-delivery-mark": { color: "var(--primary)", fontSize: "0.6875rem", lineHeight: "1rem" },
+  ".cm-flag-mark": {
+    marginTop: "0.125rem",
+    width: "1rem",
+    height: "1rem",
+    borderRadius: "9999px",
+    backgroundColor: "var(--warning-muted)",
+    color: "var(--warning)",
+    fontSize: "0.6875rem",
+    fontWeight: "700",
+    lineHeight: "1rem",
+    textAlign: "center",
+  },
   ".cm-speaker-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "end", maxWidth: "6.5rem", paddingLeft: "0.5rem" },
   ".cm-speaker-tag": {
     marginTop: "0.3rem",
@@ -349,5 +418,6 @@ export const editorTheme = EditorView.theme({
     backgroundColor: "color-mix(in oklab, var(--primary) 22%, transparent) !important",
   },
   ".cm-said-as": { textDecoration: "underline dotted", textDecorationColor: "var(--muted-foreground)", textUnderlineOffset: "0.25em" },
+  ".cm-spoken": { textDecoration: "underline 2px", textDecorationColor: "var(--primary)", textUnderlineOffset: "0.3em" },
   ".cm-playing": { backgroundColor: "var(--accent)", borderRadius: "0.25rem", boxShadow: "0 0 0 2px var(--accent)" },
 });

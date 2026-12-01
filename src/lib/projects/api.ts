@@ -88,6 +88,16 @@ export async function loadTakeClip(id: string, sentence: number, key: string, co
 }
 
 /** Queues new readings of some sentences; one plays at once, more wait to be compared. */
+/** Marks flagged sentences as fine until their text changes. */
+export function markFine(id: string, sentences: number[]) {
+  return invoke<void>("mark_fine", { id, sentences });
+}
+
+/** Hears the project's unheard takes when the computer is free. */
+export function listenProject(id: string) {
+  return invoke<void>("listen_project", { id });
+}
+
 export function newTakes(id: string, sentences: number[], count: number) {
   return invoke<number>("new_takes", { id, sentences, count });
 }

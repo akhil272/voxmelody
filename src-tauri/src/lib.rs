@@ -4,6 +4,7 @@ mod clones;
 mod engine;
 mod export;
 mod jobs;
+mod listening;
 mod library;
 mod load;
 mod mcp;
@@ -39,6 +40,10 @@ pub fn run() {
       music::commands::setup(app.handle())?;
       voice::commands::setup(app.handle())?;
       projects::commands::setup(app.handle())?;
+      tauri::Manager::manage(app, listening::listener::Listener::default());
+      if !assistant {
+        tauri::async_runtime::spawn(listening::listener::run(app.handle().clone()));
+      }
       if !assistant {
         background::setup(app.handle());
       }
@@ -87,6 +92,8 @@ pub fn run() {
       projects::commands::keep_take,
       projects::commands::read_take_clip,
       projects::commands::new_takes,
+      listening::commands::mark_fine,
+      listening::commands::listen_project,
       projects::commands::list_versions,
       projects::commands::read_version_audio,
       projects::commands::restore_version,

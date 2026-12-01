@@ -44,6 +44,10 @@ pub struct SentenceView {
   pub delivery: Option<crate::models::manifest::DeliveryOptions>,
   /// Its voice's pace can be set.
   pub speed: bool,
+  /// What the listening check found that may not match the script; none when it sounds right or is marked OK.
+  pub flag: Option<crate::listening::Flag>,
+  /// When each of its words is said in its take, once heard; empty otherwise.
+  pub words: Vec<crate::listening::WordTime>,
 }
 
 /// One of a sentence's takes, as the take list shows it.
@@ -132,6 +136,13 @@ impl From<&Project> for ProjectView {
           speed: crate::models::manifest::find(&project.settings_of(sentence).model)
             .and_then(|pack| pack.voice.as_ref())
             .is_none_or(|voice| voice.speed),
+          // Both describe the take it plays, so neither applies while the text waits for a new one.
+          flag: (!stale.contains(&index)).then(|| sentence.flag(&project.takes).map(crate::listening::Flag::from)).flatten(),
+          words: take
+            .filter(|take| !stale.contains(&index) && take.text == sentence.text)
+            .and_then(|take| take.heard.as_ref())
+            .map(|heard| heard.words.clone())
+            .unwrap_or_default(),
         }
       })
       .collect();

@@ -53,15 +53,25 @@ fn expand(word: &str, ends_line: bool) -> String {
   word.into()
 }
 
-/// "$49.99" as "49 dollars 99", for models that misread decimal prices.
+/// "$49.99" as "49 dollars 99" and "$6" as "6 dollars": models read the sign as "dollar" before
+/// the number and the cents as a decimal, as the listening check heard (Phase 19).
 pub fn spell_prices(text: &str) -> String {
   text.split(' ').map(|word| spell_price(word).unwrap_or_else(|| word.into())).collect::<Vec<_>>().join(" ")
 }
 
 fn spell_price(word: &str) -> Option<String> {
   let (prefix, amount) = word.split_once('$')?;
-  let (whole, rest) = amount.split_once('.')?;
   let digits = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+  let Some((whole, rest)) = amount.split_once('.').filter(|(_, rest)| rest.starts_with(|c: char| c.is_ascii_digit())) else {
+    // Whole dollars, with any closing punctuation kept: "$6," and "($20)".
+    let end = amount.find(|c: char| !c.is_ascii_digit() && c != ',').unwrap_or(amount.len());
+    let (whole, suffix) = amount.split_at(end);
+    let is_price = prefix.chars().all(|c| !c.is_alphanumeric())
+      && digits(&whole.replace(',', ""))
+      && !whole.ends_with(',')
+      && !suffix.starts_with(char::is_alphanumeric);
+    return is_price.then(|| format!("{prefix}{whole} dollars{suffix}"));
+  };
   let (cents, suffix) = rest.split_at_checked(2)?;
   // "$1.2345" and "$2.50M" are not prices in cents.
   let is_price = prefix.chars().all(|c| !c.is_alphanumeric())
@@ -106,7 +116,8 @@ mod tests {
   #[test]
   fn spells_prices() {
     assert_eq!(spell_prices("Now ($49.99), was $1,200.50."), "Now (49 dollars 99), was 1,200 dollars 50.");
-    for other in ["$20 each", "$2.50M", "$1.2345", "US$4.50", "$.50", "a$b.cd", "$é.éé"] {
+    assert_eq!(spell_prices("$20 each, $6. ($1,500)"), "20 dollars each, 6 dollars. (1,500 dollars)");
+    for other in ["$2.50M", "$1.2345", "US$4.50", "$.50", "a$b.cd", "$é.éé", "$20M", "$"] {
       assert_eq!(spell_prices(other), other);
     }
   }

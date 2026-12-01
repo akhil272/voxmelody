@@ -81,9 +81,18 @@ pub struct Sentence {
   /// Who says it, once the project has speakers.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub speaker: Option<u32>,
+  /// The text it had when the listening check's flag was marked OK; it is flagged again only after an edit.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub fine: Option<String>,
 }
 
 impl Sentence {
+  /// What the listening check found in the take it plays, unless marked OK for this text.
+  pub fn flag<'a>(&self, takes: &'a BTreeMap<String, TakeInfo>) -> Option<&'a crate::listening::Heard> {
+    let heard = takes.get(self.take.as_ref()?)?.heard.as_ref()?;
+    (heard.is_flagged() && self.fine.as_deref() != Some(self.text.as_str())).then_some(heard)
+  }
+
   /// Plays this take and remembers it as the latest choice.
   fn set_take(&mut self, key: String) {
     self.history.retain(|other| *other != key);
@@ -176,6 +185,9 @@ pub struct TakeInfo {
   /// Marked Keep, so tidying never removes it.
   #[serde(default)]
   pub keep: bool,
+  /// What the listening check heard in it.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub heard: Option<crate::listening::Heard>,
 }
 
 /// The text and settings a take is a reading of.
@@ -824,7 +836,9 @@ fn reconcile(
       let failed = previous.and_then(|sentence| sentence.failed.clone()).filter(|failed| *failed == key);
       let take = previous.and_then(|sentence| sentence.take.clone());
       let paragraph = segment.paragraph;
-      let mut sentence = Sentence { id, text: segment.text.clone(), paragraph, take, own, failed, history, speaker };
+      // An OK stays with the text it was given for, so an edit lets the sentence be flagged again.
+      let fine = previous.and_then(|sentence| sentence.fine.clone());
+      let mut sentence = Sentence { id, text: segment.text.clone(), paragraph, take, own, failed, history, speaker, fine };
       // A take that already exists is used again, as after undo; otherwise the old one plays until rendered.
       if let Some(chosen) = resolve(takes, &sentence.history, &key) {
         sentence.set_take(chosen);

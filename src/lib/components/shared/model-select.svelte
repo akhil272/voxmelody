@@ -2,7 +2,7 @@
   import OptionSelect from "#lib/components/shared/option-select.svelte";
   import { COPY } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import type { ModelInfo, ModelKind } from "#lib/models/types.js";
+  import type { ModelInfo, StudioKind } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { familyKey, toModelOptions } from "#lib/utils.js";
 
@@ -10,7 +10,7 @@
     kind,
     disabled,
     fits,
-  }: { kind: ModelKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
+  }: { kind: StudioKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
 
   const selected = $derived(models.selected(kind, fits));
   // One entry per family; the selected model stands for its own family.

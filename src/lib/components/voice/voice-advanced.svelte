@@ -2,9 +2,11 @@
   import Field from "#lib/components/shared/field.svelte";
   import OptionSelect from "#lib/components/shared/option-select.svelte";
   import { Slider } from "#lib/components/ui/slider/index.js";
+  import Switch from "#lib/components/ui/switch/switch.svelte";
   import { AUTO, COPY, PAUSE, VOICE_STEPS } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
+  import { listening } from "#lib/voice/listening.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
   const copy = COPY.voice;
@@ -43,3 +45,14 @@
 <Field label={copy.threads} hint={voice.threads === AUTO ? copy.auto : String(voice.threads)}>
   <Slider bind:value={voice.threads} {...threads} label={copy.threads} disabled={busy} />
 </Field>
+<!-- Only voices that read differently each time can be tried again. -->
+{#if listening.installed}
+  <div class="flex flex-col gap-1">
+    <Switch
+      checked={preferences.retryMisread}
+      label={COPY.voice.check.retry}
+      onchange={(next: boolean) => preferences.setRetryMisread(next)}
+    />
+    <p class="text-xs text-muted-foreground">{COPY.voice.check.retryHint}</p>
+  </div>
+{/if}

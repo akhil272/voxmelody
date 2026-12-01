@@ -4,6 +4,11 @@ use std::fmt::Write;
 
 use serde::{Deserialize, Serialize};
 
+use crate::listening::WordTime;
+
+/// A phrase timed to its words ends at punctuation, or once it holds this many words or lasts this long.
+const PHRASE_WORDS: usize = 7;
+const PHRASE_MS: u64 = 3_000;
 /// Sentences longer than this are split at commas, by their share of the characters.
 const LONGEST_CUE_MS: u64 = 7_000;
 /// A piece shorter than this is joined to the one before it.
@@ -84,6 +89,61 @@ pub fn split(cue: Cue) -> Vec<Cue> {
     .collect()
 }
 
+/// The text between two UTF-16 positions, as the editor counts them.
+fn slice_utf16(text: &str, from: u32, to: u32) -> String {
+  let mut at = 0u32;
+  let mut out = String::new();
+  for c in text.chars() {
+    if at >= from && at < to {
+      out.push(c);
+    }
+    at += c.len_utf16() as u32;
+  }
+  out
+}
+
+/// Short cues timed to the words, for a sentence the listening check has heard. `words` count
+/// from the start of the sentence's audio.
+pub fn phrases(cue: &Cue, words: &[WordTime]) -> Vec<Cue> {
+  let mut out: Vec<Cue> = Vec::new();
+  let mut group: Vec<&WordTime> = Vec::new();
+  let close = |group: &mut Vec<&WordTime>, out: &mut Vec<Cue>| {
+    if let (Some(first), Some(last)) = (group.first(), group.last()) {
+      out.push(Cue {
+        start_ms: cue.start_ms + u64::from(first.start_ms),
+        end_ms: (cue.start_ms + u64::from(last.end_ms)).min(cue.end_ms.max(cue.start_ms)),
+        text: slice_utf16(&cue.text, first.from, last.to),
+        speaker: cue.speaker.clone(),
+      });
+    }
+    group.clear();
+  };
+  for (index, word) in words.iter().enumerate() {
+    group.push(word);
+    let text = slice_utf16(&cue.text, word.from, word.to);
+    // "Dr." and "St." end in a stop but not a phrase.
+    let short = text.chars().filter(|c| c.is_alphabetic()).count() <= 2 && text.ends_with('.');
+    let ends = text.ends_with([',', ';', ':', '.', '!', '?', '，', '；', '。']) && !short;
+    // A phrase that would leave one or two words alone at the end of the sentence takes them too.
+    let left = words.len() - index - 1;
+    let long = left > 2
+      && (group.len() >= PHRASE_WORDS
+        || group.first().is_some_and(|first| u64::from(word.end_ms.saturating_sub(first.start_ms)) >= PHRASE_MS));
+    if ends || long {
+      close(&mut group, &mut out);
+    }
+  }
+  close(&mut group, &mut out);
+  // Each phrase stays up until the next begins, so the captions never flicker off mid-sentence.
+  for index in 1..out.len() {
+    let next = out[index].start_ms;
+    if out[index - 1].end_ms < next {
+      out[index - 1].end_ms = next;
+    }
+  }
+  if out.is_empty() { vec![cue.clone()] } else { out }
+}
+
 fn time(ms: u64, separator: char) -> String {
   let (hours, minutes, seconds, rest) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
   format!("{hours:02}:{minutes:02}:{seconds:02}{separator}{rest:03}")
@@ -134,6 +194,31 @@ mod tests {
     let vtt = write(CaptionFormat::Vtt, &cues);
     assert!(vtt.starts_with("WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nHello there.\n\n"));
     assert!(vtt.contains("A &lt;b&gt; &amp; c."));
+  }
+
+  #[test]
+  fn phrases_follow_the_words() {
+    let word = |from, to, start_ms, end_ms| WordTime { from, to, start_ms, end_ms };
+    let text = "Hello there, my friend. How are you?";
+    let words = [
+      word(0, 5, 0, 300),
+      word(6, 12, 300, 600),
+      word(13, 15, 800, 900),
+      word(16, 23, 900, 1300),
+      word(24, 27, 1600, 1800),
+      word(28, 31, 1800, 1900),
+      word(32, 36, 1900, 2300),
+    ];
+    let cues = phrases(&cue(10_000, 12_500, text), &words);
+    let got: Vec<(u64, u64, &str)> = cues.iter().map(|cue| (cue.start_ms, cue.end_ms, cue.text.as_str())).collect();
+    assert_eq!(
+      got,
+      [(10_000, 10_800, "Hello there,"), (10_800, 11_600, "my friend."), (11_600, 12_300, "How are you?")]
+    );
+    let text = "Dr. Smith waited.";
+    let words = [word(0, 3, 0, 300), word(4, 9, 300, 700), word(10, 17, 700, 1200)];
+    let cues = phrases(&cue(0, 1_300, text), &words);
+    assert_eq!(cues.iter().map(|cue| cue.text.as_str()).collect::<Vec<_>>(), ["Dr. Smith waited."]);
   }
 
   #[test]

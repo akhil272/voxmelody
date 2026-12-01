@@ -45,6 +45,10 @@ export {
   setCounts,
   deliveriesField,
   setDeliveries,
+  flagsField,
+  setFlags,
+  setSpoken,
+  spokenField,
   setSpeakers,
   setWords,
   speakerGutter,
@@ -71,6 +75,15 @@ export { chosenDelivery, deliveryLabel, sentenceDeliveries, sharedDelivery } fro
 export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours, speakerTags } from "./utils/speakers.js";
 export type { SpeakerTag } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
+export {
+  flaggedSentences,
+  flaggedWord,
+  LONG_RENDER_SENTENCES,
+  offersListening,
+  sentenceFlags,
+  wordAt,
+  wordAtOffset,
+} from "./utils/listening.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
 export { isActiveJob, isDoneJob, jobsProgress, mergeJob } from "./utils/jobs.js";
