@@ -1,7 +1,7 @@
 <script lang="ts">
   import { COPY } from "#lib/constants.js";
   import type { Sentence, Span } from "#lib/projects/types.js";
-  import { cn, formatTime } from "#lib/utils.js";
+  import { cn, fitPeaks, formatTime } from "#lib/utils.js";
 
   interface Props {
     spans: Span[];
@@ -24,6 +24,7 @@
   const loudest = $derived(Math.max(0.01, ...sentences.flatMap(({ peaks }) => peaks)));
   const flat = [0.3];
   const percent = (ms: number) => (durationMs > 0 ? (ms / durationMs) * 100 : 0);
+  let width = $state(0);
 
   function seek(event: MouseEvent) {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -50,10 +51,11 @@
   aria-valuetext={formatTime(positionMs / 1000)}
   onclick={seek}
   onkeydown={step}
+  bind:clientWidth={width}
 >
   {#each spans as span (span.id)}
     {@const sentence = byId.get(span.id)}
-    {@const peaks = sentence?.peaks.length ? sentence.peaks : flat}
+    {@const peaks = sentence?.peaks.length ? fitPeaks(sentence.peaks, (percent(span.endMs - span.startMs) / 100) * width) : flat}
     <div
       class={cn(
         "absolute inset-y-0 flex items-center gap-px overflow-hidden rounded-sm",
@@ -68,7 +70,7 @@
         {@const at = span.startMs + ((index + 0.5) / peaks.length) * (span.endMs - span.startMs)}
         <span
           class={cn("min-h-0.5 flex-1 rounded-full", at <= positionMs ? "bg-primary" : "bg-border")}
-          style:height="{Math.min(peaks === flat ? peak : peak / loudest, 1) * 100}%"
+          style:height="{Math.min(sentence?.peaks.length ? peak / loudest : peak, 1) * 100}%"
         ></span>
       {/each}
       {#if colours[span.id] !== undefined}

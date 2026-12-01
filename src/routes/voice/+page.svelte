@@ -11,6 +11,7 @@
   import ExportDialog from "#lib/components/voice/export-dialog.svelte";
   import DialogueBar from "#lib/components/voice/dialogue-bar.svelte";
   import CheckList from "#lib/components/voice/check-list.svelte";
+  import ChapterList from "#lib/components/voice/chapter-list.svelte";
   import ListeningBar from "#lib/components/voice/listening-bar.svelte";
   import SpeakerMenu from "#lib/components/voice/speaker-menu.svelte";
   import VoiceControls from "#lib/components/voice/voice-controls.svelte";
@@ -25,6 +26,8 @@
     projectSeconds,
     sentenceState,
     spanAt,
+    chapterAt,
+    chapterRows,
     sentenceDeliveries,
     sentenceFlags,
     speakerTags,
@@ -64,6 +67,10 @@
       SentenceState
     >,
   );
+  // Projects with two or more headings show a chapter list.
+  const chapters = $derived(chapterRows(sentences, voice.project?.chapters ?? [], states));
+  const currentChapter = $derived(chapterAt(chapters, spans, playback.positionMs));
+  let jump = $state<{ at: number; token: number } | null>(null);
   const playing = $derived(
     playback.sentence ?? (playback.playing ? (spanAt(spans, playback.positionMs)?.id ?? null) : null),
   );
@@ -155,6 +162,16 @@
     <DialogueBar />
     <ListeningBar />
     <div class="flex min-h-0 flex-1 gap-5">
+      {#if chapters.length > 1}
+        <ChapterList
+          rows={chapters}
+          current={currentChapter}
+          onjump={(id: number) => {
+            const range = ranges.find((item) => item.id === id);
+            if (range) jump = { at: range.from, token: (jump?.token ?? 0) + 1 };
+          }}
+        />
+      {/if}
       <div
         class="relative flex min-h-0 flex-1 flex-col gap-2"
         role="region"
@@ -188,6 +205,7 @@
           {deliveries}
           {flags}
           {spoken}
+          {jump}
           onspeaker={(sentence: number, at: { left: number; top: number }) => (speakerMenu = { sentence, anchor: at })}
           onnextspeaker={(id: number) => void speakers.next(id)}
         />
@@ -229,7 +247,7 @@
         </div>
       {/if}
     </div>
-    <ProjectTransport {selected} word={picked} />
+    <ProjectTransport {selected} word={picked} chapter={chapters.length > 1 ? (currentChapter?.title ?? null) : null} />
     <RenderBar job={voice.job} label={COPY.voice.generating} />
     <ImportDialog />
     <ExportDialog />

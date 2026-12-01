@@ -75,6 +75,8 @@ export { chosenDelivery, deliveryLabel, sentenceDeliveries, sharedDelivery } fro
 export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours, speakerTags } from "./utils/speakers.js";
 export type { SpeakerTag } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
+export { audiobookIssues, fixAudiobook } from "./utils/audiobook.js";
+export { chapterAt, chapterRows, foundChapters, type ChapterRow, type FoundChapter } from "./utils/chapters.js";
 export {
   flaggedSentences,
   flaggedWord,
@@ -87,5 +89,5 @@ export {
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
 export { isActiveJob, isDoneJob, jobsProgress, mergeJob } from "./utils/jobs.js";
-export { waveBand, waveformHeights, wavePath } from "./utils/wave.js";
+export { fitPeaks, waveBand, waveformHeights, wavePath } from "./utils/wave.js";
 export type { WithElementRef, WithoutChild, WithoutChildren, WithoutChildrenOrChild } from "./utils/types.js";

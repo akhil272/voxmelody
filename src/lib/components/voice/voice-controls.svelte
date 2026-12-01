@@ -32,7 +32,7 @@
 </script>
 
 <!-- It shares a column with the sentences to check, so it shrinks and scrolls inside. -->
-<Card class="min-h-0 w-72 gap-5">
+<Card class="min-h-64 w-72 gap-5">
   <Segmented label={copy.panel.label} value={tab} options={tabs} onchange={(next: string) => (tab = next)} />
   <div class="-mx-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
     {#if tab === "words"}

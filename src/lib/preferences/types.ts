@@ -11,6 +11,8 @@ export interface Preferences {
   load: LoadSetting;
   /** Music is made on the processor even when a graphics card could help. */
   avoidGraphics: boolean;
+  /** A manual load setting gives way to Light on battery, as Auto always does. */
+  lightOnBattery: boolean;
   /** The chosen size of each model family, by family. */
   variants: Record<string, string>;
   /** Voices chosen in Voice Studio, newest first, as `family/voice`. */

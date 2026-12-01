@@ -16,6 +16,90 @@ pub fn write_mono(path: &Path, samples: &[f32], rate: u32) -> std::io::Result<()
   write_to(BufWriter::new(std::fs::File::create(path)?), samples, rate, 1)
 }
 
+/// A 16-bit PCM header for `data_bytes` of audio.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn header(data_bytes: u32, rate: u32, channels: u16) -> Vec<u8> {
+  let mut out = Vec::with_capacity(44);
+  let frame_bytes = u32::from(channels) * SAMPLE_BYTES;
+  out.extend(b"RIFF");
+  out.extend((HEADER_BYTES + data_bytes).to_le_bytes());
+  out.extend(b"WAVEfmt ");
+  out.extend(16u32.to_le_bytes());
+  out.extend(1u16.to_le_bytes());
+  out.extend(channels.to_le_bytes());
+  out.extend(rate.to_le_bytes());
+  out.extend((rate * frame_bytes).to_le_bytes());
+  out.extend((frame_bytes as u16).to_le_bytes());
+  out.extend((SAMPLE_BYTES as u16 * 8).to_le_bytes());
+  out.extend(b"data");
+  out.extend(data_bytes.to_le_bytes());
+  out
+}
+
+/// A mono 16-bit file written a piece at a time, so a long book never sits in memory whole.
+pub struct MonoWriter {
+  file: BufWriter<std::fs::File>,
+  frames: u64,
+}
+
+impl MonoWriter {
+  pub fn create(path: &Path, rate: u32) -> std::io::Result<Self> {
+    let mut file = BufWriter::new(std::fs::File::create(path)?);
+    // Sizes are written once the length is known.
+    write_to(&mut file, &[], rate, 1)?;
+    Ok(Self { file, frames: 0 })
+  }
+
+  pub fn append(&mut self, samples: &[f32]) -> std::io::Result<()> {
+    for sample in samples {
+      self.file.write_all(&((sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16).to_le_bytes())?;
+    }
+    self.frames += samples.len() as u64;
+    Ok(())
+  }
+
+  pub fn silence(&mut self, frames: usize) -> std::io::Result<()> {
+    self.file.write_all(&vec![0u8; frames * SAMPLE_BYTES as usize])?;
+    self.frames += frames as u64;
+    Ok(())
+  }
+
+  /// Writes the sizes; returns the frames written.
+  pub fn finish(mut self) -> std::io::Result<u64> {
+    let data = u32::try_from(self.frames * u64::from(SAMPLE_BYTES)).map_err(|_| invalid())?;
+    self.file.seek(SeekFrom::Start(4))?;
+    self.file.write_all(&(HEADER_BYTES + data).to_le_bytes())?;
+    self.file.seek(SeekFrom::Start(u64::from(HEADER_BYTES) + 4))?;
+    self.file.write_all(&data.to_le_bytes())?;
+    self.file.flush()?;
+    Ok(self.frames)
+  }
+}
+
+/// The loudest sample in each of `count` slices of a mono 16-bit file, read a little at a time.
+pub fn file_peaks(path: &Path, frames: u64, count: usize) -> std::io::Result<Vec<f32>> {
+  use std::io::{BufReader, Read};
+  let mut file = BufReader::new(std::fs::File::open(path)?);
+  file.seek(SeekFrom::Start(u64::from(HEADER_BYTES) + 8))?;
+  let size = frames.div_ceil(count as u64).max(1);
+  let mut peaks = Vec::with_capacity(count);
+  let mut bytes = [0u8; 2];
+  let (mut peak, mut counted) = (0.0f32, 0u64);
+  for _ in 0..frames {
+    file.read_exact(&mut bytes)?;
+    peak = peak.max((f32::from(i16::from_le_bytes(bytes)) / f32::from(i16::MAX)).abs());
+    counted += 1;
+    if counted == size {
+      peaks.push(peak);
+      (peak, counted) = (0.0, 0);
+    }
+  }
+  if counted > 0 {
+    peaks.push(peak);
+  }
+  Ok(peaks)
+}
+
 /// A mono file in memory.
 pub fn mono(samples: &[f32], rate: u32) -> std::io::Result<Vec<u8>> {
   let mut data = Vec::new();

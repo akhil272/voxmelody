@@ -38,6 +38,8 @@ pub struct Preferences {
   pub load: crate::load::LoadSetting,
   /// Music is made on the processor even when a graphics card could help.
   pub avoid_graphics: bool,
+  /// A manual load setting gives way to Light on battery, as Auto always does.
+  pub light_on_battery: bool,
   /// The chosen size of each model family, by family.
   variants: std::collections::HashMap<String, String>,
   /// Voices chosen in Voice Studio, newest first, as `family/voice`.

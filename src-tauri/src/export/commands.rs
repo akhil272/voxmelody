@@ -7,12 +7,13 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use super::captions::{self, Cue};
-use super::encode;
+use super::encode::{self, Format};
+use super::{audiobook, m4b};
 use super::error::ExportError;
 use super::{ExportChoices, Range};
 use crate::library::names;
 use crate::projects::render::{Level, Piece, Start, join_levelled};
-use crate::audio::CHANNELS;
+use crate::audio::{CHANNELS, resample};
 use crate::projects::speakers::Speaker;
 use crate::projects::store::{Project, Projects, Span};
 
@@ -168,6 +169,14 @@ fn write_section(
   let (mono, rate, spans) = join_levelled(section.pieces, pause, &section.levels).map_err(|_| ExportError::Missing)?;
   let stereo = encode::prepare(&mono, rate, choices.loudness);
   drop(mono);
+  // Room tone moves the speech later by its head, so captions move with it.
+  let (stereo, rate, shift) = if choices.room_tone {
+    (audiobook::prepare(stereo, rate), audiobook::RATE, audiobook::head_ms())
+  } else {
+    (stereo, rate, 0)
+  };
+  let spans: Vec<Span> =
+    spans.into_iter().map(|span| Span { start_ms: span.start_ms + shift, end_ms: span.end_ms + shift, ..span }).collect();
   let names: HashMap<u32, &str> = speakers.iter().map(|speaker| (speaker.id, speaker.name.as_str())).collect();
   let mut written = (path.to_path_buf(), 0);
   if !per_speaker {
@@ -199,6 +208,21 @@ fn write_section(
     std::fs::write(path.with_extension(format.extension()), captions::write(format, &cues))?;
   }
   Ok(written)
+}
+
+/// Writes every section into one M4B, each section a chapter, one section in memory at a time.
+fn write_book(sections: Vec<Section>, choices: &ExportChoices, pause: f32, path: &Path, title: &str) -> Result<(), ExportError> {
+  let mut writer = m4b::Writer::create(path, choices.bitrate)?;
+  let mut chapters = Vec::with_capacity(sections.len());
+  for section in sections {
+    let (mono, rate, _) = join_levelled(section.pieces, pause, &section.levels).map_err(|_| ExportError::Missing)?;
+    let stereo = encode::prepare(&mono, rate, choices.loudness);
+    drop(mono);
+    let stereo = if choices.room_tone { audiobook::prepare(stereo, rate) } else { resample::convert(stereo, rate, m4b::RATE) };
+    chapters.push((writer.position_ms(), section.name));
+    writer.append(&stereo)?;
+  }
+  writer.finish(&chapters, title)
 }
 
 /// Asks where to save: a file, or a folder for one file per chapter. The path comes from the
@@ -243,20 +267,28 @@ pub async fn export_project(app: AppHandle, request: ExportRequest) -> Result<Op
   if !anyway && stale(&project, &choices, &sentences) > 0 {
     return Err(ExportError::OutOfDate);
   }
-  let sections = sections(&projects, &project, &choices, &sentences);
+  // An M4B is one file with each chapter marked.
+  let book = choices.format == Format::M4b;
+  let grouping = ExportChoices { per_chapter: book || choices.per_chapter, ..choices.clone() };
+  let sections = sections(&projects, &project, &grouping, &sentences);
   if sections.is_empty() {
     return Err(ExportError::Empty);
   }
   // Every speaker, for captions; their own files only when asked for.
   let speakers = project.speakers.clone();
-  let per_speaker = choices.per_speaker && speakers.len() > 1;
-  let folder = sections.len() > 1 || per_speaker;
-  let Some(path) = choose(&app, &sections[0].name, &choices, folder).await else { return Ok(None) };
+  let per_speaker = choices.per_speaker && speakers.len() > 1 && !book;
+  let folder = !book && (sections.len() > 1 || per_speaker);
+  let name = if book { project.title.clone() } else { sections[0].name.clone() };
+  let Some(path) = choose(&app, &name, &choices, folder).await else { return Ok(None) };
   let target = Target { path, folder };
   let pause = project.voice.pause;
   let work = {
     let choices = choices.clone();
     move || -> Result<(PathBuf, usize), ExportError> {
+      if book {
+        write_book(sections, &choices, pause, &target.path, &name)?;
+        return Ok((target.path.clone(), 1));
+      }
       let count = sections.len();
       let extension = choices.format.extension();
       let mut last = (target.path.clone(), 0);
@@ -297,6 +329,7 @@ mod tests {
       per_chapter,
       per_speaker: false,
       phrases: false,
+      room_tone: false,
     }
   }
 

@@ -14,6 +14,7 @@ class PreferenceStore {
     keepAwake: false,
     load: "auto",
     avoidGraphics: false,
+    lightOnBattery: false,
     variants: {},
     recentVoices: [],
     retryMisread: false,
@@ -25,6 +26,7 @@ class PreferenceStore {
   keepAwake = $derived(this.#values.keepAwake);
   load = $derived(this.#values.load);
   avoidGraphics = $derived(this.#values.avoidGraphics);
+  lightOnBattery = $derived(this.#values.lightOnBattery);
   recentVoices = $derived(this.#values.recentVoices);
   retryMisread = $derived(this.#values.retryMisread);
   listeningOffered = $derived(this.#values.listeningOffered);
@@ -60,6 +62,10 @@ class PreferenceStore {
 
   setAvoidGraphics(avoidGraphics: boolean) {
     this.#change({ avoidGraphics });
+  }
+
+  setLightOnBattery(lightOnBattery: boolean) {
+    this.#change({ lightOnBattery });
   }
 
   /** The chosen model of a kind; tools are never chosen, only installed. */

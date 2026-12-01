@@ -34,3 +34,19 @@ export function waveformHeights(count: number) {
     return Number(Math.max(0.15, envelope * texture).toFixed(3));
   });
 }
+
+/** Pixels each waveform bar needs, its gap included. */
+const BAR_PIXELS = 3;
+
+/**
+ * At most as many bars as fit in `pixels`, each the loudest of the peaks it covers, so a long
+ * project still shows its shape when each sentence is only a few pixels wide.
+ */
+export function fitPeaks(peaks: number[], pixels: number): number[] {
+  const count = Math.max(1, Math.min(peaks.length, Math.floor(pixels / BAR_PIXELS)));
+  if (count >= peaks.length) return peaks;
+  const size = peaks.length / count;
+  return Array.from({ length: count }, (_, index) =>
+    Math.max(...peaks.slice(Math.floor(index * size), Math.max(Math.floor((index + 1) * size), Math.floor(index * size) + 1))),
+  );
+}

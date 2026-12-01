@@ -658,3 +658,16 @@ pub fn delete_with(app: &AppHandle, ids: &[String]) {
 pub fn rename_with(app: &AppHandle, id: &str, title: &str) {
   let _ = app.state::<Projects>().change(id, |project| project.rename(title));
 }
+
+/// Reads a DOCX or EPUB book sent as the request's bytes, named in the `name` header.
+#[tauri::command]
+pub async fn read_document(request: tauri::ipc::Request<'_>) -> Result<super::documents::Document, super::documents::DocumentError> {
+  use super::documents::{self, DocumentError};
+  let name = request.headers().get("name").and_then(|value| value.to_str().ok()).unwrap_or_default().to_string();
+  let tauri::ipc::InvokeBody::Raw(data) = request.body() else { return Err(DocumentError::Unreadable) };
+  if data.len() > documents::MAX_BYTES {
+    return Err(DocumentError::TooLarge);
+  }
+  let data = data.clone();
+  tauri::async_runtime::spawn_blocking(move || documents::read(&name, data)).await.map_err(|_| DocumentError::Unreadable)?
+}

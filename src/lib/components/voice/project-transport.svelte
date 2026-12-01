@@ -13,8 +13,15 @@
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
-  /** `word` is a word picked in the script, marked on the timeline. */
-  let { selected, word = null }: { selected: number[]; word?: { startMs: number; endMs: number } | null } = $props();
+  interface Props {
+    selected: number[];
+    /** A word picked in the script, marked on the timeline. */
+    word?: { startMs: number; endMs: number } | null;
+    /** The chapter at the playhead, in long projects. */
+    chapter?: string | null;
+  }
+
+  let { selected, word = null, chapter = null }: Props = $props();
 
   const copy = COPY.player;
   const exportCopy = COPY.voice.exporter;
@@ -27,8 +34,9 @@
       <Button size="round" aria-label={busy ? copy.pause : copy.play} title={COPY.voice.editor.shortcut} onclick={() => playback.toggle()}>
         {#if busy}<PauseIcon />{:else}<PlayIcon />{/if}
       </Button>
-      <span class="shrink-0 text-sm text-muted-foreground tabular-nums">
-        {formatTime(playback.positionMs / 1000)} / {formatTime(playback.durationMs / 1000)}
+      <span class="flex shrink-0 flex-col text-sm text-muted-foreground tabular-nums">
+        <span>{formatTime(playback.positionMs / 1000)} / {formatTime(playback.durationMs / 1000)}</span>
+        {#if chapter}<span class="max-w-40 truncate text-xs" title={chapter}>{chapter}</span>{/if}
       </span>
       <ProjectTimeline
         colours={speakerColours(voice.project)}
