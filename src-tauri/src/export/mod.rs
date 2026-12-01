@@ -37,4 +37,7 @@ pub struct ExportChoices {
   /// One file for each chapter of the chosen range.
   #[serde(default)]
   pub per_chapter: bool,
+  /// One file for each speaker, the length of the whole and silent where others speak.
+  #[serde(default)]
+  pub per_speaker: bool,
 }

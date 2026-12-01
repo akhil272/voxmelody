@@ -3,7 +3,7 @@
   import { EditorState } from "@codemirror/state";
   import { EditorView, keymap, placeholder as hint } from "@codemirror/view";
   import { onMount } from "svelte";
-  import { COPY, PLAY_SHORTCUT } from "#lib/constants.js";
+  import { COPY, NEXT_SPEAKER_SHORTCUT, PLAY_SHORTCUT } from "#lib/constants.js";
   import type { SentenceRange, SentenceState } from "#lib/projects/types.js";
   import {
     countsField,
@@ -17,10 +17,14 @@
     setPlaying,
     setWords,
     setRanges,
+    setSpeakers,
     setStates,
+    speakerGutter,
+    speakersField,
     statesField,
     wordMarks,
   } from "#lib/utils.js";
+  import type { SpeakerTag } from "#lib/utils.js";
   import type { Rule } from "#lib/projects/types.js";
 
   interface Props {
@@ -37,6 +41,8 @@
     words: Rule[];
     /** The sentence being spoken, highlighted while it plays. */
     playing: number | null;
+    /** Speaker tags for sentences that start a paragraph; empty for a single voice. */
+    speakers: Record<number, SpeakerTag>;
     oninput: () => void;
     /** The caret moved into another sentence. */
     oncaret: (id: number | null) => void;
@@ -45,6 +51,10 @@
     onplay: (ids: number[]) => void;
     onplayshortcut: () => void;
     ontakes: (id: number) => void;
+    /** A speaker tag was clicked, with where to show the speaker list. */
+    onspeaker: (id: number, anchor: { left: number; top: number }) => void;
+    /** The next-speaker shortcut, for the sentence at the caret. */
+    onnextspeaker: (id: number) => void;
   }
 
   let {
@@ -57,12 +67,15 @@
     counts,
     words,
     playing,
+    speakers,
     oninput,
     oncaret,
     onselect,
     onplay,
     onplayshortcut,
     ontakes,
+    onspeaker,
+    onnextspeaker,
   }: Props = $props();
 
   const copy = COPY.voice.editor;
@@ -93,6 +106,15 @@
         history(),
         keymap.of([
           { key: PLAY_SHORTCUT, preventDefault: true, run: () => (onplayshortcut(), true) },
+          {
+            key: NEXT_SPEAKER_SHORTCUT,
+            preventDefault: true,
+            run: (target) => {
+              const id = sentenceAt(target.state.field(rangesField), target.state.selection.main.head)?.id;
+              if (id !== undefined && Object.keys(target.state.field(speakersField)).length > 0) onnextspeaker(id);
+              return true;
+            },
+          },
           ...defaultKeymap,
           ...historyKeymap,
         ]),
@@ -103,6 +125,8 @@
         statesField,
         countsField,
         playingField,
+        speakersField,
+        speakerGutter(COPY.voice.speakers.tag, onspeaker),
         sentenceGutter(copy, onplay, ontakes),
         wordMarks(COPY.voice.words.saidAs),
         editorTheme,
@@ -134,7 +158,9 @@
     shown = id;
     loaded = text;
     view.setState(create(text));
-    view.dispatch({ effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words)] });
+    view.dispatch({
+      effects: [setRanges.of(ranges), setStates.of(states), setCounts.of(counts), setWords.of(words), setSpeakers.of(speakers)],
+    });
   });
 
   $effect(() => {
@@ -151,6 +177,10 @@
 
   $effect(() => {
     view?.dispatch({ effects: setWords.of(words) });
+  });
+
+  $effect(() => {
+    view?.dispatch({ effects: setSpeakers.of(speakers) });
   });
 
   $effect(() => {

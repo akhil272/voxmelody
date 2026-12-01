@@ -3,6 +3,8 @@
   import VoiceActions from "#lib/components/voice/voice-actions.svelte";
   import VoiceAdvanced from "#lib/components/voice/voice-advanced.svelte";
   import VoiceField from "#lib/components/voice/voice-field.svelte";
+  import AddSpeakerButton from "#lib/components/voice/add-speaker-button.svelte";
+  import SpeakersPanel from "#lib/components/voice/speakers-panel.svelte";
   import WordsList from "#lib/components/voice/words-list.svelte";
   import Segmented from "#lib/components/ui/segmented/segmented.svelte";
   import Field from "#lib/components/shared/field.svelte";
@@ -13,6 +15,7 @@
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { countOwnVoices } from "#lib/utils.js";
+  import { speakers } from "#lib/voice/speakers.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
   const copy = COPY.voice;
@@ -32,7 +35,11 @@
     {#if tab === "words"}
       <WordsList />
     {:else}
-    {#if voice.choices.length > 0}<VoiceField disabled={busy} />{/if}
+    {#if speakers.list.length > 1}
+      <SpeakersPanel />
+    {:else if voice.choices.length > 0}
+      <VoiceField disabled={busy} />
+    {/if}
     {#if ownVoices > 0}
       <!-- The project's voice reaches sentences without their own. -->
       <p class="-mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -43,6 +50,7 @@
     <!-- The model follows the voice; Advanced keeps it for people who want it. -->
     {#if preferences.advanced}<ModelField kind="voice" disabled={busy} />{/if}
     {#if cloning}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
+    {#if voice.project && speakers.list.length < 2 && voice.choices.length > 0}<AddSpeakerButton />{/if}
     <!-- Cloned voices keep their own pace. -->
     {#if !cloning}
       <Field label={copy.speed} hint={copy.speedValue(voice.speed)}>

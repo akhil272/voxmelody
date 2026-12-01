@@ -11,8 +11,10 @@ use super::encode;
 use super::error::ExportError;
 use super::{ExportChoices, Range};
 use crate::library::names;
-use crate::projects::render::{Piece, join_files};
-use crate::projects::store::{Project, Projects};
+use crate::projects::render::{Piece, Start, join_files};
+use crate::audio::CHANNELS;
+use crate::projects::speakers::Speaker;
+use crate::projects::store::{Project, Projects, Span};
 
 /// A file to write: its name, and the sentences in it.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,8 +23,8 @@ pub struct Section {
   pub pieces: Vec<Piece>,
   /// What each sentence's audio says, for captions, by sentence.
   pub texts: HashMap<u64, String>,
-  /// Who says each sentence, once a project has speakers.
-  pub speakers: HashMap<u64, String>,
+  /// Who says each sentence, by speaker id, once a project has speakers.
+  pub speakers: HashMap<u64, u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -79,19 +81,25 @@ fn groups(project: &Project, choices: &ExportChoices, selected: &[u64]) -> Vec<(
 /// The takes to join for each file, with the text each take was made from, so captions always
 /// match what is heard. Sentences without audio are left out.
 pub fn sections(projects: &Projects, project: &Project, choices: &ExportChoices, selected: &[u64]) -> Vec<Section> {
+  let turns = project.turns();
   groups(project, choices, selected)
     .into_iter()
     .map(|(name, indexes)| {
       let mut section = Section { name, pieces: Vec::new(), texts: HashMap::new(), speakers: HashMap::new() };
+      let speakers = &mut section.speakers;
       for index in indexes {
         let sentence = &project.sentences[index];
         let Some(key) = sentence.take.as_ref() else { continue };
         let Some(take) = project.takes.get(key).filter(|take| !take.silent) else { continue };
         let Ok(path) = projects.take_path(&project.id, key) else { continue };
         let pause_after = sentence.own.pause_after.unwrap_or_default();
-        section.pieces.push((sentence.id, path, sentence.paragraph, pause_after));
+        let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
+        section.pieces.push((sentence.id, path, start, pause_after));
         let text = if take.text.is_empty() { sentence.text.clone() } else { take.text.clone() };
         section.texts.insert(sentence.id, text);
+        if let Some(speaker) = sentence.speaker.filter(|_| !project.speakers.is_empty()) {
+          speakers.insert(sentence.id, speaker);
+        }
       }
       section
     })
@@ -109,24 +117,76 @@ fn stale(project: &Project, choices: &ExportChoices, selected: &[u64]) -> usize 
     .count()
 }
 
-/// Joins, levels, encodes and captions one file. Blocking.
-fn write_section(section: Section, choices: &ExportChoices, pause: f32, path: &Path) -> Result<(), ExportError> {
+/// Where files go: one file, or a folder with numbered files for chapters and named files for speakers.
+#[derive(Debug, Clone)]
+struct Target {
+  path: PathBuf,
+  folder: bool,
+}
+
+impl Target {
+  /// The file for a section, numbered when there are several.
+  fn file(&self, number: usize, count: usize, name: &str, extension: &str) -> PathBuf {
+    match (self.folder, count > 1) {
+      (false, _) => self.path.clone(),
+      (true, true) => self.path.join(format!("{:02} {}.{extension}", number + 1, names::stem(name))),
+      (true, false) => self.path.join(format!("{}.{extension}", names::stem(name))),
+    }
+  }
+}
+
+/// Mono samples of the spans whose sentences another speaker says, made silent.
+fn only_speaker(stereo: &[f32], rate: u32, spans: &[Span], speakers: &HashMap<u64, u32>, speaker: u32) -> Vec<f32> {
+  let mut out = stereo.to_vec();
+  let frame = |ms: u64| (ms * u64::from(rate) / 1000) as usize * CHANNELS;
+  for span in spans.iter().filter(|span| speakers.get(&span.id) != Some(&speaker)) {
+    let (start, end) = (frame(span.start_ms).min(out.len()), frame(span.end_ms).min(out.len()));
+    out[start..end].fill(0.0);
+  }
+  out
+}
+
+/// Joins, levels, encodes and captions one section. `speakers` name the lines in captions; with
+/// `per_speaker`, each gets a file the length of the whole, silent where others speak, so the files
+/// line up and add up to the whole. Blocking. Returns the last file written and how many were.
+fn write_section(
+  section: Section,
+  choices: &ExportChoices,
+  pause: f32,
+  path: &Path,
+  speakers: &[Speaker],
+  per_speaker: bool,
+) -> Result<(PathBuf, usize), ExportError> {
   let (mono, rate, spans) = join_files(section.pieces, pause).map_err(|_| ExportError::Missing)?;
   let stereo = encode::prepare(&mono, rate, choices.loudness);
   drop(mono);
-  encode::write(path, stereo, rate, choices.format, choices.bitrate, &section.name)?;
+  let names: HashMap<u32, &str> = speakers.iter().map(|speaker| (speaker.id, speaker.name.as_str())).collect();
+  let mut written = (path.to_path_buf(), 0);
+  if !per_speaker {
+    encode::write(path, stereo, rate, choices.format, choices.bitrate, &section.name)?;
+    written.1 = 1;
+  } else {
+    let extension = choices.format.extension();
+    let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+    for speaker in speakers.iter().filter(|speaker| section.speakers.values().any(|id| *id == speaker.id)) {
+      let file = path.with_file_name(format!("{stem} - {}.{extension}", names::stem(&speaker.name)));
+      let alone = only_speaker(&stereo, rate, &spans, &section.speakers, speaker.id);
+      encode::write(&file, alone, rate, choices.format, choices.bitrate, &format!("{} - {}", section.name, speaker.name))?;
+      written = (file, written.1 + 1);
+    }
+  }
   if let Some(format) = choices.captions {
     let cues: Vec<Cue> = spans
       .iter()
       .flat_map(|span| {
         let text = section.texts.get(&span.id).cloned().unwrap_or_default();
-        let speaker = section.speakers.get(&span.id).cloned();
+        let speaker = section.speakers.get(&span.id).and_then(|id| names.get(id)).map(|name| (*name).to_string());
         captions::split(Cue { start_ms: span.start_ms, end_ms: span.end_ms, text, speaker })
       })
       .collect();
     std::fs::write(path.with_extension(format.extension()), captions::write(format, &cues))?;
   }
-  Ok(())
+  Ok(written)
 }
 
 /// Asks where to save: a file, or a folder for one file per chapter. The path comes from the
@@ -175,28 +235,28 @@ pub async fn export_project(app: AppHandle, request: ExportRequest) -> Result<Op
   if sections.is_empty() {
     return Err(ExportError::Empty);
   }
-  let folder = sections.len() > 1;
-  let Some(target) = choose(&app, &sections[0].name, &choices, folder).await else { return Ok(None) };
+  // Every speaker, for captions; their own files only when asked for.
+  let speakers = project.speakers.clone();
+  let per_speaker = choices.per_speaker && speakers.len() > 1;
+  let folder = sections.len() > 1 || per_speaker;
+  let Some(path) = choose(&app, &sections[0].name, &choices, folder).await else { return Ok(None) };
+  let target = Target { path, folder };
   let pause = project.voice.pause;
-  let extension = choices.format.extension();
-  let files = sections.len();
   let work = {
     let choices = choices.clone();
-    let target = target.clone();
-    move || -> Result<PathBuf, ExportError> {
-      let mut last = target.clone();
+    move || -> Result<(PathBuf, usize), ExportError> {
+      let count = sections.len();
+      let extension = choices.format.extension();
+      let mut last = (target.path.clone(), 0);
       for (number, section) in sections.into_iter().enumerate() {
-        last = if folder {
-          target.join(format!("{:02} {}.{extension}", number + 1, names::stem(&section.name)))
-        } else {
-          target.clone()
-        };
-        write_section(section, &choices, pause, &last)?;
+        let file = target.file(number, count, &section.name, extension);
+        let (written, files) = write_section(section, &choices, pause, &file, &speakers, per_speaker)?;
+        last = (written, last.1 + files);
       }
       Ok(last)
     }
   };
-  let written = tauri::async_runtime::spawn_blocking(work).await.map_err(|_| ExportError::Output)??;
+  let (written, files) = tauri::async_runtime::spawn_blocking(work).await.map_err(|_| ExportError::Output)??;
   let format = choices.format.label().to_string();
   if let Err(error) = projects.change(&id, |project| project.record_export(&format)) {
     log::warn!("export of project {id} not recorded: {error:?}");
@@ -223,6 +283,7 @@ mod tests {
       range,
       chapter: 1,
       per_chapter,
+      per_speaker: false,
     }
   }
 
@@ -259,6 +320,23 @@ mod tests {
     let second = project.sentences[3].id;
     let selection = groups(&project, &choices(Range::Selection, false), &[second]);
     assert_eq!(texts(&project, &selection)[0].1, ["Second."]);
+  }
+
+  #[test]
+  fn speaker_files_add_up_to_the_whole() {
+    let rate = 1000;
+    let stereo = vec![0.5f32; 3 * rate as usize * CHANNELS];
+    let spans = [Span { id: 1, start_ms: 0, end_ms: 1000 }, Span { id: 2, start_ms: 1000, end_ms: 2000 }, Span { id: 3, start_ms: 2000, end_ms: 3000 }];
+    let speakers = HashMap::from([(1, 7), (2, 8), (3, 7)]);
+    let seven = only_speaker(&stereo, rate, &spans, &speakers, 7);
+    let eight = only_speaker(&stereo, rate, &spans, &speakers, 8);
+    assert_eq!(seven.len(), stereo.len());
+    assert!(seven.iter().zip(&eight).zip(&stereo).all(|((a, b), whole)| (a + b - whole).abs() < f32::EPSILON));
+    assert_eq!(seven[1500 * CHANNELS], 0.0);
+    assert_eq!(eight[1500 * CHANNELS], 0.5);
+    let target = Target { path: PathBuf::from("out"), folder: true };
+    assert_eq!(target.file(0, 3, "Chapter One", "mp3"), PathBuf::from("out").join("01 Chapter One.mp3"));
+    assert_eq!(target.file(0, 1, "Story", "mp3"), PathBuf::from("out").join("Story.mp3"));
   }
 
   #[test]

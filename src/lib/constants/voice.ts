@@ -133,6 +133,7 @@ export const EXPORT_DEFAULTS: ExportChoices = {
   range: "whole",
   chapter: 0,
   perChapter: false,
+  perSpeaker: false,
 };
 export const EXPORT_FORMATS: readonly ExportFormat[] = ["mp3", "wav", "flac"];
 export const CAPTION_FORMATS: readonly CaptionFormat[] = ["srt", "vtt"];
@@ -141,3 +142,12 @@ export const EXPORT_BITRATES = [128, 192, 256, 320] as const;
 /** How long "Exported" shows in the header. */
 export const EXPORT_NOTICE_MS = 4000;
 export const EXPORT_RANGES: readonly ExportRange[] = ["whole", "selection", "chapter"];
+
+/** Speaker colour tokens in `layout.css`, used in turn. */
+export const SPEAKER_COLOURS = 6;
+/** Gives the caret's paragraph to the next speaker. */
+export const NEXT_SPEAKER_SHORTCUT = "Mod-Shift-s";
+/** A script is a conversation when this share of its paragraphs start with a name. */
+export const DIALOGUE_SHARE = 0.6;
+/** Longest text taken as a speaker's name before a colon. */
+export const MAX_SPEAKER_NAME = 30;

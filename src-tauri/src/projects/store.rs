@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::speakers::Speaker;
 use super::split::{self, Segment};
 use super::words::{self, Rule, Words};
 use crate::library::names;
@@ -73,6 +74,9 @@ pub struct Sentence {
   /// Every take it has had, the one used most recently last.
   #[serde(default)]
   pub history: Vec<String>,
+  /// Who says it, once the project has speakers.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub speaker: Option<u32>,
 }
 
 impl Sentence {
@@ -197,6 +201,8 @@ pub struct Kept {
   pub take: Option<String>,
   #[serde(default)]
   pub own: Own,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub speaker: Option<u32>,
 }
 
 /// What changed since the version before, to label it.
@@ -226,13 +232,15 @@ pub struct Version {
   pub script: String,
   pub voice: Settings,
   pub sentences: Vec<Kept>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub speakers: Vec<Speaker>,
 }
 
 impl Version {
   /// Same audio: the same takes, joined the same way.
   fn sounds_like(&self, other: &Self) -> bool {
     let joins = |version: &Self| {
-      version.sentences.iter().map(|kept| (kept.take.clone(), kept.paragraph, kept.own.pause_after)).collect::<Vec<_>>()
+      version.sentences.iter().map(|kept| (kept.take.clone(), kept.paragraph, kept.own.pause_after, kept.speaker)).collect::<Vec<_>>()
     };
     self.script == other.script
       && (self.voice.pause - other.voice.pause).abs() <= f32::EPSILON
@@ -266,6 +274,9 @@ pub struct CurrentRender {
   /// The takes it was joined from, in order, and the pause it used.
   pub keys: Vec<String>,
   pub pause: f32,
+  /// Sentences that started a turn when it was joined.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub turns: Vec<u64>,
   /// Where each sentence sits in the joined file.
   #[serde(default)]
   pub spans: Vec<Span>,
@@ -308,6 +319,12 @@ pub struct Project {
   /// The choices of the last export, offered again next time.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub export: Option<crate::export::ExportChoices>,
+  /// Named voices for dialogue; none for a single voice.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub speakers: Vec<Speaker>,
+  /// The offer to set up speakers was answered, so it is not shown again.
+  #[serde(default)]
+  pub dialogue_dismissed: bool,
   /// Words said another way in every project, read with the project and never saved in it.
   #[serde(skip)]
   pub common: Vec<Rule>,
@@ -346,14 +363,14 @@ pub fn take_key(text: &str, voice: &Settings) -> String {
 }
 
 impl Project {
-  /// The settings a sentence is spoken with: locked ones, else its own over the project's.
-  pub fn settings_for(&self, own: &Own) -> Settings {
-    settings_for(&self.voice, own)
+  /// The settings a sentence is spoken with: locked ones, else its own over its speaker's over the project's.
+  pub fn settings_of(&self, sentence: &Sentence) -> Settings {
+    settings_for(&self.voice_of(sentence.speaker), &sentence.own)
   }
 
   /// The key each sentence's audio should have now.
   pub fn keys(&self) -> Vec<String> {
-    self.sentences.iter().map(|sentence| take_key(&self.spoken(&sentence.text), &self.settings_for(&sentence.own))).collect()
+    self.sentences.iter().map(|sentence| take_key(&self.spoken(&sentence.text), &self.settings_of(sentence))).collect()
   }
 
   /// A sentence as the voice is asked to say it, with the project's words and then everyone's.
@@ -439,7 +456,8 @@ impl Project {
   /// sentence, so it stays up to date; one with other text needs that text back in the script.
   pub fn choose(&mut self, id: u64, key: &str) -> bool {
     let Some(info) = self.takes.get(key).cloned() else { return false };
-    let project = self.voice.clone();
+    let speaker = self.sentences.iter().find(|sentence| sentence.id == id).and_then(|sentence| sentence.speaker);
+    let project = self.voice_of(speaker);
     let Some(sentence) = self.sentences.iter_mut().find(|sentence| sentence.id == id) else { return false };
     if !sentence.history.iter().any(|other| other == key) {
       return false;
@@ -496,10 +514,12 @@ impl Project {
         paragraph: sentence.paragraph,
         take: sentence.take.clone(),
         own: sentence.own.clone(),
+        speaker: sentence.speaker,
       })
       .collect();
     let id = self.versions.iter().map(|version| version.id + 1).max().unwrap_or(1);
-    Version { id, created_ms: now_ms(), change, exported: false, script: self.script.clone(), voice: self.voice.clone(), sentences }
+    let speakers = self.speakers.clone();
+    Version { id, created_ms: now_ms(), change, exported: false, script: self.script.clone(), voice: self.voice.clone(), sentences, speakers }
   }
 
   /// Records the project as it sounds now, unless the latest version already does.
@@ -559,8 +579,10 @@ impl Project {
   pub fn restore(&mut self, id: u64) -> bool {
     let Some(version) = self.versions.iter().find(|version| version.id == id).cloned() else { return false };
     self.save_version(None);
+    self.speakers.clone_from(&version.speakers);
     self.update(&version.script, version.voice.clone());
     for (sentence, kept) in self.sentences.iter_mut().zip(&version.sentences) {
+      sentence.speaker = kept.speaker;
       sentence.own = kept.own.clone();
       sentence.failed = None;
       if let Some(key) = kept.take.clone().filter(|key| self.takes.contains_key(key)) {
@@ -602,8 +624,8 @@ impl Project {
 
   /// Changes the own settings of the sentences with these ids.
   pub fn change_own(&mut self, ids: &[u64], change: &OwnChange) {
-    let project = self.voice.clone();
-    for sentence in self.sentences.iter_mut().filter(|sentence| ids.contains(&sentence.id)) {
+    let bases: Vec<Settings> = self.sentences.iter().map(|sentence| self.voice_of(sentence.speaker)).collect();
+    for (sentence, project) in self.sentences.iter_mut().zip(bases).filter(|(sentence, _)| ids.contains(&sentence.id)) {
       let own = &mut sentence.own;
       if change.reset {
         *own = Own::default();
@@ -648,7 +670,9 @@ impl Project {
 
   pub fn render_out_of_date(&self) -> bool {
     self.current_render.as_ref().is_none_or(|current| {
-      current.keys != self.render_keys() || (current.pause - self.voice.pause).abs() > f32::EPSILON
+      current.keys != self.render_keys()
+        || (current.pause - self.voice.pause).abs() > f32::EPSILON
+        || current.turns != self.turns()
     })
   }
 
@@ -683,8 +707,10 @@ impl Project {
     }
     let segments = split::split(script);
     let spoken = |text: &str| self.spoken(text);
-    let sentences = reconcile(&self.sentences, &segments, &self.voice, &self.takes, spoken);
+    let voice_of = |speaker: Option<u32>| self.voice_of(speaker);
+    let sentences = reconcile(&self.sentences, &segments, voice_of, &self.takes, spoken);
     self.sentences = sentences;
+    self.assign_speakers();
     // A project-wide change reaches sentences whose take for it already exists, as after undo.
     self.follow_takes();
     self.updated_ms = now_ms();
@@ -726,7 +752,7 @@ fn first_words(title: &str) -> String {
 fn reconcile(
   old: &[Sentence],
   segments: &[Segment],
-  voice: &Settings,
+  voice_of: impl Fn(Option<u32>) -> Settings,
   takes: &BTreeMap<String, TakeInfo>,
   spoken: impl Fn(&str) -> String,
 ) -> Vec<Sentence> {
@@ -752,6 +778,8 @@ fn reconcile(
     }
   }
   let mut next = old.iter().map(|sentence| sentence.id).max().map_or(1, |id| id + 1);
+  // A new sentence is said by whoever said the one before it.
+  let mut last_speaker = None;
   segments
     .iter()
     .zip(matched)
@@ -766,10 +794,13 @@ fn reconcile(
       );
       let own = previous.map(|sentence| sentence.own.clone()).unwrap_or_default();
       let history = previous.map(|sentence| sentence.history.clone()).unwrap_or_default();
-      let key = take_key(&spoken(&segment.text), &settings_for(voice, &own));
+      let speaker = previous.map_or(last_speaker, |sentence| sentence.speaker);
+      last_speaker = speaker;
+      let key = take_key(&spoken(&segment.text), &settings_for(&voice_of(speaker), &own));
       let failed = previous.and_then(|sentence| sentence.failed.clone()).filter(|failed| *failed == key);
       let take = previous.and_then(|sentence| sentence.take.clone());
-      let mut sentence = Sentence { id, text: segment.text.clone(), paragraph: segment.paragraph, take, own, failed, history };
+      let paragraph = segment.paragraph;
+      let mut sentence = Sentence { id, text: segment.text.clone(), paragraph, take, own, failed, history, speaker };
       // A take that already exists is used again, as after undo; otherwise the old one plays until rendered.
       if let Some(chosen) = resolve(takes, &sentence.history, &key) {
         sentence.set_take(chosen);
@@ -832,6 +863,8 @@ impl Projects {
       words: Vec::new(),
       chapters: Vec::new(),
       export: None,
+      speakers: Vec::new(),
+      dialogue_dismissed: false,
       common: self.words.load(),
     };
     project.update(script, voice);
@@ -1018,7 +1051,7 @@ mod tests {
   fn voice_changes_mark_every_sentence() {
     let mut project = projects(&tempfile::tempdir().unwrap()).create("One. Two.", voice()).unwrap();
     render(&mut project);
-    project.current_render = Some(CurrentRender { library_id: 1, keys: project.render_keys(), pause: 1.0, spans: vec![] });
+    project.current_render = Some(CurrentRender { library_id: 1, keys: project.render_keys(), pause: 1.0, turns: vec![], spans: vec![] });
     assert!(!project.summary().render_out_of_date);
     let script = project.script.clone();
     project.update(&script, Settings { pause: 2.0, ..voice() });

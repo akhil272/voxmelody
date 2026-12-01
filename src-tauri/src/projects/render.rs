@@ -19,6 +19,8 @@ use crate::voice::voices;
 const SENTENCE_GAP: f32 = 0.3;
 /// Between paragraphs at normal Pause. To be tuned by listening.
 const PARAGRAPH_GAP: f32 = 0.5;
+/// Between one speaker's line and the next speaker's, shorter than a paragraph. To be tuned by listening.
+const TURN_GAP: f32 = 0.35;
 const WAVEFORM_BARS: usize = 160;
 /// Bars kept per sentence for the timeline.
 const TAKE_BARS: usize = 48;
@@ -51,8 +53,27 @@ pub struct NewTakes {
   pub count: u32,
 }
 
-/// A take to join: its sentence, file, whether a paragraph starts with it, and its pause after.
-pub type Piece = (u64, PathBuf, bool, f32);
+/// What a sentence starts, which sets the gap before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+  Sentence,
+  Paragraph,
+  /// A paragraph by another speaker than the one before.
+  Turn,
+}
+
+impl Start {
+  pub fn of(paragraph: bool, turn: bool) -> Self {
+    match (paragraph, turn) {
+      (false, _) => Self::Sentence,
+      (true, false) => Self::Paragraph,
+      (true, true) => Self::Turn,
+    }
+  }
+}
+
+/// A take to join: its sentence, file, what it starts, and its pause after.
+pub type Piece = (u64, PathBuf, Start, f32);
 
 /// One sentence's audio, ready to join.
 pub struct Part {
@@ -60,7 +81,7 @@ pub struct Part {
   /// Interleaved stereo, as `wav::read` gives it.
   pub samples: Vec<f32>,
   pub rate: u32,
-  pub paragraph: bool,
+  pub start: Start,
   /// Seconds added after it; below zero trims its trailing silence.
   pub pause_after: f32,
   /// In LUFS; none for a clip too short to measure.
@@ -97,10 +118,10 @@ fn match_levels(parts: &mut [Part]) {
 /// Reads and measures takes, then joins them. Blocking: run it off the async runtime.
 pub fn join_files(pieces: Vec<Piece>, pause: f32) -> Result<(Vec<f32>, u32, Vec<Span>), VoiceError> {
   let mut parts = Vec::new();
-  for (id, path, paragraph, pause_after) in pieces {
+  for (id, path, start, pause_after) in pieces {
     let audio = wav::read(&path).map_err(|_| VoiceError::Output)?;
     let loudness = loudness::measure(&audio.samples, audio.rate);
-    parts.push(Part { id, samples: audio.samples, rate: audio.rate, paragraph, pause_after, loudness });
+    parts.push(Part { id, samples: audio.samples, rate: audio.rate, start, pause_after, loudness });
   }
   Ok(join(parts, pause))
 }
@@ -122,7 +143,11 @@ pub fn join(mut parts: Vec<Part>, pause: f32) -> (Vec<f32>, u32, Vec<Span>) {
   let mut after = 0.0f32;
   for (index, part) in parts.into_iter().enumerate() {
     if index > 0 {
-      let base = if part.paragraph { PARAGRAPH_GAP * pause } else { SENTENCE_GAP * (pause - 1.0).max(0.0) };
+      let base = match part.start {
+        Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
+        Start::Paragraph => PARAGRAPH_GAP * pause,
+        Start::Turn => TURN_GAP * pause,
+      };
       let gap = base + after;
       if gap < 0.0 {
         // A shorter pause trims the silence the last sentence ends with, never its speech.
@@ -182,7 +207,7 @@ pub async fn render(
       let project = load()?;
       let Some(index) = project.sentences.iter().position(|sentence| sentence.id == sentence_id) else { break };
       let sentence = project.sentences[index].clone();
-      let settings = project.settings_for(&sentence.own);
+      let settings = project.settings_of(&sentence);
       if !crate::models::manifest::find(&settings.model).is_some_and(|pack| voices::varies_each_take(pack)) {
         break;
       }
@@ -217,7 +242,7 @@ pub async fn render(
     let Some((index, key)) = project.to_render().into_iter().next() else { break };
     if !project.takes.contains_key(&key) {
       let sentence = project.sentences[index].clone();
-      let settings = project.settings_for(&sentence.own);
+      let settings = project.settings_of(&sentence);
       let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
       let spoken = project.spoken(&sentence.text);
       let take = Fresh { voice: &settings, text: &sentence.text, spoken: &spoken, base: &key, run: 0, key: &key };
@@ -327,6 +352,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   let projects = app.state::<Projects>();
   let current = project.current_render.as_ref().map(|current| current.library_id);
   let keys = project.render_keys();
+  let turns = project.turns();
   let sounding: Vec<Piece> = project
     .sentences
     .iter()
@@ -335,7 +361,8 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
       let silent = project.takes.get(key).is_none_or(|take| take.silent);
       let path = projects.take_path(&project.id, key).ok()?;
       let pause_after = sentence.own.pause_after.unwrap_or_default();
-      (!silent).then_some((sentence.id, path, sentence.paragraph, pause_after))
+      let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
+      (!silent).then_some((sentence.id, path, start, pause_after))
     })
     .collect();
   if sounding.is_empty() {
@@ -353,7 +380,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
   };
   let (duration_ms, peaks, spans) = tauri::async_runtime::spawn_blocking(work).await.map_err(|_| VoiceError::Engine)??;
   let cloned = project.sentences.iter().any(|sentence| {
-    let model = project.settings_for(&sentence.own).model;
+    let model = project.settings_of(sentence).model;
     crate::models::manifest::find(&model).is_some_and(|pack| voices::can_clone(pack))
   });
   let finished = library::Finished {
@@ -370,7 +397,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
     app.state::<Takes>().discard(output_id);
     VoiceError::Output
   })?;
-  let render = CurrentRender { library_id: take.id, keys, pause, spans };
+  let render = CurrentRender { library_id: take.id, keys, pause, turns, spans };
   projects.change(&project.id, |project| project.current_render = Some(render)).map_err(|_| VoiceError::Output)?;
   Ok(take)
 }
@@ -381,7 +408,8 @@ mod tests {
 
   fn part(id: u64, seconds: f32, rate: u32, paragraph: bool, pause_after: f32) -> Part {
     let frames = crate::audio::frames(seconds, rate);
-    Part { id, samples: vec![0.5; frames * CHANNELS], rate, paragraph, pause_after, loudness: None }
+    let start = Start::of(paragraph, false);
+    Part { id, samples: vec![0.5; frames * CHANNELS], rate, start, pause_after, loudness: None }
   }
 
   #[test]
@@ -401,7 +429,7 @@ mod tests {
       .map(|(index, amplitude)| {
         let samples = tone(amplitude);
         let loudness = loudness::measure(&samples, rate);
-        Part { id: index as u64, samples, rate, paragraph: false, pause_after: 0.0, loudness }
+        Part { id: index as u64, samples, rate, start: Start::Sentence, pause_after: 0.0, loudness }
       })
       .collect();
     let before = parts[3].samples.clone();
@@ -426,6 +454,11 @@ mod tests {
     assert_eq!(starts, [0, 1000, 2500]);
     let (longer, _, _) = join(parts(), 2.0);
     assert_eq!(longer.len(), crate::audio::frames(3.0 + 0.3 + 1.0, rate));
+    // Another speaker's line follows after the turn gap.
+    let mut turn = parts();
+    turn[2].start = Start::Turn;
+    let (joined, _, _) = join(turn, 1.0);
+    assert_eq!(joined.len(), crate::audio::frames(3.0 + TURN_GAP, rate));
   }
 
   #[test]

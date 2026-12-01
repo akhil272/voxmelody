@@ -2,7 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readTakeClip, toAudioUrl } from "#lib/utils.js";
 import type {
+  Dialogue,
   ExportChoices,
+  SpeakerChange,
   OwnChange,
   Project,
   ProjectSummary,
@@ -145,4 +147,34 @@ export function onProjectChanged(handler: (id: string) => void) {
  */
 export function exportProject(id: string, choices: ExportChoices, sentences: number[], anyway: boolean) {
   return invoke<{ files: number } | null>("export_project", { request: { id, choices, sentences, anyway } });
+}
+
+/** Adds a speaker with a voice; the first one also makes the project's voice `narrator`. */
+export function addSpeaker(id: string, name: string, narrator: string, model: string, voice: string) {
+  return invoke<Project>("add_speaker", { id, name, narrator, model, voice });
+}
+
+export function changeSpeaker(id: string, speaker: number, change: SpeakerChange) {
+  return invoke<Project>("change_speaker", { id, speaker, change });
+}
+
+/** Removes a speaker and gives their lines to `to`. */
+export function removeSpeaker(id: string, speaker: number, to: number) {
+  return invoke<Project>("remove_speaker", { id, speaker, to });
+}
+
+/** Gives the paragraphs of these sentences to a speaker. */
+export function setSpeaker(id: string, ids: number[], speaker: number) {
+  return invoke<Project>("set_speaker", { id, ids, speaker });
+}
+
+/** Replaces a labelled script with its lines, with a voice for each speaker. */
+export function setUpDialogue(id: string, dialogue: Dialogue, voices: { model: string; voice: string }[]) {
+  const speakers = dialogue.names.map((name, index) => ({ name, ...voices[index] }));
+  return invoke<Project>("set_up_dialogue", { id, script: dialogue.script, speakers, paragraphs: dialogue.paragraphs });
+}
+
+/** The offer to set up speakers is not shown again for this project. */
+export function dismissDialogue(id: string) {
+  return invoke<void>("dismiss_dialogue", { id });
 }

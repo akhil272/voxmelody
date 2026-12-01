@@ -77,6 +77,10 @@ export {
   EXPORT_LOUDNESS,
   EXPORT_NOTICE_MS,
   EXPORT_RANGES,
+  DIALOGUE_SHARE,
+  MAX_SPEAKER_NAME,
+  NEXT_SPEAKER_SHORTCUT,
+  SPEAKER_COLOURS,
 } from "./constants/voice.js";
 export { FOOTER_NAV, MAIN_NAV, ROUTES } from "./constants/navigation.js";
 export type { NavItem } from "./constants/navigation.js";

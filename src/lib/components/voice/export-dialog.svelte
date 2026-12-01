@@ -100,6 +100,9 @@
       {#if chapters.length > 0 && choices.range !== "chapter"}
         <Checkbox bind:checked={exporter.choices.perChapter} label={copy.perChapter} />
       {/if}
+      {#if (voice.project?.speakers.length ?? 0) > 1}
+        <Checkbox bind:checked={exporter.choices.perSpeaker} label={copy.perSpeaker} />
+      {/if}
     {/if}
   </div>
 </AlertDialog>
