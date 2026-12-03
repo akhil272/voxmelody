@@ -22,7 +22,7 @@ import {
   voiceKey,
 } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { SampleKey, SpeechRequest, Voice, VoiceChoice, VoiceError } from "./types.js";
+import type { ProjectStart, SampleKey, SpeechRequest, Voice, VoiceChoice, VoiceError } from "./types.js";
 
 /** The sample being prepared or played. */
 interface Sample {
@@ -36,10 +36,7 @@ class VoiceStore {
   script = $state("");
   speed = $state(DEFAULT_SPEED);
   pause = $state(DEFAULT_PAUSE);
-  threads = $state(AUTO);
   steps = $state(AUTO);
-  /** The render shown in the studio; earlier ones keep going in the queue. */
-  jobId = $state<number | null>(null);
   previewId = $state<number | null>(null);
   previewing = $state(false);
   /** Seconds the script should take; null before the voice has run here. */
@@ -53,6 +50,8 @@ class VoiceStore {
   #sampleToken = 0;
   /** The open project; null until its first words are saved. */
   project = $state<Project | null>(null);
+  /** How the empty editor invites a script: one voice, a conversation or a book. */
+  start = $state<ProjectStart>("quick");
   /** Shown quietly after each save. */
   saved = $state(false);
   saveError = $state(false);
@@ -65,10 +64,14 @@ class VoiceStore {
   #lastSettings = "";
   /** A project-wide voice or speed change waits for Update all. */
   pendingAll = $state(false);
-  /** A render of the open project is queued or running. */
-  rendering = $state(false);
-  /** Sentences the running render started with, for "Rendering 2 of 5". */
-  renderTotal = $state(0);
+  /**
+   * Renders in flight, by project: the job once it is queued, and the sentences it started with.
+   * Each project has its own, so opening another project never shows or cancels this one's.
+   */
+  renders = $state<Record<string, { job: number | null; total: number }>>({});
+  /** Reading the project again after a change; changes meanwhile ask for one more read. */
+  #reloading: Promise<void> | null = null;
+  #reloadAgain = false;
 
   available = $derived(this.voices.filter(({ model }) => model === models.selected("voice")?.id));
   voice = $derived(closestVoice(this.available, this.choice));
@@ -77,6 +80,11 @@ class VoiceStore {
   ready = $derived(
     !!this.voice && this.script.trim() !== "" && this.length <= MAX_SCRIPT_LENGTH && this.status !== "upToDate",
   );
+  /** The open project's render, if one is queued or running. */
+  #active = $derived(this.project ? this.renders[this.project.id] : undefined);
+  rendering = $derived(!!this.#active);
+  renderTotal = $derived(this.#active?.total ?? 0);
+  jobId = $derived(this.#active?.job ?? null);
   job = $derived(jobs.find(this.jobId));
   /** What keeps Generate from running, if anything. */
   needs = $derived(!this.voice ? ("voice" as const) : this.script.trim() === "" ? ("script" as const) : null);
@@ -127,9 +135,10 @@ class VoiceStore {
     void this.#autoRender();
   }
 
-  /** Saves the open project and starts an empty one. */
-  async newProject() {
+  /** Saves the open project and starts an empty one, ready for the kind of script chosen. */
+  async newProject(start: ProjectStart = "quick") {
     await this.save();
+    this.start = start;
     await projects.newProject(this.project?.id ?? null);
     playback.unload();
     this.project = null;
@@ -216,20 +225,43 @@ class VoiceStore {
     }
   }
 
-  /** The project as Rust has it now, keeping the script being typed. */
-  async #reload() {
-    const id = this.project?.id;
-    if (!id) return;
-    const project = await projects.readProject(id).catch(() => null);
-    if (project && this.project?.id === id) this.project = { ...project, script: this.project.script };
+  /**
+   * The project as Rust has it now, keeping the script being typed. Renders send a change for
+   * every sentence, so reads never overlap: changes during a read ask for one more.
+   */
+  #reload() {
+    if (this.#reloading) {
+      this.#reloadAgain = true;
+      return this.#reloading;
+    }
+    this.#reloading = (async () => {
+      do {
+        this.#reloadAgain = false;
+        const id = this.project?.id;
+        if (!id) return;
+        const project = await projects.readProject(id).catch(() => null);
+        if (project && this.project?.id === id) this.project = { ...project, script: this.project.script };
+      } while (this.#reloadAgain);
+    })().finally(() => (this.#reloading = null));
+    return this.#reloading;
   }
 
   /** Renders edited sentences on their own once a project has been generated. */
   async #autoRender() {
     const project = this.project;
-    if (!project || project.libraryId === null || this.pendingAll || this.rendering) return;
+    if (!project || project.libraryId === null || this.pendingAll || this.renders[project.id]) return;
     const waiting = project.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length;
     if (waiting === 0 && !project.renderOutOfDate) return;
+    await this.#render(project.id, waiting <= INTERACTIVE_SENTENCES);
+  }
+
+  /** Renders whatever is out of date now, for when an edit was not picked up on its own. */
+  async update() {
+    await this.save();
+    const project = this.project;
+    if (!project || this.renders[project.id]) return;
+    this.pendingAll = false;
+    const waiting = project.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length;
     await this.#render(project.id, waiting <= INTERACTIVE_SENTENCES);
   }
 
@@ -238,33 +270,39 @@ class VoiceStore {
    * `start` queues it, and `extra` counts takes asked for on top of out-of-date sentences.
    */
   async #render(id: string, interactive: boolean, start = () => projects.renderProject(id, interactive), extra = 0) {
+    if (this.renders[id]) return;
     this.error = null;
-    this.rendering = true;
     const waiting = this.project?.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length ?? 0;
-    this.renderTotal = waiting + extra;
-    try {
-      const job = await start();
-      this.jobId = job;
-      const done = await jobs.waitFor(job);
-      if (done.state === "failed" && done.id === this.jobId) this.error = toVoiceError(done.error);
-    } catch (error) {
-      const code = toVoiceError(error);
-      this.error = code === "cancelled" ? null : code;
-    } finally {
-      this.rendering = false;
-    }
-    if (this.project?.id !== id) return;
+    this.renders[id] = { job: null, total: waiting + extra };
+    const cancelled = await this.#follow(id, start).finally(() => delete this.renders[id]);
+    // Another project may be open now; its own edits render on their own.
+    if (this.project?.id !== id) return void this.#autoRender();
     await this.#reload();
     await this.#loadRender();
     // Cancelling stops here; anything edited during the render goes next.
-    if (this.job?.state !== "cancelled") void this.#autoRender();
+    if (!cancelled) void this.#autoRender();
+  }
+
+  /** Queues a project's render and waits for it; true when it was cancelled. Errors show only on that project. */
+  async #follow(id: string, start: () => Promise<number>): Promise<boolean> {
+    try {
+      const job = await start();
+      if (this.renders[id]) this.renders[id].job = job;
+      const done = await jobs.waitFor(job);
+      if (done.state === "failed" && this.project?.id === id) this.error = toVoiceError(done.error);
+      return done.state === "cancelled";
+    } catch (error) {
+      const code = toVoiceError(error);
+      if (this.project?.id === id) this.error = code === "cancelled" ? null : code;
+      return code === "cancelled";
+    }
   }
 
   /** New readings of some sentences: one plays at once, more wait in the take list to be compared. */
   async newTakes(ids: number[], count: number) {
     await this.save();
     const project = this.project;
-    if (!project || ids.length === 0 || this.rendering) return;
+    if (!project || ids.length === 0 || this.renders[project.id]) return;
     await this.#render(project.id, true, () => projects.newTakes(project.id, ids, count), ids.length * count);
   }
 
@@ -295,6 +333,7 @@ class VoiceStore {
     void this.#autoRender();
   }
 
+  /** Cancels the open project's render, never another project's. */
   async cancelRender() {
     if (this.jobId !== null) await jobs.cancel(this.jobId);
   }
@@ -499,7 +538,7 @@ class VoiceStore {
       speed: this.speed,
       preview,
       pause: advanced ? this.pause : DEFAULT_PAUSE,
-      threads: advanced ? this.threads : AUTO,
+      threads: AUTO,
       steps: advanced ? this.steps : AUTO,
     };
   }
@@ -519,9 +558,8 @@ class VoiceStore {
     try {
       const id = await api.speak(request);
       if (preview) this.previewId = id;
-      else this.jobId = id;
       const job = await jobs.waitFor(id);
-      if (job.state === "failed" && (preview || job.id === this.jobId)) this.error = toVoiceError(job.error);
+      if (job.state === "failed") this.error = toVoiceError(job.error);
       return job.state === "finished" ? job : null;
     } catch (error) {
       const code = toVoiceError(error);

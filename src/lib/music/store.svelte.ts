@@ -19,7 +19,7 @@ import { exportRecording, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import type { Clip } from "#lib/takes/types.js";
-import { countCharacters, hasLyrics, isSeed, makesMusic, parseSeed, toMusicError } from "#lib/utils.js";
+import { countCharacters, hasLyrics, isSeed, makesMusic, parseSeed, releaseAudioUrl, toMusicError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type {
   LengthMode,
@@ -139,7 +139,7 @@ class MusicStore {
       if (job.state === "failed") this.error = toMusicError(job.error);
       if (!job.result) return;
       const clip = { ...job.result, title: job.title, url: await loadRecording(job.result.id) };
-      if (this.clip) URL.revokeObjectURL(this.clip.url);
+      if (this.clip) releaseAudioUrl(this.clip.url);
       this.clip = clip;
       this.exported = false;
     } catch (error) {
@@ -151,7 +151,7 @@ class MusicStore {
   /** Drops a clip that was deleted from the library. */
   forget(id: number) {
     if (this.clip?.id !== id) return;
-    URL.revokeObjectURL(this.clip.url);
+    releaseAudioUrl(this.clip.url);
     this.clip = null;
   }
 

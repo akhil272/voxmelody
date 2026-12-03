@@ -11,7 +11,6 @@
 
   const copy = COPY.voice;
   const busy = $derived(voice.previewing);
-  const threads = $derived({ min: AUTO, max: models.system?.cpuThreads ?? 1, step: 1 });
   const selected = $derived(models.selected("voice"));
   // Installed sizes of the selected model's family, such as Kitten Nano and Mini.
   const sizes = $derived(
@@ -39,11 +38,8 @@
   </Field>
 {/if}
 <!-- Pauses space the project's sentences and paragraphs, for every model. -->
-<Field label={copy.pauses} hint={copy.speedValue(voice.pause)}>
+<Field label={copy.pauses} hint={copy.pauseValue(voice.pause)}>
   <Slider bind:value={voice.pause} {...PAUSE} label={copy.pauses} disabled={busy} />
-</Field>
-<Field label={copy.threads} hint={voice.threads === AUTO ? copy.auto : String(voice.threads)}>
-  <Slider bind:value={voice.threads} {...threads} label={copy.threads} disabled={busy} />
 </Field>
 <!-- Only voices that read differently each time can be tried again. -->
 {#if listening.installed}

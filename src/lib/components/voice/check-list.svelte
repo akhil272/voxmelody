@@ -2,7 +2,6 @@
   import PlayIcon from "@lucide/svelte/icons/play";
   import PronunciationForm from "#lib/components/voice/pronunciation-form.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
-  import { Card } from "#lib/components/ui/card/index.js";
   import { COPY } from "#lib/constants.js";
   import { flaggedWord } from "#lib/utils.js";
   import { listening } from "#lib/voice/listening.svelte.js";
@@ -13,10 +12,13 @@
   let editing = $state<number | null>(null);
 </script>
 
-{#if listening.flagged.length > 0}
-  <Card class="max-h-80 min-h-32 w-72 gap-3">
+<!-- The Check tab: sentences the listening check heard differently, each with a way to fix it. -->
+{#if listening.flagged.length === 0}
+  <p class="py-2 text-sm text-muted-foreground">{voice.project?.libraryId ? copy.clear : copy.waiting}</p>
+{:else}
+  <div class="flex flex-col gap-3">
     <h2 class="text-sm font-semibold">{copy.title(listening.flagged.length)}</h2>
-    <ul class="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 [scrollbar-width:thin]">
+    <ul class="flex flex-col gap-4">
       {#each listening.flagged as { sentence, number } (sentence.id)}
         {@const flag = sentence.flag}
         {@const word = flaggedWord(sentence)}
@@ -64,5 +66,5 @@
         </li>
       {/each}
     </ul>
-  </Card>
+  </div>
 {/if}

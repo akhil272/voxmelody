@@ -1,15 +1,12 @@
 <script lang="ts">
-  import DownloadIcon from "@lucide/svelte/icons/download";
   import PauseIcon from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
   import ProjectTimeline from "#lib/components/voice/project-timeline.svelte";
-  import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { COPY } from "#lib/constants.js";
   import { cn, formatTime, speakerColours } from "#lib/utils.js";
-  import { exporter } from "#lib/voice/exporter.svelte.js";
   import { playback } from "#lib/voice/playback.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
@@ -24,7 +21,6 @@
   let { selected, word = null, chapter = null }: Props = $props();
 
   const copy = COPY.player;
-  const exportCopy = COPY.voice.exporter;
   const busy = $derived(playback.playing || playback.sentence !== null);
 </script>
 
@@ -61,19 +57,6 @@
         onclick={() => (playback.loop = !playback.loop)}
       >
         <RepeatIcon />
-      </Button>
-      <span class="shrink-0 text-sm" aria-live="polite">
-        {#if exporter.error}
-          <span role="alert" class="text-destructive">{exportCopy.errors[exporter.error]}</span>
-        {:else if exporter.state !== "idle"}
-          <span class="text-muted-foreground">{exportCopy[exporter.state]}</span>
-        {:else if exporter.done !== null}
-          <Badge tone="success">{exportCopy.done(exporter.done)}</Badge>
-        {/if}
-      </span>
-      <Button variant="outline" disabled={exporter.state !== "idle"} onclick={() => void exporter.show()}>
-        <DownloadIcon />
-        {exportCopy.button}
       </Button>
     </div>
   </Card>

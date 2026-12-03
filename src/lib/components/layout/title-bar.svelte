@@ -2,8 +2,11 @@
   import MinusIcon from "@lucide/svelte/icons/minus";
   import SquareIcon from "@lucide/svelte/icons/square";
   import XIcon from "@lucide/svelte/icons/x";
+  import ActivityPill from "#lib/components/activity/activity-pill.svelte";
   import Logo from "#lib/components/brand/logo.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
+  import { Switch } from "#lib/components/ui/switch/index.js";
+  import { preferences } from "#lib/preferences/store.svelte.js";
   import { COPY } from "#lib/constants.js";
   import { closeWindow, cn, isMacPlatform, minimizeWindow, toggleMaximizeWindow } from "#lib/utils.js";
 
@@ -24,11 +27,21 @@
     <Logo class="h-4" />
     {COPY.appName}
   </div>
-  {#if !isMac}
-    <div class="flex h-full">
-      {#each CONTROLS as { label, icon: Icon, action, variant } (label)}
-        <Button {variant} size="window" aria-label={label} onclick={action}><Icon /></Button>
-      {/each}
-    </div>
-  {/if}
+  <div class={cn("flex h-full items-center gap-3", isMac && "pr-3")}>
+    <ActivityPill />
+    <!-- One switch for the whole app: model names and engine controls wherever they apply. -->
+    <Switch
+      size="sm"
+      label={COPY.models.advanced}
+      checked={preferences.advanced}
+      onchange={(checked: boolean) => preferences.setAdvanced(checked)}
+    />
+    {#if !isMac}
+      <div class="flex h-full">
+        {#each CONTROLS as { label, icon: Icon, action, variant } (label)}
+          <Button {variant} size="window" aria-label={label} onclick={action}><Icon /></Button>
+        {/each}
+      </div>
+    {/if}
+  </div>
 </header>

@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { mix } from "#lib/mix/store.svelte.js";
 import { music } from "#lib/music/store.svelte.js";
-import { toLibraryError } from "#lib/utils.js";
+import { releaseAudioUrl, toLibraryError } from "#lib/utils.js";
 import { voice } from "#lib/voice/store.svelte.js";
 import * as api from "./api.js";
 import * as projects from "#lib/projects/api.js";
@@ -85,7 +85,7 @@ class LibraryStore {
   }
 
   stop() {
-    if (this.playing) URL.revokeObjectURL(this.playing.value);
+    if (this.playing) releaseAudioUrl(this.playing.value);
     this.playing = null;
   }
 

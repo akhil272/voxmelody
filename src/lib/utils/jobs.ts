@@ -32,3 +32,13 @@ export function moveBefore(ids: number[], id: number, to: number): number | null
   const rest = ids.filter((other) => other !== id);
   return rest[Math.max(0, to)] ?? null;
 }
+
+/**
+ * The jobs worth keeping on the page: everything unfinished, and the newest `history` finished
+ * renders. A finished preview has been heard and is dropped, so a long editing session never piles up.
+ */
+export function trimJobs(jobs: Job[], history: number) {
+  const done = jobs.filter((job) => isDoneJob(job) && job.kind !== "preview");
+  const kept = new Set(done.slice(-history).map(({ id }) => id));
+  return jobs.filter((job) => !isDoneJob(job) || kept.has(job.id));
+}

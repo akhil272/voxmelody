@@ -94,8 +94,12 @@ export function voiceSections(choices: VoiceChoice[], recent: string[], filter: 
   const mine = shown.filter(({ cloned }) => cloned);
   const builtIn = shown.filter(({ cloned }) => !cloned);
   const inLanguage = builtIn.filter(({ voice }) => filter.language === ALL_LANGUAGES || voice.language === filter.language);
+  const query = filter.search.trim().toLowerCase();
   // A search with no match in the chosen language looks in every language, so "uk male" works from US English.
-  const speaking = inLanguage.length > 0 || !filter.search.trim() ? inLanguage : builtIn;
+  const matching = inLanguage.length > 0 || !query ? inLanguage : builtIn;
+  // A voice found by its name comes first, whatever its language.
+  const named = query ? builtIn.filter(({ voice }) => voice.name.toLowerCase().startsWith(query)) : [];
+  const speaking = [...named, ...matching.filter((choice) => !named.includes(choice))];
   if (filter.favourites) {
     return [{ id: "favourites" as const, choices: [...mine, ...speaking] }].filter(({ choices }) => choices.length);
   }
@@ -113,4 +117,12 @@ export function voiceSections(choices: VoiceChoice[], recent: string[], filter: 
 export function projectStatus(project: ProjectSummary | null): ProjectStatus {
   if (!project || project.libraryId === null) return "generate";
   return project.outOfDate > 0 || project.renderOutOfDate ? "update" : "upToDate";
+}
+
+/** Voices that share a name and language with another, which show their model to tell them apart. */
+export function sameNamed(choices: VoiceChoice[]): Set<string> {
+  const counts = new Map<string, number>();
+  const name = ({ voice }: VoiceChoice) => `${voice.language}/${voice.name.toLowerCase()}`;
+  for (const choice of choices) counts.set(name(choice), (counts.get(name(choice)) ?? 0) + 1);
+  return new Set(choices.filter((choice) => (counts.get(name(choice)) ?? 0) > 1).map(({ key }) => key));
 }

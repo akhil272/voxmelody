@@ -4,7 +4,6 @@
   import FavouriteButton from "#lib/components/models/favourite-button.svelte";
   import SampleButton from "#lib/components/voice/sample-button.svelte";
   import { Badge } from "#lib/components/ui/badge/index.js";
-  import { preferences } from "#lib/preferences/store.svelte.js";
   import { cn, describeVoice } from "#lib/utils.js";
   import type { VoiceChoice } from "#lib/voice/types.js";
 
@@ -13,11 +12,13 @@
     choice: VoiceChoice;
     active: boolean;
     chosen: boolean;
+    /** Shows the model, in Advanced or when another voice has the same name. */
+    showModel: boolean;
     onchoose: () => void;
     onhover: () => void;
   }
 
-  let { id, choice, active, chosen, onchoose, onhover }: Props = $props();
+  let { id, choice, active, chosen, showModel, onchoose, onhover }: Props = $props();
 </script>
 
 <div
@@ -43,7 +44,7 @@
     <span class="truncate text-xs text-muted-foreground">{describeVoice(choice)}</span>
   </div>
   {#if choice.expressive}<Badge tone="success">{COPY.voice.picker.expressive}</Badge>{/if}
-  {#if preferences.advanced}<Badge>{choice.modelName}</Badge>{/if}
+  {#if showModel}<Badge>{choice.modelName}</Badge>{/if}
   {#if !choice.cloned}
     <!-- Only the star takes a click of its own; the row chooses the voice. -->
     <div role="presentation" onclick={(event) => event.stopPropagation()} onkeydown={() => undefined}>

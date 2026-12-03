@@ -286,15 +286,17 @@ class SpeakerMark extends GutterMarker {
   }
 
   eq(other: SpeakerMark) {
-    return other.id === this.id && other.tag.name === this.tag.name && other.tag.colour === this.tag.colour;
+    const { tag } = other;
+    return other.id === this.id && tag.name === this.tag.name && tag.colour === this.tag.colour && tag.continued === this.tag.continued;
   }
 
   toDOM() {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "cm-speaker-tag";
+    button.className = this.tag.continued ? "cm-speaker-tag is-continued" : "cm-speaker-tag";
     button.style.setProperty("--tag", `var(--speaker-${this.tag.colour})`);
-    button.textContent = this.tag.name;
+    // The name shows where the speaker changes; a paragraph by the same speaker gets a dot.
+    if (!this.tag.continued) button.textContent = this.tag.name;
     button.title = this.label(this.tag.name);
     button.setAttribute("aria-label", button.title);
     button.dataset.sentence = String(this.id);
@@ -377,6 +379,8 @@ export const editorTheme = EditorView.theme({
   ".cm-line": { padding: "0" },
   ".cm-placeholder": { color: "var(--muted-foreground)" },
   ".cm-gutters": { backgroundColor: "transparent", border: "none" },
+  // The sentence column keeps its width before the first render, so text never shifts when marks appear.
+  ".cm-sentence-gutter": { minWidth: "2rem" },
   ".cm-sentence-gutter .cm-gutterElement": { display: "flex", alignItems: "start", justifyContent: "center", width: "2rem" },
   ".cm-line-marks": { display: "flex", flexDirection: "column", alignItems: "center" },
   ".cm-delivery-mark": { color: "var(--primary)", fontSize: "0.6875rem", lineHeight: "1rem" },
@@ -401,14 +405,19 @@ export const editorTheme = EditorView.theme({
     whiteSpace: "nowrap",
     borderRadius: "9999px",
     padding: "0 0.5rem",
-    fontSize: "0.6875rem",
+    fontSize: "0.75rem",
     fontWeight: "600",
-    letterSpacing: "0.04em",
     lineHeight: "1.25rem",
-    textTransform: "uppercase",
     cursor: "pointer",
     color: "var(--tag)",
     backgroundColor: "color-mix(in oklab, var(--tag) 10%, transparent)",
+  },
+  ".cm-speaker-tag.is-continued": {
+    marginTop: "0.6rem",
+    width: "0.5rem",
+    height: "0.5rem",
+    padding: "0",
+    backgroundColor: "color-mix(in oklab, var(--tag) 55%, transparent)",
   },
   ".cm-speaker-tag:hover, .cm-speaker-tag:focus-visible": {
     outline: "none",
@@ -421,3 +430,22 @@ export const editorTheme = EditorView.theme({
   ".cm-spoken": { textDecoration: "underline 2px", textDecorationColor: "var(--primary)", textUnderlineOffset: "0.3em" },
   ".cm-playing": { backgroundColor: "var(--accent)", borderRadius: "0.25rem", boxShadow: "0 0 0 2px var(--accent)" },
 });
+
+/**
+ * The one change that turns `before` into `after`: the part between their common start and end.
+ * Applied as an edit, it keeps Undo, the caret and the scroll position.
+ */
+export function textChange(before: string, after: string): { from: number; to: number; insert: string } | null {
+  if (before === after) return null;
+  let start = 0;
+  const limit = Math.min(before.length, after.length);
+  while (start < limit && before.charCodeAt(start) === after.charCodeAt(start)) start += 1;
+  let end = 0;
+  while (
+    end < limit - start &&
+    before.charCodeAt(before.length - 1 - end) === after.charCodeAt(after.length - 1 - end)
+  ) {
+    end += 1;
+  }
+  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) };
+}

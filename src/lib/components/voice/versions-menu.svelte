@@ -23,7 +23,7 @@
 <Popover bind:open={() => open, show}>
   <PopoverTrigger>
     {#snippet child({ props })}
-      <Button variant="outline" disabled={!voice.project} {...props}>
+      <Button variant="outline" size="sm" disabled={!voice.project} {...props}>
         <HistoryIcon />
         {copy.open}
       </Button>

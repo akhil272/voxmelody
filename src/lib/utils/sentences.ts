@@ -52,3 +52,15 @@ export function worstState(states: SentenceState[]): SentenceState {
 export function countOwnVoices(sentences: Sentence[]) {
   return sentences.filter(({ own }) => own.voice || own.locked).length;
 }
+
+/** The value every item shares, or null when they differ or there are none. */
+export function commonOf<T>(values: T[]): { value: T } | null {
+  if (values.length === 0) return null;
+  const [first] = values;
+  return values.every((value) => value === first) ? { value: first } : null;
+}
+
+/** A sentence's place in the project, counted from 1; 0 when it is not there. */
+export function sentenceNumber(sentences: Pick<Sentence, "id">[], id: number) {
+  return sentences.findIndex((sentence) => sentence.id === id) + 1;
+}

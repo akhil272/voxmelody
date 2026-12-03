@@ -2,7 +2,7 @@
   import UsersIcon from "@lucide/svelte/icons/users";
   import Field from "#lib/components/shared/field.svelte";
   import VoiceButton from "#lib/components/voice/voice-button.svelte";
-  import { AlertDialog } from "#lib/components/ui/alert-dialog/index.js";
+  import { Dialog } from "#lib/components/ui/dialog/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import { COPY } from "#lib/constants.js";
   import { speakers } from "#lib/voice/speakers.svelte.js";
@@ -22,18 +22,18 @@
 {/if}
 
 <!-- Voices are never assigned silently: Set Up waits until every speaker has one. -->
-<AlertDialog
+<Dialog
   bind:open={() => speakers.setup !== null, (open: boolean) => !open && (speakers.setup = null)}
   title={copy.setUpTitle}
   description={copy.setUpDescription}
+  close={COPY.dialog.close}
   confirm={copy.setUp}
   cancel={copy.cancel}
-  tone="default"
   disabled={!ready}
   onconfirm={() => void speakers.finishSetup()}
 >
   {#if speakers.setup}
-    <div class="mt-3 flex max-h-80 flex-col gap-3 overflow-y-auto">
+    <div class="flex flex-col gap-3">
       {#each speakers.setup.dialogue.names as name, index (name)}
         <Field label={name}>
           <VoiceButton
@@ -47,4 +47,4 @@
       {/each}
     </div>
   {/if}
-</AlertDialog>
+</Dialog>

@@ -75,3 +75,9 @@ export function chapterAt(rows: ChapterRow[], spans: { id: number; startMs: numb
   }
   return found;
 }
+
+/** Headings that start a chapter with words in it; a book's title above the first chapter is not one. */
+export function chapterHeadings(script: string, headings: string[]): string[] {
+  const empty = new Set(foundChapters(script, headings).filter(({ words }) => words === 0).map(({ title }) => title));
+  return headings.filter((heading) => !empty.has(heading.trim()));
+}

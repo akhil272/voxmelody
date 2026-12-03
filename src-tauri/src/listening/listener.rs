@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -25,6 +25,9 @@ use crate::voice::voices;
 const CHANGED_EVENT: &str = "projects://changed";
 /// How often a busy queue is looked at again.
 const WAIT_FOR_QUEUE: Duration = Duration::from_secs(3);
+/// After a render, the queue stays idle this long before the check loads its model again, so
+/// editing one sentence after another never loads and unloads it each time.
+const QUIET_AFTER_RENDER: Duration = Duration::from_secs(20);
 /// Languages Qwen3 ASR hears, by code, with the names it takes.
 const LANGUAGES: [(&str, &str); 30] = [
   ("zh", "Chinese"),
@@ -167,6 +170,22 @@ async fn stop(process: &mut Option<Process>) {
   }
 }
 
+/// Rendering always comes first: the check stops while anything renders, then waits for a quiet spell.
+async fn wait_for_quiet(app: &AppHandle, listener: &Listener) {
+  let mut quiet_since: Option<Instant> = None;
+  let mut interrupted = false;
+  loop {
+    if app.state::<Queue>().is_busy() {
+      stop(&mut *listener.process.lock().await).await;
+      interrupted = true;
+      quiet_since = None;
+    } else if !interrupted || quiet_since.get_or_insert_with(Instant::now).elapsed() >= QUIET_AFTER_RENDER {
+      return;
+    }
+    tokio::time::sleep(WAIT_FOR_QUEUE).await;
+  }
+}
+
 /// Runs for the life of the app.
 pub async fn run(app: AppHandle) {
   let listener = app.state::<Listener>();
@@ -180,11 +199,7 @@ pub async fn run(app: AppHandle) {
     let Some((dir, pack)) = app.state::<ModelManager>().installed(PACK, PackKind::Tool).await else { continue };
     let Some(model) = pack.listening.as_ref() else { continue };
     loop {
-      // Rendering always comes first.
-      while app.state::<Queue>().is_busy() {
-        stop(&mut *listener.process.lock().await).await;
-        tokio::time::sleep(WAIT_FOR_QUEUE).await;
-      }
+      wait_for_quiet(&app, &listener).await;
       let projects = app.state::<Projects>();
       let Ok(project) = projects.load(&id) else { break };
       let Some((key, text, language)) = unheard(&app, &project) else { break };

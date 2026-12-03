@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { isActiveJob, isDoneJob, mergeJob, moveBefore } from "#lib/utils.js";
+import { isActiveJob, isDoneJob, mergeJob, moveBefore, trimJobs } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { Job, JobLane } from "./types.js";
 
@@ -93,6 +93,8 @@ class JobsStore {
   #update(job: Job) {
     this.jobs = mergeJob(this.jobs, job);
     this.#settle(job);
+    // Waiters are answered first, so a job can be dropped once it is done.
+    if (!isActiveJob(job)) this.jobs = trimJobs(this.jobs, HISTORY);
   }
 
   #settle(job: Job) {

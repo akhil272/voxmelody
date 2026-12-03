@@ -137,7 +137,7 @@ pub fn run() {
       mcp::commands::assistant_command,
       takes::read_take,
       library::commands::list_recordings,
-      library::commands::read_recording,
+      library::commands::recording_source,
       library::commands::rename_recording,
       library::commands::delete_recording,
       library::commands::delete_recordings,

@@ -1,3 +1,4 @@
+import type { PROJECT_STARTS } from "#lib/constants.js";
 export type VoiceError =
   | "notInstalled"
   | "noSpeech"
@@ -49,3 +50,6 @@ export interface SpeechRequest {
   steps: number;
   sample?: boolean;
 }
+
+/** How a new project starts: one voice, a conversation, or a book with chapters. */
+export type ProjectStart = (typeof PROJECT_STARTS)[number];

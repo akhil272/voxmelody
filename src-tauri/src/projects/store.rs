@@ -1014,7 +1014,8 @@ impl Projects {
   fn write(&self, project: &Project) -> Result<(), ProjectError> {
     let folder = self.folder(&project.id)?;
     fs::create_dir_all(folder.join(TAKES))?;
-    let data = serde_json::to_vec_pretty(project).map_err(|_| ProjectError::Storage)?;
+    // Compact, since long projects are written after every sentence.
+    let data = serde_json::to_vec(project).map_err(|_| ProjectError::Storage)?;
     let (path, temporary) = (folder.join(FILE), folder.join(TEMPORARY));
     fs::write(&temporary, data)?;
     fs::File::options().write(true).open(&temporary)?.sync_all()?;

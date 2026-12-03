@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+  import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
   import { EditorState } from "@codemirror/state";
   import { EditorView, keymap, placeholder as hint } from "@codemirror/view";
   import { onMount } from "svelte";
-  import { COPY, NEXT_SPEAKER_SHORTCUT, PLAY_SHORTCUT } from "#lib/constants.js";
+  import { COPY, NEW_DOCUMENT, NEXT_SPEAKER_SHORTCUT, PLAY_SHORTCUT } from "#lib/constants.js";
   import type { SentenceRange, SentenceState } from "#lib/projects/types.js";
   import {
     countsField,
@@ -28,6 +28,7 @@
     speakerGutter,
     speakersField,
     statesField,
+    textChange,
     wordMarks,
   } from "#lib/utils.js";
   import type { SpeakerTag } from "#lib/utils.js";
@@ -37,7 +38,7 @@
     value: string;
     label: string;
     placeholder: string;
-    /** Changes when another project opens, which starts a fresh undo history. */
+    /** Changes when another project opens, which starts a fresh undo history; `NEW_DOCUMENT` before the first save. */
     document: string;
     ranges: SentenceRange[];
     states: Record<number, SentenceState>;
@@ -60,8 +61,8 @@
     oninput: () => void;
     /** The caret moved: the sentence it is in, and where in the script. */
     oncaret: (id: number | null, offset: number) => void;
-    /** The selection changed; empty when nothing is selected. */
-    onselect: (ids: number[], anchor: { left: number; top: number } | null, text: string) => void;
+    /** The selection changed: the sentences it touches and its text; empty when nothing is selected. */
+    onselect: (ids: number[], text: string) => void;
     onplay: (ids: number[]) => void;
     onplayshortcut: () => void;
     ontakes: (id: number) => void;
@@ -113,11 +114,8 @@
       caretAt = head;
       oncaret(here, head);
     }
-    if (from === to) return onselect([], null, "");
-    const coords = update.coordsAtPos(from);
-    const box = host?.getBoundingClientRect();
-    const anchor = coords && box ? { left: coords.left - box.left, top: coords.top - box.top } : null;
-    onselect(sentencesBetween(ranges, from, to), anchor, update.state.sliceDoc(from, to));
+    if (from === to) return onselect([], "");
+    onselect(sentencesBetween(ranges, from, to), update.state.sliceDoc(from, to));
   }
 
   function create(text: string) {
@@ -173,12 +171,25 @@
     return () => view?.destroy();
   });
 
-  // Another project, or a script changed outside the editor, starts a fresh history.
+  // Another project starts a fresh history. A script changed outside the editor, such as a take of
+  // earlier text or an import, is applied as one edit, so Undo takes it back and the place is kept.
   let shown = "";
   $effect(() => {
     const id = documentId;
     const text = value;
     if (!view || (id === shown && text === loaded)) return;
+    // A new script saved for the first time becomes its project; its history carries on.
+    if (shown === NEW_DOCUMENT && text === view.state.doc.toString()) {
+      shown = id;
+      loaded = text;
+      return;
+    }
+    if (id === shown) {
+      const change = textChange(view.state.doc.toString(), text);
+      loaded = text;
+      if (change) view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input.replace" });
+      return;
+    }
     shown = id;
     loaded = text;
     view.setState(create(text));
@@ -237,7 +248,8 @@
   });
 </script>
 
-<div bind:this={host} class="script-editor relative h-full min-h-40 overflow-hidden rounded-xl border bg-card"></div>
+<!-- Framed by the page, with the sentence bar above it. -->
+<div bind:this={host} class="script-editor relative h-full min-h-40 overflow-hidden"></div>
 
 <style>
   .script-editor :global(.cm-editor) {
