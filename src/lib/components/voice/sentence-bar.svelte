@@ -95,7 +95,7 @@
   aria-label={copy.label(chosen.length)}
 >
   {#if chosen.length === 0}
-    <p class="px-2 text-xs text-muted-foreground">{copy.hint}</p>
+    <p class="truncate px-2 text-xs text-muted-foreground" title={copy.hint}>{copy.hint}</p>
   {:else}
     <span class="hidden px-2 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums @xl:inline">{label}</span>
     <Button variant="ghost" size="sm" aria-label={copy.play} title={copy.play} onclick={() => voice.playSentences(ids)}>

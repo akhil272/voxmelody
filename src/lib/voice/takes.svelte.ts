@@ -53,6 +53,7 @@ class TakesStore {
     if (take.text && take.text !== sentence.text) {
       const range = locateSentences(voice.script, project.sentences).find((item) => item.id === sentence.id);
       if (!range) return;
+      voice.remember();
       voice.script = voice.script.slice(0, range.from) + take.text + voice.script.slice(range.to);
       await voice.save();
     }

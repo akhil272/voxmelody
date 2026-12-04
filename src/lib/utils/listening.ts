@@ -5,11 +5,6 @@ export function flaggedSentences(sentences: Sentence[]): { sentence: Sentence; n
   return sentences.flatMap((sentence, index) => (sentence.flag ? [{ sentence, number: index + 1 }] : []));
 }
 
-/** Each flagged sentence's id, for the gutter. */
-export function sentenceFlags(sentences: Sentence[]): number[] {
-  return sentences.filter(({ flag }) => flag).map(({ id }) => id);
-}
-
 /**
  * The word of the sentence a flag points to, as written, for Pronunciation: the first script word
  * the check did not hear. Null when only audio was flagged, or nothing was left out or changed.

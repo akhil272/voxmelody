@@ -82,15 +82,17 @@ class Importer {
       this.error = "tooLong";
       return;
     }
+    voice.remember();
     voice.script = next;
     await voice.save();
     // Headings are kept as chapter markers for export.
     const id = voice.project?.id;
     if (id && (headings.length > 0 || !add)) {
       await projects.setChapters(id, headings, add).catch(() => undefined);
-      // The chapter list follows at once.
+      // The chapter list follows at once; a book opens in the Studio, where its chapters are.
       const project = await projects.readProject(id).catch(() => null);
       if (project) voice.adopt(project);
+      if (headings.length > 0) await voice.setMode("studio");
     }
   }
 }

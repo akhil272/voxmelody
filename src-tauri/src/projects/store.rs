@@ -347,9 +347,21 @@ pub struct Project {
   /// The offer to set up speakers was answered, so it is not shown again.
   #[serde(default)]
   pub dialogue_dismissed: bool,
+  #[serde(default)]
+  pub mode: Mode,
   /// Words said another way in every project, read with the project and never saved in it.
   #[serde(skip)]
   pub common: Vec<Rule>,
+}
+
+/// How a project is edited: a plain script in one voice, or the studio with chapters, speakers and takes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+  Quick,
+  /// Projects made before modes existed open here, with everything they had.
+  #[default]
+  Studio,
 }
 
 /// What the studio and the Library need to know about a project.
@@ -367,6 +379,8 @@ pub struct Summary {
   pub render_out_of_date: bool,
   pub library_id: Option<u64>,
   pub duration_ms: u64,
+  pub mode: Mode,
+  pub chapter_count: usize,
 }
 
 pub fn now_ms() -> u64 {
@@ -725,6 +739,16 @@ impl Project {
       render_out_of_date: !self.sentences.is_empty() && (out_of_date > 0 || self.render_out_of_date()),
       library_id: self.current_render.as_ref().map(|current| current.library_id),
       duration_ms,
+      mode: self.mode,
+      chapter_count: self.chapters.len(),
+    }
+  }
+
+  /// Names the project after its opening words until it is renamed; a heading on top is passed over.
+  pub fn retitle(&mut self) {
+    if !self.named {
+      let opening = opening(&self.script, &self.chapters);
+      self.title = opening.as_deref().and_then(names::title).map_or_else(|| UNTITLED.into(), |title| first_words(&title));
     }
   }
 
@@ -733,9 +757,7 @@ impl Project {
   pub fn update(&mut self, script: &str, voice: Settings) {
     self.script = script.to_string();
     self.voice = voice;
-    if !self.named {
-      self.title = names::title(script).map_or_else(|| UNTITLED.into(), |title| first_words(&title));
-    }
+    self.retitle();
     let segments = split::split(script);
     let spoken = |text: &str| self.spoken(text);
     let voice_of = |speaker: Option<u32>| self.voice_of(speaker);
@@ -777,6 +799,28 @@ fn settings_for(project: &Settings, own: &Own) -> Settings {
 }
 
 /// The opening words of a script, as a title.
+/// The first paragraph that is not a chapter heading, as one line; a script of headings alone gives its first.
+fn opening(script: &str, chapters: &[String]) -> Option<String> {
+  let mut lines: Vec<&str> = Vec::new();
+  let mut first = None;
+  for line in script.lines().map(str::trim).chain(std::iter::once("")) {
+    if !line.is_empty() {
+      lines.push(line);
+      continue;
+    }
+    if lines.is_empty() {
+      continue;
+    }
+    let paragraph = lines.join(" ");
+    lines.clear();
+    if !chapters.contains(&paragraph) {
+      return Some(paragraph);
+    }
+    first.get_or_insert(paragraph);
+  }
+  first
+}
+
 fn first_words(title: &str) -> String {
   const WORDS: usize = 6;
   let words: Vec<&str> = title.split_whitespace().collect();
@@ -908,6 +952,7 @@ impl Projects {
       export: None,
       speakers: Vec::new(),
       dialogue_dismissed: false,
+      mode: Mode::default(),
       common: self.words.load(),
     };
     project.update(script, voice);
@@ -1060,6 +1105,23 @@ mod tests {
   }
 
   #[test]
+  fn projects_keep_their_mode_and_older_ones_open_in_the_studio() {
+    let dir = tempfile::tempdir().unwrap();
+    let projects = projects(&dir);
+    let project = projects.create("One. Two.", voice()).unwrap();
+    assert_eq!(project.mode, Mode::Studio);
+    projects.change(&project.id, |project| project.mode = Mode::Quick).unwrap();
+    assert_eq!(projects.load(&project.id).unwrap().mode, Mode::Quick);
+    assert_eq!(projects.load(&project.id).unwrap().summary().mode, Mode::Quick);
+    // A project saved before modes existed has no `mode` and opens in the studio.
+    let file = dir.path().join(&project.id).join(FILE);
+    let mut json: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    json.as_object_mut().unwrap().remove("mode");
+    fs::write(&file, serde_json::to_vec(&json).unwrap()).unwrap();
+    assert_eq!(projects.load(&project.id).unwrap().mode, Mode::Studio);
+  }
+
+  #[test]
   fn editing_one_sentence_leaves_the_others_rendered() {
     let dir = tempfile::tempdir().unwrap();
     let projects = projects(&dir);
@@ -1177,6 +1239,22 @@ mod tests {
     assert_eq!(project.title, UNTITLED);
     project.update("Welcome back to the morning show, everyone. Today", voice());
     assert_eq!(project.title, "Welcome back to the morning show…");
+    // A heading on top is passed over once it is a chapter; a book is named by its title line.
+    project.update("Chapter 1
+
+The harbour was quiet.", voice());
+    assert_eq!(project.title, "Chapter 1");
+    project.chapters = vec!["Chapter 1".into()];
+    project.retitle();
+    assert_eq!(project.title, "The harbour was quiet");
+    project.update("The Long Road
+
+Chapter 1
+
+While the town slept.", voice());
+    assert_eq!(project.title, "The Long Road");
+    project.update("Chapter 1", voice());
+    assert_eq!(project.title, "Chapter 1");
     assert!(project.rename("Intro"));
     project.update("Something else.", voice());
     assert_eq!(project.title, "Intro");

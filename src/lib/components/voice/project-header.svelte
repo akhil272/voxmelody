@@ -105,7 +105,12 @@
                 onclick={() => openProject(project.id)}
               >
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-sm font-medium">{project.title}</span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="truncate text-sm font-medium">{project.title}</span>
+                    <span class="shrink-0 rounded bg-muted px-1.5 text-[0.625rem] font-medium text-muted-foreground">
+                      {project.mode === "quick" ? COPY.voice.modes.quick : copy.chapterCount(project.chapterCount)}
+                    </span>
+                  </span>
                   <span class="truncate text-xs text-muted-foreground tabular-nums">
                     {copy.details(formatTime(project.durationMs / 1000), formatDate(project.updatedMs))}
                   </span>
@@ -125,7 +130,7 @@
     <div class="h-5 w-px bg-border"></div>
     <div class="flex items-center gap-2">
       <ImportButton size="sm" />
-      <VersionsMenu />
+      {#if voice.mode === "studio"}<VersionsMenu />{/if}
       <Button size="sm" disabled={!voice.project || !playback.url || exporter.state !== "idle"} onclick={() => void exporter.show()}>
         {#if exporter.done !== null && exporter.state === "idle"}<CheckIcon />{:else}<DownloadIcon />{/if}
         {exportLabel}

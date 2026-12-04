@@ -15,6 +15,7 @@
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { countOwnVoices } from "#lib/utils.js";
+  import { inspector } from "#lib/voice/inspector.svelte.js";
   import { listening } from "#lib/voice/listening.svelte.js";
   import { speakers } from "#lib/voice/speakers.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
@@ -27,8 +28,7 @@
   const paced = $derived(models.selected("voice")?.voice?.speed !== false);
   /** Check appears once the listening check is installed, or when something is flagged. */
   const checking = $derived(listening.installed || listening.flagged.length > 0);
-  let chosen = $state("voice");
-  const tab = $derived(chosen === "check" && !checking ? "voice" : chosen);
+  const tab = $derived(inspector.tab === "check" && !checking ? "voice" : inspector.tab);
   const tabs = $derived([
     { value: "voice", label: copy.panel.voice },
     { value: "words", label: copy.panel.words },
@@ -39,7 +39,7 @@
 <!-- The inspector: the project's voice, its words and what to check. It scrolls inside, never under the player. -->
 <Card class="max-h-full min-h-0 w-72 shrink-0 gap-4 self-stretch py-4">
   <div class="px-4">
-    <Segmented label={copy.panel.label} value={tab} options={tabs} onchange={(next: string) => (chosen = next)} />
+    <Segmented label={copy.panel.label} value={tab} options={tabs} onchange={(next: string) => (inspector.tab = next)} />
   </div>
   <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
     {#if tab === "words"}

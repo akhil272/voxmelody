@@ -23,7 +23,12 @@ export interface ProjectSummary {
   renderOutOfDate: boolean;
   libraryId: number | null;
   durationMs: number;
+  /** Quick Voice keeps a plain script; Studio has chapters, speakers and takes. */
+  mode: ProjectMode;
+  chapterCount: number;
 }
+
+export type ProjectMode = "quick" | "studio";
 
 export interface Project extends ProjectSummary {
   script: string;

@@ -7,7 +7,7 @@ import { listRecordings, loadRecording } from "#lib/library/api.js";
 import { models } from "#lib/models/store.svelte.js";
 import { preferences } from "#lib/preferences/store.svelte.js";
 import * as projects from "#lib/projects/api.js";
-import type { OwnChange, Project, ProjectVoice } from "#lib/projects/types.js";
+import type { OwnChange, Project, ProjectMode, ProjectVoice } from "#lib/projects/types.js";
 import { playback } from "./playback.svelte.js";
 import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
@@ -52,6 +52,13 @@ class VoiceStore {
   project = $state<Project | null>(null);
   /** How the empty editor invites a script: one voice, a conversation or a book. */
   start = $state<ProjectStart>("quick");
+  /** The mode of a project not saved yet; a saved one keeps its own. */
+  #pendingMode = $state<ProjectMode>("quick");
+  mode = $derived<ProjectMode>(this.project?.mode ?? this.#pendingMode);
+  /** Counts projects opened or started, so views can set themselves up again for each one. */
+  opened = $state(0);
+  /** Scripts and chapters as they were before changes made outside a text box, for Undo. */
+  #history: { script: string; chapters: string[] }[] = [];
   /** Shown quietly after each save. */
   saved = $state(false);
   saveError = $state(false);
@@ -131,6 +138,7 @@ class VoiceStore {
     if (!project) return;
     playback.unload();
     this.#apply(project);
+    this.opened += 1;
     await this.#loadRender();
     void this.#autoRender();
   }
@@ -139,6 +147,8 @@ class VoiceStore {
   async newProject(start: ProjectStart = "quick") {
     await this.save();
     this.start = start;
+    this.#pendingMode = start === "quick" ? "quick" : "studio";
+    this.#history = [];
     await projects.newProject(this.project?.id ?? null);
     playback.unload();
     this.project = null;
@@ -147,6 +157,37 @@ class VoiceStore {
     this.pendingAll = false;
     this.#lastSaved = "";
     this.#lastSettings = "";
+    this.opened += 1;
+  }
+
+  /** Switches between Quick Voice and Studio; the script, voices and audio stay as they are. */
+  async setMode(mode: ProjectMode) {
+    this.#pendingMode = mode;
+    const settings = this.settings;
+    if (!this.project || !settings || this.project.mode === mode) return;
+    await this.save();
+    const project = await projects.saveProject(this.project.id, this.script, settings, mode).catch(() => null);
+    if (project) this.adopt(project);
+  }
+
+  /** Keeps the script as it is now, before a change made outside a text box, so Undo can bring it back. */
+  remember() {
+    this.#history = [...this.#history.slice(-49), { script: this.script, chapters: this.project?.chapters ?? [] }];
+  }
+
+  /** Brings back the script and chapters from before the last remembered change. */
+  async undo() {
+    const last = this.#history.pop();
+    if (!last) return false;
+    this.script = last.script;
+    await this.save();
+    const id = this.project?.id;
+    if (id && JSON.stringify(last.chapters) !== JSON.stringify(this.project?.chapters ?? [])) {
+      await projects.setChapters(id, last.chapters, false).catch(() => undefined);
+      const project = await projects.readProject(id).catch(() => null);
+      if (project) this.adopt(project);
+    }
+    return true;
   }
 
   async renameProject(title: string) {
@@ -177,7 +218,12 @@ class VoiceStore {
     if (!isTauri() || !settings || snapshot === this.#lastSaved) return;
     const voiceChanged = !!this.#lastSettings && JSON.stringify(settings) !== this.#lastSettings;
     try {
-      const project = await projects.saveProject(this.project?.id ?? null, this.script, settings);
+      const project = await projects.saveProject(
+        this.project?.id ?? null,
+        this.script,
+        settings,
+        this.project ? undefined : this.#pendingMode,
+      );
       this.#lastSaved = snapshot;
       this.#lastSettings = JSON.stringify(settings);
       this.saveError = false;
@@ -201,6 +247,7 @@ class VoiceStore {
     const { voice: settings } = project;
     this.project = project;
     this.script = project.script;
+    this.#history = [];
     this.speed = settings.speed;
     this.pause = settings.pause;
     this.steps = settings.steps;

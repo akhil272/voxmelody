@@ -29,7 +29,6 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | http-range (Tauri asset protocol, streams recordings from disk) | MIT | https://github.com/bancek/rust-http-range |
 | Svelte | MIT | https://github.com/sveltejs/svelte |
 | shadcn-svelte, Bits UI | MIT | https://github.com/huntabyte/shadcn-svelte |
-| CodeMirror 6 (state, view, commands, language) with Lezer, style-mod, w3c-keyname, crelt and find-cluster-break | MIT | https://github.com/codemirror/dev, https://github.com/lezer-parser/common |
 | LAME 4.0 (MP3 encoder), through mp3lame-sys and mp3lame-encoder | LGPL-2.0-or-later (bindings LGPL-3.0) | https://lame.sourceforge.io, https://github.com/DoumanAsh/mp3lame-sys, https://github.com/DoumanAsh/mp3lame-encoder |
 | flacenc (FLAC encoder) | Apache-2.0 | https://github.com/yotarok/flacenc-rs |
 | Lucide | ISC | https://github.com/lucide-icons/lucide |

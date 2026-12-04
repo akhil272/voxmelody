@@ -4,7 +4,7 @@ use tauri::{AppHandle, Manager, State};
 
 use super::render::{Piece, Start, join_files};
 use super::speakers::{NewSpeaker, Speaker, SpeakerChange};
-use super::store::{Change, Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
+use super::store::{Change, Mode, Own, OwnChange, Project, ProjectError, Projects, Settings, Span, Summary};
 use super::words::{self, Rule};
 use crate::audio::wav;
 use crate::jobs::Submission;
@@ -112,7 +112,8 @@ pub struct ProjectView {
 
 impl From<&Project> for ProjectView {
   fn from(project: &Project) -> Self {
-    let stale: Vec<usize> = project.out_of_date().into_iter().map(|(index, _)| index).collect();
+    // A set, since long projects have thousands of sentences.
+    let stale: std::collections::HashSet<usize> = project.out_of_date().into_iter().map(|(index, _)| index).collect();
     let sentences = project
       .sentences
       .iter()
@@ -168,6 +169,9 @@ pub struct SaveRequest {
   pub id: Option<String>,
   pub script: String,
   pub voice: Settings,
+  /// Set on creation, or when the user switches between Quick Voice and Studio.
+  #[serde(default)]
+  pub mode: Option<Mode>,
 }
 
 pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -198,9 +202,24 @@ pub async fn open_project(projects: State<'_, Projects>, id: Option<String>) -> 
 pub async fn save_project(projects: State<'_, Projects>, request: SaveRequest) -> Result<Option<ProjectView>, ProjectError> {
   check(&request)?;
   let project = match &request.id {
-    Some(id) => projects.change(id, |project| project.update(&request.script, request.voice.clone()))?.0,
+    Some(id) => {
+      projects
+        .change(id, |project| {
+          if let Some(mode) = request.mode {
+            project.mode = mode;
+          }
+          project.update(&request.script, request.voice.clone());
+        })?
+        .0
+    }
     None if request.script.trim().is_empty() => return Ok(None),
-    None => projects.create(&request.script, request.voice.clone())?,
+    None => {
+      let created = projects.create(&request.script, request.voice.clone())?;
+      match request.mode {
+        Some(mode) if mode != created.mode => projects.change(&created.id, |project| project.mode = mode)?.0,
+        _ => created,
+      }
+    }
   };
   projects.set_last(Some(&project.id));
   Ok(Some(ProjectView::from(&project)))
@@ -568,6 +587,7 @@ pub async fn set_chapters(projects: State<'_, Projects>, id: String, chapters: V
     }
     let room = MAX_CHAPTERS.saturating_sub(project.chapters.len());
     project.chapters.extend(chapters.into_iter().map(|chapter| chapter.trim().to_string()).filter(|chapter| !chapter.is_empty()).take(room));
+    project.retitle();
   })?;
   Ok(())
 }
