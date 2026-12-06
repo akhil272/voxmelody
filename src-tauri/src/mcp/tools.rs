@@ -1,5 +1,5 @@
-//! What an assistant can do. Cloned voices are left out on purpose, so speech
-//! in a person's voice is only ever made by someone using the app.
+//! What an assistant can do. Voices from My Voices, cloned or designed, are left out on purpose,
+//! so speech in a person's voice is only ever made by someone using the app.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -28,17 +28,23 @@ const MAX_RECORDINGS: usize = 50;
 
 pub fn definitions() -> Vec<Value> {
   let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
+    // Lists only read; the rest add a recording to the library. Nothing leaves the computer.
+    let reads = name == VOICES || name == RECORDINGS;
     json!({
       "name": name,
       "description": description,
-      "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false }
+      "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false },
+      "annotations": { "readOnlyHint": reads, "destructiveHint": false, "idempotentHint": reads, "openWorldHint": false }
     })
   };
   vec![
     tool(
       VOICES,
-      "Lists the voices that are ready to use.",
-      json!({ "language": { "type": "string", "description": "Only this language, such as en-us or fr" } }),
+      "Lists the voices that are ready to use. Filter by language or model to keep the list short.",
+      json!({
+        "language": { "type": "string", "description": "Only this language, such as en, en-us or fr" },
+        "model": { "type": "string", "description": "Only this model's voices" }
+      }),
       &[],
     ),
     tool(
@@ -47,7 +53,7 @@ pub fn definitions() -> Vec<Value> {
       json!({
         "text": { "type": "string", "maxLength": 10_000 },
         "voice": { "type": "string", "description": "A voice id from list_voices; omit for the default" },
-        "model": { "type": "string", "description": "The model of that voice; omit for the default" },
+        "model": { "type": "string", "description": "The model of that voice; omit to use the voice's own model" },
         "speed": { "type": "number", "minimum": 0.5, "maximum": 1.5, "default": 1 }
       }),
       &["text"],
@@ -158,17 +164,26 @@ fn saved(app: &AppHandle, take: Take) -> Result<Value, String> {
   Ok(json!({ "id": take.id, "title": title, "durationMs": take.duration_ms, "path": path }))
 }
 
+/// Whether a voice speaks `asked`: "en" matches every English voice, "en-gb" only British ones.
+fn speaks(voice: &str, asked: &str) -> bool {
+  let (voice, asked) = (voice.to_lowercase(), asked.to_lowercase().replace('_', "-"));
+  voice == asked || (!asked.contains('-') && voice.split('-').next() == Some(asked.as_str()))
+}
+
 async fn list_voices(app: &AppHandle, given: &Value) -> Vec<voices::Voice> {
-  let language = given["language"].as_str();
-  let packs = installed(app, PackKind::Voice).await;
-  let all = packs.into_iter().flat_map(|pack| voices::of(pack));
-  all.filter(|voice| language.is_none_or(|language| voice.language == language)).collect()
+  let (language, model) = (given["language"].as_str(), given["model"].as_str());
+  let packs = installed(app, PackKind::Voice).await.into_iter().filter(|pack| model.is_none_or(|model| pack.id == model));
+  let all = packs.flat_map(|pack| voices::of(pack));
+  all.filter(|voice| language.is_none_or(|language| speaks(&voice.language, language))).collect()
 }
 
 async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
-  let model = match given["model"].as_str().map(manifest::find) {
-    Some(model) => model.filter(|model| !voices::of(model).is_empty()).ok_or_else(|| explain("request"))?,
-    None => preferred(app, PackKind::Voice, |_| true).await?,
+  let asked = given["voice"].as_str().filter(|voice| !voice.is_empty());
+  let model = match (given["model"].as_str().map(manifest::find), asked) {
+    (Some(model), _) => model.filter(|model| !voices::of(model).is_empty()).ok_or_else(|| explain("request"))?,
+    // A voice without its model: the app's chosen model if it has that voice, else the one that does.
+    (None, Some(voice)) => preferred(app, PackKind::Voice, |pack| voices::find(pack, voice).is_some()).await?,
+    (None, None) => preferred(app, PackKind::Voice, |_| true).await?,
   };
   let voice = voices::of(model).first().map(|voice| voice.id.clone()).unwrap_or_default();
   let defaults = json!({
@@ -248,6 +263,21 @@ mod tests {
     let request = arguments::<SpeechRequest>(SPEECH, defaults, given).unwrap();
     let request: SpeechRequest = serde_json::from_value(request).unwrap();
     assert!(!request.preview && request.text == "Hi");
+  }
+
+  #[test]
+  fn matches_languages_by_family_or_region() {
+    assert!(speaks("en-us", "en") && speaks("en-gb", "EN") && speaks("en-gb", "en_gb"));
+    assert!(!speaks("en-gb", "en-us") && !speaks("fr", "en") && !speaks("en-us", "e"));
+  }
+
+  #[test]
+  fn list_tools_are_marked_read_only() {
+    for definition in definitions() {
+      let reads = definition["annotations"]["readOnlyHint"].as_bool().unwrap();
+      assert_eq!(reads, [VOICES, RECORDINGS].contains(&definition["name"].as_str().unwrap()));
+      assert_eq!(definition["annotations"]["openWorldHint"], false);
+    }
   }
 
   #[test]
