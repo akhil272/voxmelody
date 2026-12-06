@@ -383,6 +383,40 @@ const PACKS = [
     files: ["voice-isolator-offline-f32.gguf"],
     cleanup: { family: "voice_isolator", file: "voice-isolator-offline-f32.gguf" },
   },
+  {
+    // Natural conversation (Phase 22): VibeVoice speaks a whole dialogue of up to four speakers in
+    // one pass, from one sample per speaker. In the spike it read 46 s of a two-person podcast with
+    // 2% word errors in 270 s on the test PC's processor; it did not fit the 6 GB card. Microsoft
+    // describes the release as for research, so its terms are shown before download (D059).
+    id: "conversation",
+    kind: "tool",
+    name: "Natural conversation",
+    author: "Microsoft",
+    released: "2025-08-25",
+    licence: "MIT",
+    restricted: true,
+    runsOn: "either",
+    processorSeconds: 6,
+    page: "microsoft/VibeVoice-1.5B",
+    parameters: "1.5B",
+    precision: "8-bit",
+    languages: ["en-us", "zh"],
+    repo: "audio-cpp/audio.cpp-gguf",
+    commit: "260c7cdefe0c7508190235869deae079782dd5e4",
+    recommendedMemory: 8 * GIB,
+    files: ["VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf"],
+    conditions: {
+      licence: "VibeVoice model card",
+      version: "c00898d257e6b46004e3e2866a47534085fb685a",
+      url: "https://huggingface.co/microsoft/VibeVoice-1.5B/blob/c00898d257e6b46004e3e2866a47534085fb685a/README.md",
+    },
+    conversation: {
+      family: "vibevoice",
+      file: "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
+      graphicsMemory: 7 * GIB,
+      speakers: 4,
+    },
+  },
   aceStep({
     id: "music",
     name: "ACE-Step 1.5 Turbo",

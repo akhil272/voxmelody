@@ -191,6 +191,11 @@ export function setUpDialogue(id: string, dialogue: Dialogue, voices: { model: s
   return invoke<Project>("set_up_dialogue", { id, script: dialogue.script, speakers, paragraphs: dialogue.paragraphs });
 }
 
+/** Speaks speakers' lines together as a conversation, or one at a time. */
+export function setNatural(id: string, on: boolean) {
+  return invoke<void>("set_natural", { id, on });
+}
+
 /** The offer to set up speakers is not shown again for this project. */
 export function dismissDialogue(id: string) {
   return invoke<void>("dismiss_dialogue", { id });

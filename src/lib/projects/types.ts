@@ -44,6 +44,8 @@ export interface Project extends ProjectSummary {
   speakers: Speaker[];
   /** The offer to set up speakers was answered. */
   dialogueDismissed: boolean;
+  /** Speakers' lines are spoken together as a conversation. */
+  natural: boolean;
 }
 
 export interface Speaker {
@@ -207,6 +209,8 @@ export interface TakeView {
   settings: ProjectVoice | null;
   /** Made by New take or Try 3, not by a change. */
   retake: boolean;
+  /** For a take from a conversation, the first and last line spoken with it, from 1. */
+  lines?: [number, number];
 }
 
 /** What made a take differ from the sentence as it is now, to label it. */
