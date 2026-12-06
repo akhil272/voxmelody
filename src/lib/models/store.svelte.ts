@@ -21,9 +21,6 @@ class ModelStore {
   /** The models that design voices and clean up recordings, for My Voices. */
   designer = $derived(this.catalog.find((model) => !!model.design));
   cleaner = $derived(this.catalog.find((model) => !!model.cleanup));
-  conversation = $derived(this.catalog.find((model) => !!model.conversation));
-  /** The listening check, which also finds each line in a conversation. */
-  listener = $derived(this.catalog.find((model) => !!model.listening));
 
   /** Every language a voice from My Voices can speak with the installed models. */
   recordedLanguages = $derived([

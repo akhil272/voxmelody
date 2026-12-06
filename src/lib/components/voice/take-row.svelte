@@ -28,9 +28,7 @@
   const detail = $derived(
     take.silent
       ? copy.silent
-      : take.lines
-        ? copy.labels.lines(...take.lines)
-        : label.kind === "text"
+      : label.kind === "text"
         ? copy.labels.text
         : label.kind === "voice"
           ? copy.labels.voice(voiceName)

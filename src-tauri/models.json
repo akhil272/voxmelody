@@ -1004,46 +1004,6 @@
       ]
     },
     {
-      "id": "conversation",
-      "kind": "tool",
-      "name": "Natural conversation",
-      "author": "Microsoft",
-      "released": "2025-08-25",
-      "licence": "MIT",
-      "restricted": true,
-      "runsOn": "either",
-      "processorSeconds": 6,
-      "parameters": "1.5B",
-      "precision": "8-bit",
-      "languages": [
-        "en-us",
-        "zh"
-      ],
-      "recommendedMemory": 8589934592,
-      "conditions": {
-        "licence": "VibeVoice model card",
-        "version": "c00898d257e6b46004e3e2866a47534085fb685a",
-        "url": "https://huggingface.co/microsoft/VibeVoice-1.5B/blob/c00898d257e6b46004e3e2866a47534085fb685a/README.md"
-      },
-      "conversation": {
-        "family": "vibevoice",
-        "file": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
-        "graphicsMemory": 7516192768,
-        "speakers": 4
-      },
-      "pageUrl": "https://huggingface.co/microsoft/VibeVoice-1.5B",
-      "sources": [
-        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
-      ],
-      "files": [
-        {
-          "path": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
-          "size": 3224706114,
-          "sha256": "e9ca80a31ffe7e4726fcad9798ba10ba1e514d89174fd48ea548d21022e0e6f8"
-        }
-      ]
-    },
-    {
       "kind": "music",
       "runsOn": "either",
       "author": "ACE-Step",

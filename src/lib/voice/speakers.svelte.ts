@@ -83,20 +83,6 @@ class Speakers {
     }
   }
 
-  /** Natural conversation on or off; the next Generate renders what changed. */
-  async setNatural(on: boolean) {
-    const id = voice.project?.id;
-    if (!id) return;
-    await voice.save();
-    this.error = false;
-    try {
-      // The project reloads when the change is announced.
-      await projects.setNatural(id, on);
-    } catch {
-      this.error = true;
-    }
-  }
-
   /** Keeps the labels as text; the offer is not made again for this project. */
   async dismiss() {
     const id = voice.project?.id;

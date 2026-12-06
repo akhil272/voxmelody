@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::render::{Piece, Start, join_files};
 use super::speakers::{NewSpeaker, Speaker, SpeakerChange};
@@ -68,9 +68,6 @@ pub struct TakeView {
   pub settings: Option<Settings>,
   /// Made by New take or Try 3, not by a change.
   pub retake: bool,
-  /// For a take cut from a conversation, the lines it was spoken with, counted from 1.
-  #[serde(skip_serializing_if = "Option::is_none")]
-  pub lines: Option<[usize; 2]>,
 }
 
 /// A version as the Versions list shows it.
@@ -111,8 +108,6 @@ pub struct ProjectView {
   pub speakers: Vec<Speaker>,
   /// The offer to set up speakers was answered.
   pub dialogue_dismissed: bool,
-  /// Speakers' lines are spoken together as a conversation.
-  pub natural: bool,
 }
 
 impl From<&Project> for ProjectView {
@@ -136,14 +131,9 @@ impl From<&Project> for ProjectView {
           peaks: take.map(|take| take.peaks.clone()).unwrap_or_default(),
           own: sentence.own.clone(),
           take_count: project.takes_of(sentence.id).len(),
-          new_take: varies(&project.settings_of(sentence).model) || (project.in_conversation() && sentence.own.locked.is_none()),
+          new_take: varies(&project.settings_of(sentence).model),
           speaker: sentence.speaker,
-          // A conversation is spoken as a whole, so its lines take no delivery of their own.
-          delivery: if project.in_conversation() && sentence.own.locked.is_none() {
-            None
-          } else {
-            delivery_options(&project.settings_of(sentence).model)
-          },
+          delivery: delivery_options(&project.settings_of(sentence).model),
           speed: crate::models::manifest::find(&project.settings_of(sentence).model)
             .and_then(|pack| pack.voice.as_ref())
             .is_none_or(|voice| voice.speed),
@@ -168,7 +158,6 @@ impl From<&Project> for ProjectView {
       export: project.export.clone(),
       speakers: project.speakers.clone(),
       dialogue_dismissed: project.dialogue_dismissed,
-      natural: project.natural,
     }
   }
 }
@@ -341,10 +330,6 @@ pub async fn list_takes(projects: State<'_, Projects>, id: String, sentence: u64
         text: take.text.clone(),
         settings: take.settings.clone(),
         retake: take.run > 0,
-        lines: take.window.as_ref().and_then(|window| {
-          let line = |id: u64| project.sentences.iter().position(|sentence| sentence.id == id).map(|index| index + 1);
-          Some([line(window.first)?, line(window.last)?])
-        }),
       })
       .collect(),
   )
@@ -404,9 +389,9 @@ pub async fn read_take_clip(
   let index = project.sentences.iter().position(|item| item.id == sentence).ok_or(ProjectError::Missing)?;
   let range = if context { index.saturating_sub(1)..=(index + 1).min(project.sentences.len() - 1) } else { index..=index };
   let turns = project.turns();
-  let takes = project.sentences[range.clone()].iter().zip(range).filter_map(|(item, at)| {
+  let takes = project.sentences[range].iter().filter_map(|item| {
     let take = if item.id == sentence { Some(key.clone()) } else { item.take.clone() };
-    let start = project.start_of(at, &turns);
+    let start = Start::of(item.paragraph, turns.contains(&item.id));
     Some((item.id, take?, start, item.own.pause_after.unwrap_or_default()))
   });
   let pieces = pieces(&projects, &project, takes);
@@ -661,18 +646,6 @@ pub async fn set_up_dialogue(
   }
   let (project, done) = projects.change(&id, |project| project.set_up_dialogue(&script, &speakers, &paragraphs))?;
   if done { Ok(ProjectView::from(&project)) } else { Err(ProjectError::Storage) }
-}
-
-/// Turns Natural conversation on or off. Each sentence plays the take it already has for the new
-/// way, where there is one; the rest render on the next Generate.
-#[tauri::command]
-pub async fn set_natural(app: AppHandle, projects: State<'_, Projects>, id: String, on: bool) -> Result<(), ProjectError> {
-  projects.change(&id, |project| {
-    project.natural = on;
-    project.follow_takes();
-  })?;
-  let _ = app.emit(super::render::CHANGED_EVENT, &id);
-  Ok(())
 }
 
 /// The offer to set up speakers is not shown again for this project.

@@ -111,7 +111,6 @@ pub fn run() {
       projects::commands::set_speaker,
       projects::commands::set_up_dialogue,
       projects::commands::dismiss_dialogue,
-      projects::commands::set_natural,
       projects::commands::render_project,
       export::commands::export_project,
       voice::commands::speak,

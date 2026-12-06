@@ -40,7 +40,6 @@ fn start_code(start: Start) -> u8 {
     Start::Sentence => 0,
     Start::Paragraph => 1,
     Start::Turn => 2,
-    Start::Flowing => 3,
   }
 }
 
