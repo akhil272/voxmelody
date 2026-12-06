@@ -122,6 +122,9 @@
           {started ? copy.cancel : copy.remove}
         </Button>
       {/if}
+      {#if pack?.state === "installed" && models.needsAcceptance(model)}
+        <Button variant={ui.button} onclick={() => (accepting = true)}>{copy.conditions.review}</Button>
+      {/if}
       {#if pack?.state === "downloading"}
         <Button variant={ui.button} disabled={moving} onclick={() => models.pause(id)}>{copy.pause}</Button>
       {:else if pack?.state !== "installed"}
@@ -150,4 +153,4 @@
   }}
 />
 
-<ConditionsDialog {model} bind:open={accepting} />
+<ConditionsDialog {model} bind:open={accepting} installed={pack?.state === "installed"} />

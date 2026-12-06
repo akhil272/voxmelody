@@ -1,5 +1,6 @@
 import type { PROJECT_STARTS } from "#lib/constants.js";
 export type VoiceError =
+  | "licence"
   | "notInstalled"
   | "noSpeech"
   | "tooLong"

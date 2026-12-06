@@ -144,6 +144,12 @@ pub async fn synthesize(
 ) -> Result<(super::engine::Speech, Option<Origin>), VoiceError> {
   let (engine, models, clones) = (app.state::<VoiceEngine>(), app.state::<ModelManager>(), app.state::<Clones>());
   let model = manifest::find(voicing.model).ok_or(VoiceError::Request)?;
+  // A model with conditions speaks only once they are accepted, also when installed before they were shown.
+  if let Some(conditions) = &model.conditions
+    && !crate::preferences::accepted(app, &model.id, &conditions.version)
+  {
+    return Err(VoiceError::Licence);
+  }
   let (voice, reference, origin) = if voices::is_recorded(model, voicing.voice) {
     let clone = clones.find(voicing.voice).map_err(|_| VoiceError::Reference)?;
     (clone.voice(model), Some(clones.path(&clone)), Some(clone.origin))

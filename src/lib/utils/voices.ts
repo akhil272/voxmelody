@@ -1,4 +1,11 @@
-import { ALL_LANGUAGES, COPY, LANGUAGE_LABELS, SAMPLE_FALLBACK, VOICE_SAMPLES } from "#lib/constants.js";
+import {
+  ALL_LANGUAGES,
+  COPY,
+  LANGUAGE_LABELS,
+  REVIEWED_LANGUAGES,
+  SAMPLE_FALLBACK,
+  VOICE_SAMPLES,
+} from "#lib/constants.js";
 import type { ModelInfo } from "#lib/models/types.js";
 import type { ProjectStatus, ProjectSummary } from "#lib/projects/types.js";
 import type { Voice, VoiceChoice } from "#lib/voice/types.js";
@@ -53,8 +60,11 @@ export function voiceKey(model: ModelInfo, voice: Voice) {
   return `${familyKey(model)}/${voice.id}`;
 }
 
-/** Gender and accent, such as "Female · UK"; `language` leads with the language instead of the accent. */
-export function describeVoice({ voice, cloned }: VoiceChoice, language = false) {
+/**
+ * Gender, accent and model, such as "Female · UK · Kokoro"; `language` leads with the language
+ * instead of the accent. The model tells apart voices of the same name.
+ */
+export function describeVoice({ voice, cloned, modelName }: VoiceChoice, language = false) {
   const { genders, accents, picker } = COPY.voice;
   const gender = voice.gender && genders[voice.gender];
   const accent = voice.accent && accents[voice.accent];
@@ -63,7 +73,7 @@ export function describeVoice({ voice, cloned }: VoiceChoice, language = false) 
     : language
       ? [languageLabel(voice.language), gender]
       : [gender, accent ?? (voice.accent ? undefined : languageLabel(voice.language))];
-  return parts.filter(Boolean).join(" · ");
+  return [...parts, modelName].filter(Boolean).join(" · ");
 }
 
 export interface VoiceFilter {
@@ -81,12 +91,17 @@ export interface VoiceSection {
 
 function matches(choice: VoiceChoice, { search, favourites, isFavourite }: VoiceFilter) {
   // Every word must match, in any order, so "uk male" finds George.
-  const text = `${choice.voice.name} ${describeVoice(choice)} ${describeVoice(choice, true)} ${choice.modelName}`;
+  const text = `${choice.voice.name} ${describeVoice(choice)} ${describeVoice(choice, true)}`;
   // Words match from their start, so "male" never finds "Female".
   const known = text.toLowerCase().split(/[\s·()]+/);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.every((word) => known.some((item) => item.startsWith(word)));
   return found && (!favourites || isFavourite(choice.key));
+}
+
+/** Native speakers have reviewed voices in this language, such as "en-gb" for English. */
+export function isReviewed(language: string) {
+  return REVIEWED_LANGUAGES.includes(language.split("-")[0].toLowerCase());
 }
 
 /** A voice speaks a language: a preset its own, a voice from My Voices each its model can. */
@@ -129,10 +144,3 @@ export function projectStatus(project: ProjectSummary | null): ProjectStatus {
   return project.outOfDate > 0 || project.renderOutOfDate ? "update" : "upToDate";
 }
 
-/** Voices that share a name and language with another, which show their model to tell them apart. */
-export function sameNamed(choices: VoiceChoice[]): Set<string> {
-  const counts = new Map<string, number>();
-  const name = ({ voice }: VoiceChoice) => `${voice.language}/${voice.name.toLowerCase()}`;
-  for (const choice of choices) counts.set(name(choice), (counts.get(name(choice)) ?? 0) + 1);
-  return new Set(choices.filter((choice) => (counts.get(name(choice)) ?? 0) > 1).map(({ key }) => key));
-}

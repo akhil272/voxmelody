@@ -110,6 +110,7 @@ fn explain(code: impl Serialize) -> String {
   let code = serde_json::to_value(code).ok().and_then(|value| value.as_str().map(String::from)).unwrap_or_default();
   let reason = match code.as_str() {
     "notInstalled" => "Download a model in VoxMelody first.",
+    "licence" => "Accept this model's licence conditions in VoxMelody first.",
     "noSpeech" => "The text has nothing to speak.",
     "tooLong" => "The text is too long.",
     "missing" => "The recording was not found, or is of another kind.",

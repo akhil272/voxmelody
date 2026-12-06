@@ -61,6 +61,15 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   fi: "Finnish",
   fr: "French",
   hi: "Hindi",
+  bn: "Bengali",
+  ta: "Tamil",
+  te: "Telugu",
+  mr: "Marathi",
+  gu: "Gujarati",
+  kn: "Kannada",
+  ml: "Malayalam",
+  pa: "Punjabi",
+  ur: "Urdu",
   hr: "Croatian",
   hu: "Hungarian",
   id: "Indonesian",
@@ -83,6 +92,9 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   uk: "Ukrainian",
   vi: "Vietnamese",
 };
+
+/** Languages whose voices native speakers have reviewed; the rest carry a hint in the picker. */
+export const REVIEWED_LANGUAGES = ["en"];
 
 /** The picker's language filter value that shows every language. */
 export const ALL_LANGUAGES = "all";
@@ -113,6 +125,15 @@ export const VOICE_SAMPLES: Record<string, string> = {
   fi: "Hei, tältä minun ääneni kuulostaa.",
   fr: "Bonjour, voici comment sonne ma voix.",
   hi: "नमस्ते, मेरी आवाज़ ऐसी सुनाई देती है।",
+  bn: "নমস্কার, আমার কণ্ঠস্বর এমন শোনায়।",
+  ta: "வணக்கம், என் குரல் இப்படித்தான் ஒலிக்கும்.",
+  te: "నమస్కారం, నా గొంతు ఇలా వినిపిస్తుంది.",
+  mr: "नमस्कार, माझा आवाज असा ऐकू येतो.",
+  gu: "નમસ્તે, મારો અવાજ આવો સંભળાય છે.",
+  kn: "ನಮಸ್ಕಾರ, ನನ್ನ ಧ್ವನಿ ಹೀಗೆ ಕೇಳಿಸುತ್ತದೆ.",
+  ml: "നമസ്കാരം, എന്റെ ശബ്ദം ഇങ്ങനെയാണ്.",
+  pa: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਮੇਰੀ ਆਵਾਜ਼ ਇਸ ਤਰ੍ਹਾਂ ਸੁਣਾਈ ਦਿੰਦੀ ਹੈ।",
+  ur: "السلام علیکم، میری آواز ایسی سنائی دیتی ہے۔",
   hr: "Bok, ovako zvuči moj glas.",
   hu: "Helló, így hangzik a hangom.",
   id: "Halo, beginilah suara saya.",
