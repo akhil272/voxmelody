@@ -1,6 +1,6 @@
 //! What a song needs beyond an instrumental.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const MAX_CHARACTERS: usize = 2_500;
 pub const SECONDS: std::ops::RangeInclusive<u32> = 20..=240;
@@ -11,7 +11,7 @@ const CHARACTER_SECONDS: f32 = 0.15;
 /// Languages whose words were recognised in test songs.
 pub const LANGUAGES: [&str; 9] = ["en", "de", "es", "fr", "it", "ko", "pl", "pt", "tr"];
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct SongRequest {
   pub lyrics: String,
   /// Empty lets the model tell.

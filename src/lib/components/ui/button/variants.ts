@@ -13,6 +13,8 @@ export const buttonVariants = tv({
       destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90 focus-visible:ring-destructive/40",
       close: "text-foreground hover:bg-destructive hover:text-primary-foreground",
       link: "text-secondary hover:text-secondary-hover",
+      // Light outline on the dark player.
+      deck: "border-cover-foreground/25 bg-transparent text-cover-foreground hover:border-cover-foreground/45 hover:bg-cover-foreground/10 hover:text-primary-foreground aria-pressed:border-cover-foreground/45 aria-pressed:bg-cover-foreground/10 aria-pressed:text-primary-foreground",
     },
     size: {
       default: "h-10 gap-2 px-4 text-sm",

@@ -19,6 +19,8 @@ export interface Recording {
   model?: string;
   /** The voice project whose Current render this is. */
   project?: string;
+  /** The file's size on disk. */
+  bytes: number;
 }
 
 export type LibraryFilter = "all" | "voice" | "music" | "mix";

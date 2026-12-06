@@ -22,7 +22,7 @@ const SPARE_SECONDS: u32 = 2;
 const WAVEFORM_BARS: usize = 160;
 
 /// Fine control; zero or `None` keeps the model's own choice.
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Options {
   pub seed: Option<u32>,

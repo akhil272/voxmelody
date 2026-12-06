@@ -81,6 +81,8 @@ pub struct Recording {
   /// The voice project it belongs to, for a Current render.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub project: Option<String>,
+  /// The file's size on disk.
+  pub bytes: u64,
 }
 
 pub struct NewRecording<'a> {
@@ -163,6 +165,13 @@ impl Library {
   pub fn list(&self) -> Result<Vec<Recording>, LibraryError> {
     let _lock = self.lock()?;
     Ok(self.load()?.entries.iter().rev().map(|entry| self.recording(entry)).collect())
+  }
+
+  /// These recordings, in the order asked; ids that are gone are left out.
+  pub fn find_many(&self, ids: &[u64]) -> Result<Vec<Recording>, LibraryError> {
+    let _lock = self.lock()?;
+    let index = self.load()?;
+    Ok(ids.iter().filter_map(|id| index.entries.iter().find(|entry| entry.id == *id)).map(|entry| self.recording(entry)).collect())
   }
 
   /// Moves a finished take into the library.
@@ -314,6 +323,7 @@ impl Library {
       available: self.is_available(entry),
       model: entry.model.clone(),
       project: entry.project.clone(),
+      bytes: entry.fingerprint.bytes(),
     }
   }
 
