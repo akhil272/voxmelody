@@ -14,7 +14,7 @@
   import { models } from "#lib/models/store.svelte.js";
   import { music, type CompareSide } from "#lib/music/store.svelte.js";
   import type { MusicTake } from "#lib/music/types.js";
-  import { cn, describeTake, formatBytes, formatTime, takeName, takesBytes } from "#lib/utils.js";
+  import { cn, formatBytes, takeLine, takeName, takesBytes } from "#lib/utils.js";
 
   const copy = COPY.music.takes;
   const sides: CompareSide[] = ["a", "b"];
@@ -24,20 +24,6 @@
   let clearing = $state(false);
 
   const loose = $derived(music.takes.filter((take) => !take.kept));
-  const options = $derived(music.takes.map((take) => ({ value: String(take.number), label: takeName(take.number) })));
-
-  function line(take: MusicTake) {
-    const model = models.catalog.find((item) => item.id === take.recipe.model);
-    const [, name, ...rest] = describeTake(take, model);
-    return [name, formatTime(take.recording.durationMs / 1000), ...rest, formatBytes(take.recording.bytes ?? 0)].join(" · ");
-  }
-
-  /** The other side's take can't be chosen, so A and B always differ. */
-  function sideOptions(side: CompareSide) {
-    const other = music.compare?.[side === "a" ? "b" : "a"];
-    return options.filter((option) => Number(option.value) !== other);
-  }
-
 </script>
 
 <!-- The session's takes, opened from the player: listen, keep, compare two at the same moment, or clear. -->
@@ -82,7 +68,7 @@
             label={side === "a" ? copy.takeA : copy.takeB}
             size="sm"
             value={String(music.compare[side])}
-            options={sideOptions(side)}
+            options={music.compareOptions(side)}
             onchange={(value: string) => music.setCompare(side, Number(value))}
           />
         </label>
@@ -135,7 +121,7 @@
                 <span class="text-[0.625rem] font-semibold tracking-wider text-destructive uppercase">{copy.unavailable}</span>
               {/if}
             </span>
-            <span class="truncate text-xs text-muted-foreground tabular-nums">{line(take)}</span>
+            <span class="truncate text-xs text-muted-foreground tabular-nums">{takeLine(take, models.find(take.recipe.model))}</span>
           </span>
         </button>
         <div class="flex shrink-0 items-center gap-0.5">

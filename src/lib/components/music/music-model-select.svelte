@@ -34,7 +34,6 @@
   const shown = $derived(installed.find((model) => model.id === highlighted) ?? selected);
   const note = $derived(shown ? copy.notes[shown.id] : undefined);
   const fit = $derived(shown && checked ? describeFit(shown, models.system, models.graphics, preferences.avoidGraphics) : null);
-
 </script>
 
 {#if selected}

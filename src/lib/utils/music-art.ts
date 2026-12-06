@@ -6,6 +6,7 @@ import {
   type SleevePalette,
   type SleeveTemplate,
 } from "#lib/constants/music-art.js";
+import { fitCanvas } from "./canvas.js";
 import { artSeed } from "./voice-art.js";
 
 const TAU = Math.PI * 2;
@@ -286,16 +287,9 @@ function drawGrain(context: CanvasRenderingContext2D, random: Random, count: num
 
 /** Draws a session's sleeve to fill the canvas. */
 export function drawSleeve(canvas: HTMLCanvasElement, id: string) {
-  const ratio = Math.min(MAX_RATIO, window.devicePixelRatio || 1);
-  const width = Math.round(canvas.clientWidth * ratio);
-  const height = Math.round(canvas.clientHeight * ratio);
-  if (!width || !height) return;
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const context = canvas.getContext("2d");
-  if (!context) return;
+  const fitted = fitCanvas(canvas, MAX_RATIO);
+  if (!fitted) return;
+  const { context, width, height } = fitted;
   const design = sleeveDesign(id);
   const random = seeded(design.seed ^ 0x9e3779b9);
   context.save();

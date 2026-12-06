@@ -16,11 +16,13 @@ import {
   MAX_SEED,
   MUSIC_GUIDES,
   MUSIC_KEYS,
+  PROCESSORS,
   SONG_LANGUAGES,
   SONG_LENGTHS,
 } from "#lib/constants.js";
 import type { ModelInfo } from "#lib/models/types.js";
 import type { MusicDraft, MusicGuide, MusicMode, MusicRequest, MusicTake } from "#lib/music/types.js";
+import { formatBytes } from "./format.js";
 import { formatTime } from "./time.js";
 
 /** Take 03, padded so takes line up. */
@@ -137,6 +139,44 @@ export function describeTake(take: MusicTake, model: ModelInfo | undefined) {
     recipe.bpm ? COPY.music.bpm(recipe.bpm) : "",
     recipe.key ? keyLabel(recipe.key) : "",
   ].filter(Boolean);
+}
+
+/** A take's line in the takes list: model, length, tempo and key, then its size. */
+export function takeLine(take: MusicTake, model: ModelInfo | undefined) {
+  const [, name, ...rest] = describeTake(take, model);
+  return [name, formatTime(take.recording.durationMs / 1000), ...rest, formatBytes(take.recording.bytes ?? 0)].join(" · ");
+}
+
+/** The settings that made a take, as label and value rows; `installed` says whether its model still is. */
+export function takeSettings(take: MusicTake, model: ModelInfo | undefined, installed: boolean) {
+  const copy = COPY.music.recipe;
+  const { recipe } = take;
+  const { options, song } = recipe;
+  const length = formatTime(take.recording.durationMs / 1000);
+  const rows: [string, string][] = [
+    [copy.description, recipe.prompt],
+    [copy.type, COPY.music.modes[song ? "song" : "instrumental"]],
+    [copy.model, `${model?.name ?? recipe.model}${installed ? "" : ` · ${copy.removed}`}`],
+    [copy.duration, song && recipe.seconds === AUTO_LENGTH ? `${length} · ${COPY.music.fitLyrics}` : length],
+  ];
+  if (model?.music?.tempo) {
+    rows.push([copy.tempo, recipe.bpm ? COPY.music.bpm(recipe.bpm) : COPY.music.auto]);
+    rows.push([copy.key, recipe.key ? keyLabel(recipe.key) : COPY.music.auto]);
+  }
+  if (song) {
+    if (model?.music?.language) {
+      const language = SONG_LANGUAGES.find((item) => item.value === song.language)?.label ?? COPY.music.auto;
+      rows.push([copy.language, song.language ? language : COPY.music.auto]);
+    }
+    rows.push([copy.lyrics, song.lyrics]);
+  }
+  rows.push([copy.seed, options.seed === null ? COPY.music.random : String(options.seed)]);
+  if (options.steps) rows.push([copy.steps, String(options.steps)]);
+  if (options.creativity) rows.push([copy.creativity, options.creativity.toFixed(2)]);
+  if (options.guidance) rows.push([copy.guidance, options.guidance.toFixed(1)]);
+  rows.push([copy.processor, PROCESSORS.find((item) => item.value === (options.cpuOnly ? "cpu" : "auto"))?.label ?? ""]);
+  rows.push([copy.size, formatBytes(take.recording.bytes ?? 0)]);
+  return rows;
 }
 
 /** The controls a music model follows, in words. */

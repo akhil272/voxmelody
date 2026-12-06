@@ -12,8 +12,10 @@ use tauri_plugin_notification::NotificationExt;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::jobs::queue::{Job, JobKind, JobState, Queue};
+use crate::listening::listener::Listener;
 use crate::power::KeepAwake;
 use crate::preferences::{self, CloseAction};
+use crate::voice::engine::VoiceEngine;
 
 const WINDOW: &str = "main";
 const TRAY: &str = "main";
@@ -237,11 +239,20 @@ pub fn on_close(window: &Window, api: &CloseRequestApi) {
   }
 }
 
-/// Stops anything still running before the app exits, so it is offered again.
+/// Stops anything still running before the app exits, so it is offered again, and unloads the
+/// models kept ready between renders, so memory and the graphics card are free at once.
 pub fn on_exit(app: &AppHandle) {
   if app.try_state::<Queue>().is_some_and(|queue| queue.is_busy()) {
     crate::jobs::commands::stop_all(app);
   }
+  tauri::async_runtime::block_on(async {
+    if let Some(voice) = app.try_state::<VoiceEngine>() {
+      voice.release_idle().await;
+    }
+    if let Some(listener) = app.try_state::<Listener>() {
+      listener.release_idle().await;
+    }
+  });
 }
 
 #[tauri::command]

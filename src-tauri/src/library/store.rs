@@ -247,8 +247,11 @@ impl Library {
     let mut index = self.load()?;
     let path = self.locate(find(&index, id)?).ok_or(LibraryError::Missing)?;
     let temporary = path.with_extension("part");
-    fs::copy(new.source, &temporary)?;
-    fs::rename(&temporary, &path)?;
+    // A copy cut short, as on a full disk, leaves nothing beside the recordings.
+    if let Err(error) = fs::copy(new.source, &temporary).and_then(|_| fs::rename(&temporary, &path)) {
+      let _ = fs::remove_file(&temporary);
+      return Err(error.into());
+    }
     let entry = find_mut(&mut index, id)?;
     entry.path = path;
     entry.fingerprint = Fingerprint::of(&entry.path)?;

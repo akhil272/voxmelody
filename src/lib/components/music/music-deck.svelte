@@ -18,7 +18,7 @@
   const take = $derived(music.take);
   const meta = $derived(
     take
-      ? [...describeTake(take, models.catalog.find((model) => model.id === take.recipe.model)), formatTime(take.recording.durationMs / 1000)]
+      ? [...describeTake(take, models.find(take.recipe.model)), formatTime(take.recording.durationMs / 1000)]
       : [],
   );
   const eyebrow = $derived.by(() => {

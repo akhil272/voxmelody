@@ -1,4 +1,4 @@
-import type { CaptionFormat, ExportChoices, ExportFormat, ExportLoudness, ExportRange } from "#lib/projects/types.js";
+import type { CaptionFormat, ExportChoices, ExportFormat, ExportLoudness } from "#lib/projects/types.js";
 
 /** A project renders a sentence at a time, so it can be as long as a set of book chapters. */
 export const MAX_SCRIPT_LENGTH = 500_000;
@@ -14,15 +14,9 @@ export const AUTOSAVE_DELAY = 900;
 export const INTERACTIVE_SENTENCES = 5;
 /** Played before and after a selection, so it is heard in context. */
 export const SELECTION_CONTEXT_MS = 500;
-/** Plays or pauses from inside the editor without typing a space; safe with input methods. */
-export const PLAY_SHORTCUT = "Mod-Enter";
 /** Speeds the sentence bar offers; Advanced offers the finer steps. */
 export const SPEED_OPTIONS = [0.9, 1, 1.1];
 export const FINE_SPEED_OPTIONS = [0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2];
-/** Window width from which the chapter list opens beside the script; narrower windows keep the script wide. */
-export const WIDE_LAYOUT = 1200;
-/** The editor's document before a new script is first saved as a project. */
-export const NEW_DOCUMENT = "new";
 /** Ways to start a new project; each opens the same editor ready for that kind of script. */
 export const PROJECT_STARTS = ["quick", "dialogue", "book"] as const;
 /** Seconds added after a sentence; null returns to the project's pause. */
@@ -178,12 +172,7 @@ export const EXPORT_LOUDNESS: readonly ExportLoudness[] = ["standard", "video", 
 export const EXPORT_BITRATES = [128, 192, 256, 320] as const;
 /** How long "Exported" shows in the header. */
 export const EXPORT_NOTICE_MS = 4000;
-export const EXPORT_RANGES: readonly ExportRange[] = ["whole", "selection", "chapter"];
 
-/** Speaker colour tokens in `layout.css`, used in turn. */
-export const SPEAKER_COLOURS = 6;
-/** Gives the caret's paragraph to the next speaker. */
-export const NEXT_SPEAKER_SHORTCUT = "Mod-Shift-s";
 /** A script is a conversation when this share of its paragraphs start with a name. */
 export const DIALOGUE_SHARE = 0.6;
 /** Longest text taken as a speaker's name before a colon. */

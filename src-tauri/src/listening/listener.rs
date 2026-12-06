@@ -136,6 +136,14 @@ impl Listener {
     process
   }
 
+  /// Stops the engine unless it is hearing a take; returns whether one was stopped.
+  pub async fn release_idle(&self) -> bool {
+    let Ok(mut process) = self.process.try_lock() else { return false };
+    let loaded = process.is_some();
+    stop(&mut process).await;
+    loaded
+  }
+
   fn next(&self) -> Option<String> {
     self.pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).pop_front()
   }
@@ -281,7 +289,7 @@ async fn ask(process: &mut Option<Process>, request: &ListenRequest<'_>) -> Resu
   };
   if !alive {
     let program = crate::engine::path_in("audio", "voxmelody-audio").map_err(|error| error.to_string())?;
-    let mut child = crate::engine::command(&program, Priority::Low).spawn().map_err(|error| error.to_string())?;
+    let mut child = crate::engine::spawn(&mut crate::engine::command(&program, Priority::Low)).map_err(|error| error.to_string())?;
     let stdin = child.stdin.take().ok_or("stdin")?;
     let stdout = child.stdout.take().ok_or("stdout")?;
     *process = Some(Process { child, stdin, stdout: BufReader::new(stdout).lines() });

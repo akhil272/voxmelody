@@ -1,3 +1,5 @@
+import { fitCanvas } from "./canvas.js";
+
 /** A stable number from 0 to 1 for a voice, so each voice keeps its own ribbon. */
 export function artSeed(key: string): number {
   let hash = 0x811c9dc5;
@@ -22,16 +24,9 @@ const STEPS = 90;
  * `phase` moves the waves along; `energy` (0 to 1) lifts them while the voice speaks.
  */
 export function drawVoiceArt(canvas: HTMLCanvasElement, seed: number, phase = 0, energy = 0) {
-  const ratio = window.devicePixelRatio || 1;
-  const width = Math.round(canvas.clientWidth * ratio);
-  const height = Math.round(canvas.clientHeight * ratio);
-  if (!width || !height) return;
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const context = canvas.getContext("2d");
-  if (!context) return;
+  const fitted = fitCanvas(canvas);
+  if (!fitted) return;
+  const { context, width, height, ratio } = fitted;
   context.clearRect(0, 0, width, height);
   context.globalCompositeOperation = "lighter";
   context.lineWidth = Math.max(1, ratio * 0.9);

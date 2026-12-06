@@ -75,7 +75,8 @@ fn remove_stale(dir: &Path) {
   let Ok(entries) = std::fs::read_dir(dir) else { return };
   for entry in entries.flatten() {
     let age = entry.metadata().and_then(|meta| meta.modified()).map(|time| SystemTime::now().duration_since(time));
-    let is_take = entry.path().extension().is_some_and(|extension| extension == "wav" || extension == "raw");
+    // Raw engine output and voice references are left behind only when the app stopped mid-render.
+    let is_take = entry.path().extension().is_some_and(|extension| ["wav", "raw", "ref"].iter().any(|kind| extension == *kind));
     if is_take && matches!(age, Ok(Ok(age)) if age > STALE_AFTER) {
       let _ = std::fs::remove_file(entry.path());
     }

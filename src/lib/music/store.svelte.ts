@@ -334,7 +334,6 @@ class MusicStore {
     };
   }
 
-
   #song() {
     if (!this.isSong) return null;
     const auto = !this.features?.language || this.language === AUTO_LANGUAGE;
@@ -442,6 +441,14 @@ class MusicStore {
     if (this.selected === this.compare.a) return "a";
     return this.selected === this.compare.b ? "b" : null;
   });
+
+  /** Takes a side of the comparison can load: never the other side's, so A and B always differ. */
+  compareOptions(side: CompareSide) {
+    const other = this.compare?.[side === "a" ? "b" : "a"];
+    return this.takes
+      .filter((take) => take.number !== other)
+      .map((take) => ({ value: String(take.number), label: takeName(take.number) }));
+  }
 
   hear(side: CompareSide) {
     if (this.compare) void this.select(this.compare[side], true);
