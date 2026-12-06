@@ -12,7 +12,7 @@ use super::{audiobook, m4b};
 use super::error::ExportError;
 use super::{ExportChoices, Range};
 use crate::library::names;
-use crate::projects::render::{Level, Piece, join_levelled};
+use crate::projects::render::{Level, Piece, Start, join_levelled};
 use crate::audio::{CHANNELS, resample};
 use crate::projects::speakers::Speaker;
 use crate::projects::store::{Project, Projects, Span};
@@ -99,7 +99,7 @@ pub fn sections(projects: &Projects, project: &Project, choices: &ExportChoices,
         let Some(take) = project.takes.get(key).filter(|take| !take.silent) else { continue };
         let Ok(path) = projects.take_path(&project.id, key) else { continue };
         let pause_after = sentence.own.pause_after.unwrap_or_default();
-        let start = project.start_of(index, &turns);
+        let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
         section.pieces.push((sentence.id, path, start, pause_after));
         let text = if take.text.is_empty() { sentence.text.clone() } else { take.text.clone() };
         if let Some(heard) = take.heard.as_ref().filter(|heard| !heard.words.is_empty() && take.text == text) {

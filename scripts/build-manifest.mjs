@@ -95,16 +95,21 @@ const magenta = (size, details) => ({
 
 // ZONOS3-Mini's preset English voices, as speaker embeddings beside the model.
 const ZONOS3_VOICES = [
-  "Imogen_en-British_F_1",
-  "Rupert_en-British_M_1",
-  "Cillian_en-Irish_M_1",
-  "Savannah_en-American_F_1",
-  "Wyatt_en-American_M_1",
-  "Jett_en-energetic_M_1",
-  "Thaddeus_en-announcervoice_M_1",
-  "Willow_en-asrm_F_1",
-  "Morgana_en-witch_F_1",
-  "Sakura_en-anime_F_1",
+  "English/Imogen_en-British_F_1",
+  "English/Rupert_en-British_M_1",
+  "English/Cillian_en-Irish_M_1",
+  "English/Savannah_en-American_F_1",
+  "English/Wyatt_en-American_M_1",
+  "English/Jett_en-energetic_M_1",
+  "English/Thaddeus_en-announcervoice_M_1",
+  "English/Willow_en-asrm_F_1",
+  "English/Morgana_en-witch_F_1",
+  "English/Sakura_en-anime_F_1",
+  // Indian languages, approved by the owner by ear (2026-12-06).
+  "Hindi/Ananya_hi_F_1",
+  "Hindi/Arjun_hi_M_1",
+  "Telugu/Sravya_te_F_1",
+  "Telugu/Chaitanya_te_M_1",
 ];
 
 const SMALL_LM = "acestep-5Hz-lm-0.6B-Q8_0.gguf";
@@ -151,6 +156,12 @@ const PACKS = [
     languages: SUPERTONIC_LANGUAGES,
     // Two runs differ by 113 cents median pitch, so another take is worth hearing.
     voice: { family: "supertonic", file: "", variesEachTake: true },
+    // OpenRAIL-M asks that its use restrictions reach every user as enforceable terms (D091).
+    conditions: {
+      licence: "OpenRAIL-M",
+      version: "3cadd1ee6394adea1bd021217a0e650ede09a323",
+      url: "https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE",
+    },
     repo: "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
     commit: "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
     recommendedMemory: 4 * GIB,
@@ -203,6 +214,12 @@ const PACKS = [
     // Two runs differ by 203 cents and up to 0.25 s in length.
     // Speaks the voices made in My Voices (D034).
     voice: { family: "pocket", file: "", variesEachTake: true, recordedLanguages: ["en-us"] },
+    // Kyutai gates the model behind its prohibited uses; the app shows them instead (D091).
+    conditions: {
+      licence: "CC-BY-4.0 and Kyutai's prohibited uses",
+      version: "64d365c78d353ddeadadf12dd2a2baaeeb7ae602",
+      url: "https://huggingface.co/kyutai/pocket-tts",
+    },
     repo: "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
     commit: "4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3",
     recommendedMemory: 4 * GIB,
@@ -231,8 +248,9 @@ const PACKS = [
     page: "Zyphra/ZONOS3-Mini",
     parameters: "800M",
     precision: "4-bit",
-    // Indian languages are listed once a native listener has checked each (D061).
-    languages: ["en-gb", "en-us"],
+    // Indian languages are listed once a native listener has checked each (D061); all ten were
+    // approved on 2026-12-06.
+    languages: ["en-gb", "en-us", "hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "ur"],
     // Speaks the voices made in My Voices too, in the languages the Phase 21 spike checked; Hindi
     // waits for a native listener.
     voice: {
@@ -247,7 +265,7 @@ const PACKS = [
       "gguf/backbone-ptq.gguf",
       "gguf/zac-keep2.gguf",
       "gguf/spk-encoder.gguf",
-      ...ZONOS3_VOICES.map((name) => `gguf/voices/English/${name}.embedding.npy`),
+      ...ZONOS3_VOICES.map((name) => `gguf/voices/${name}.embedding.npy`),
     ],
   },
   {
@@ -382,40 +400,6 @@ const PACKS = [
     recommendedMemory: 2 * GIB,
     files: ["voice-isolator-offline-f32.gguf"],
     cleanup: { family: "voice_isolator", file: "voice-isolator-offline-f32.gguf" },
-  },
-  {
-    // Natural conversation (Phase 22): VibeVoice speaks a whole dialogue of up to four speakers in
-    // one pass, from one sample per speaker. In the spike it read 46 s of a two-person podcast with
-    // 2% word errors in 270 s on the test PC's processor; it did not fit the 6 GB card. Microsoft
-    // describes the release as for research, so its terms are shown before download (D059).
-    id: "conversation",
-    kind: "tool",
-    name: "Natural conversation",
-    author: "Microsoft",
-    released: "2025-08-25",
-    licence: "MIT",
-    restricted: true,
-    runsOn: "either",
-    processorSeconds: 6,
-    page: "microsoft/VibeVoice-1.5B",
-    parameters: "1.5B",
-    precision: "8-bit",
-    languages: ["en-us", "zh"],
-    repo: "audio-cpp/audio.cpp-gguf",
-    commit: "260c7cdefe0c7508190235869deae079782dd5e4",
-    recommendedMemory: 8 * GIB,
-    files: ["VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf"],
-    conditions: {
-      licence: "VibeVoice model card",
-      version: "c00898d257e6b46004e3e2866a47534085fb685a",
-      url: "https://huggingface.co/microsoft/VibeVoice-1.5B/blob/c00898d257e6b46004e3e2866a47534085fb685a/README.md",
-    },
-    conversation: {
-      family: "vibevoice",
-      file: "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
-      graphicsMemory: 7 * GIB,
-      speakers: 4,
-    },
   },
   aceStep({
     id: "music",

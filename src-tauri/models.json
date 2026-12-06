@@ -231,6 +231,11 @@
         "file": "",
         "variesEachTake": true
       },
+      "conditions": {
+        "licence": "OpenRAIL-M",
+        "version": "3cadd1ee6394adea1bd021217a0e650ede09a323",
+        "url": "https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE"
+      },
       "recommendedMemory": 4294967296,
       "runsOn": "processor",
       "processorSeconds": null,
@@ -642,6 +647,11 @@
           "en-us"
         ]
       },
+      "conditions": {
+        "licence": "CC-BY-4.0 and Kyutai's prohibited uses",
+        "version": "64d365c78d353ddeadadf12dd2a2baaeeb7ae602",
+        "url": "https://huggingface.co/kyutai/pocket-tts"
+      },
       "recommendedMemory": 4294967296,
       "runsOn": "processor",
       "processorSeconds": null,
@@ -706,7 +716,17 @@
       "precision": "4-bit",
       "languages": [
         "en-gb",
-        "en-us"
+        "en-us",
+        "hi",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "kn",
+        "ml",
+        "pa",
+        "ur"
       ],
       "voice": {
         "family": "zonos3",
@@ -789,6 +809,26 @@
           "path": "gguf/voices/English/Sakura_en-anime_F_1.embedding.npy",
           "size": 896,
           "sha256": "daf3e82d2e6f2ce2fe90c73473a312a721295ae7f85763f99c87ee2f861063a9"
+        },
+        {
+          "path": "gguf/voices/Hindi/Ananya_hi_F_1.embedding.npy",
+          "size": 896,
+          "sha256": "f7acf756273d86131de701d51b25a7e0b3323d724b7e98a0c890fcf176f85a14"
+        },
+        {
+          "path": "gguf/voices/Hindi/Arjun_hi_M_1.embedding.npy",
+          "size": 896,
+          "sha256": "9cb0eb4cc81b79acadedb173e1fbbc0203bf71ea9ae66e56bd76393386f25815"
+        },
+        {
+          "path": "gguf/voices/Telugu/Sravya_te_F_1.embedding.npy",
+          "size": 896,
+          "sha256": "a62e330ccfe900dbc4caac3e57d661adf284da8c967072dbe91bab154df79c0f"
+        },
+        {
+          "path": "gguf/voices/Telugu/Chaitanya_te_M_1.embedding.npy",
+          "size": 896,
+          "sha256": "ca818012cf5656d12eb3bccdfad4086831a6a892f8e7bf2277ca11bf921e5eb7"
         }
       ]
     },
@@ -1000,46 +1040,6 @@
           "path": "voice-isolator-offline-f32.gguf",
           "size": 256289664,
           "sha256": "2ad7c614f2a1b8258f314167a62e124683c2a28511b0c5b17cda4625fde9ca54"
-        }
-      ]
-    },
-    {
-      "id": "conversation",
-      "kind": "tool",
-      "name": "Natural conversation",
-      "author": "Microsoft",
-      "released": "2025-08-25",
-      "licence": "MIT",
-      "restricted": true,
-      "runsOn": "either",
-      "processorSeconds": 6,
-      "parameters": "1.5B",
-      "precision": "8-bit",
-      "languages": [
-        "en-us",
-        "zh"
-      ],
-      "recommendedMemory": 8589934592,
-      "conditions": {
-        "licence": "VibeVoice model card",
-        "version": "c00898d257e6b46004e3e2866a47534085fb685a",
-        "url": "https://huggingface.co/microsoft/VibeVoice-1.5B/blob/c00898d257e6b46004e3e2866a47534085fb685a/README.md"
-      },
-      "conversation": {
-        "family": "vibevoice",
-        "file": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
-        "graphicsMemory": 7516192768,
-        "speakers": 4
-      },
-      "pageUrl": "https://huggingface.co/microsoft/VibeVoice-1.5B",
-      "sources": [
-        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
-      ],
-      "files": [
-        {
-          "path": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
-          "size": 3224706114,
-          "sha256": "e9ca80a31ffe7e4726fcad9798ba10ba1e514d89174fd48ea548d21022e0e6f8"
         }
       ]
     },

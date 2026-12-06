@@ -11,6 +11,8 @@ class ModelStore {
   graphics = $state<Graphics | null>(null);
   location = $state<LocationStatus | null>(null);
   locationError = $state<ModelError | null>(null);
+  /** Models whose licence conditions were accepted. */
+  accepted = $state<string[]>([]);
 
   /** The model My Voices uses: an installed one that speaks them, else the one to get. */
   cloning = $derived(
@@ -21,9 +23,6 @@ class ModelStore {
   /** The models that design voices and clean up recordings, for My Voices. */
   designer = $derived(this.catalog.find((model) => !!model.design));
   cleaner = $derived(this.catalog.find((model) => !!model.cleanup));
-  conversation = $derived(this.catalog.find((model) => !!model.conversation));
-  /** The listening check, which also finds each line in a conversation. */
-  listener = $derived(this.catalog.find((model) => !!model.listening));
 
   /** Every language a voice from My Voices can speak with the installed models. */
   recordedLanguages = $derived([
@@ -39,6 +38,7 @@ class ModelStore {
     await api.onLocation((status) => (this.location = status));
     this.location = await api.getLocation();
     this.catalog = await api.listModels();
+    this.accepted = await api.acceptedLicences();
     await this.#refreshPacks();
     await this.refreshSystem();
   }
@@ -109,9 +109,19 @@ class ModelStore {
   }
 
   /** Accepts a model's licence conditions, then downloads it. */
-  async acceptAndDownload(id: string, version: string) {
+  async accept(id: string, version: string) {
     await api.acceptLicence(id, version);
+    this.accepted = await api.acceptedLicences();
+  }
+
+  async acceptAndDownload(id: string, version: string) {
+    await this.accept(id, version);
     return this.download(id);
+  }
+
+  /** An installed model whose conditions still need accepting before it is used. */
+  needsAcceptance(model: ModelInfo) {
+    return !!model.conditions && !this.accepted.includes(model.id);
   }
 
   pause(id: string) {

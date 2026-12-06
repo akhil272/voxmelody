@@ -75,18 +75,6 @@ pub struct CleanupModel {
   pub file: String,
 }
 
-/// A model that speaks a whole dialogue in one pass, from one sample per speaker.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConversationModel {
-  pub family: String,
-  pub file: String,
-  /// Bytes of graphics memory it needs to run on the card.
-  pub graphics_memory: u64,
-  /// Speakers one conversation can hold.
-  pub speakers: u32,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryOptions {
@@ -196,8 +184,6 @@ pub struct PackInfo {
   pub design: Option<DesignModel>,
   #[serde(default)]
   pub cleanup: Option<CleanupModel>,
-  #[serde(default, skip_serializing_if = "Option::is_none")]
-  pub conversation: Option<ConversationModel>,
   /// Conditions to accept before downloading; none for open licences.
   #[serde(default)]
   pub conditions: Option<Conditions>,
@@ -262,14 +248,12 @@ mod tests {
       assert!(pack.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "{}", pack.id);
       assert_eq!(pack.voice.is_some(), pack.kind == PackKind::Voice);
       assert_eq!(pack.music.is_some(), pack.kind == PackKind::Music);
-      // A tool does exactly one job: listening, voice design, clean-up or conversation.
-      let jobs =
-        [pack.listening.is_some(), pack.design.is_some(), pack.cleanup.is_some(), pack.conversation.is_some()];
+      // A tool does exactly one job: listening, voice design or clean-up.
+      let jobs = [pack.listening.is_some(), pack.design.is_some(), pack.cleanup.is_some()];
       assert_eq!(jobs.iter().filter(|job| **job).count(), usize::from(pack.kind == PackKind::Tool), "{}", pack.id);
       let tool_files = [
         pack.design.as_ref().map(|design| design.file.as_str()),
         pack.cleanup.as_ref().map(|cleanup| cleanup.file.as_str()),
-        pack.conversation.as_ref().map(|conversation| conversation.file.as_str()),
       ];
       for name in tool_files.into_iter().flatten() {
         assert!(pack.files.iter().any(|file| file.path == name), "{name}");

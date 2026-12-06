@@ -67,7 +67,6 @@ export const COPY = {
       listening: "Finds sentences that may not match your script, and times each word.",
       "voice-design": "Creates new voices from a description.",
       "voice-cleanup": "Removes noise and room echo from voice recordings.",
-      conversation: "Speaks a conversation of up to four people as a whole.",
       music: "Original music and songs.",
       "ace-step-turbo-hq": "Richer detail with more memory.",
       "ace-step-sft": "Closer to your description, but slower.",
@@ -112,14 +111,31 @@ export const COPY = {
       label: "Licence conditions apply",
       title: (name: string) => `${name} licence conditions`,
       description: "This model is free to use, with conditions from its owner.",
-      points: [
-        "Businesses with over 100 million monthly users or RMB 1 billion yearly revenue need a separate licence.",
-        "Don't use the model or what it makes to improve other commercial AI models.",
-        "Keep its licence with the model, and use it lawfully.",
-      ],
+      points: {
+        indextts2: [
+          "Free for personal and business use. Companies with over 100 million monthly users or RMB 1 billion yearly revenue need a separate licence.",
+          "Don't use the model or what it makes to improve other commercial AI models.",
+          "Keep its licence with the model, and use it lawfully.",
+        ],
+        "supertonic-3": [
+          "Free for personal and business use.",
+          "Don't impersonate anyone without their consent.",
+          "Say that audio is AI-generated wherever people could take it for a real recording.",
+          "Don't use it to deceive, harass or harm people, or for medical, legal or automated decisions about them.",
+        ],
+        "pocket-tts": [
+          "Free for personal and business use. Credit Kyutai as its creator.",
+          "Don't clone or imitate anyone's voice without their consent.",
+          "Don't present what it makes as real recordings of people or events.",
+          "Don't use it for unlawful, harmful, harassing or hateful content.",
+        ],
+      } as Record<string, string[]>,
+      responsibility: "You're responsible for what you make and how you use it. VoxMelody isn't responsible for misuse.",
       read: "Read the full licence",
       accept: "I accept the licence conditions",
       download: "Download",
+      review: "Review Licence",
+      confirm: "Accept",
       cancel: "Cancel",
     },
     runsOnLabel: "Runs on",
@@ -525,7 +541,6 @@ export const COPY = {
         text: "Earlier text",
         voice: (name: string) => `Voice ${name}`,
         speed: (speed: number) => `Speed ${speed.toFixed(2)}×`,
-        lines: (first: number, last: number) => (first === last ? `Line ${first}` : `Lines ${first} to ${last}`),
       },
       menu: (number: number) => `Take ${number} options`,
       keep: "Keep",
@@ -602,8 +617,6 @@ export const COPY = {
       setUpDescription: "Choose a voice for each speaker. Their names are removed from the script.",
       chooseVoice: "Choose voice",
       error: "Speakers couldn't be changed. Try again.",
-      natural: "Natural conversation",
-      naturalHint: "Speakers react to each other for a more natural flow.",
     },
     exporter: {
       button: "Export audio",
@@ -714,10 +727,12 @@ export const COPY = {
       cloned: "Cloned",
       designed: "Designed",
       expressive: "Expressive",
+      unreviewed: "Not yet reviewed by native speakers.",
     },
     genders: { female: "Female", male: "Male" } as Record<string, string>,
     accents: { us: "US", gb: "UK", ie: "Irish", br: "Brazil" } as Record<string, string>,
     errors: {
+      licence: "Accept this voice's licence conditions on the Models page to use it.",
       reference: "Choose another voice and try again.",
       notInstalled: "Download a voice to get started.",
       noSpeech: "Add some words to your script.",
@@ -881,6 +896,8 @@ export const COPY = {
   },
   about: {
     licence: "Free and open source under GPL-3.0.",
+    responsibility:
+      "Each model keeps its own licence. You're responsible for what you make and how you use it; VoxMelody isn't responsible for misuse.",
     version: (version: string) => `Version ${version}`,
     promises: [
       { title: "Private", text: "Your scripts and recordings never leave your computer." },

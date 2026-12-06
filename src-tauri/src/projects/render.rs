@@ -24,7 +24,7 @@ const PARAGRAPH_GAP: f32 = 0.5;
 const TURN_GAP: f32 = 0.35;
 const WAVEFORM_BARS: usize = 160;
 /// Bars kept per sentence for the timeline.
-pub(super) const TAKE_BARS: usize = 48;
+const TAKE_BARS: usize = 48;
 /// Quieter than this counts as silence when a pause after a sentence is shortened.
 const SILENCE: f32 = 0.01;
 /// Takes further than this from the project's median loudness are matched to it.
@@ -61,8 +61,6 @@ pub enum Start {
   Paragraph,
   /// A paragraph by another speaker than the one before.
   Turn,
-  /// Cut from the same conversation as the sentence before, whose gap is in its audio already.
-  Flowing,
 }
 
 impl Start {
@@ -164,7 +162,6 @@ pub(super) fn gap_before(start: Start, pause: f32, after: f32) -> f32 {
     Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
     Start::Paragraph => PARAGRAPH_GAP * pause,
     Start::Turn => TURN_GAP * pause,
-    Start::Flowing => 0.0,
   };
   base + after
 }
@@ -294,7 +291,6 @@ pub fn join(mut parts: Vec<Part>, pause: f32) -> (Vec<f32>, u32, Vec<Span>) {
         Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
         Start::Paragraph => PARAGRAPH_GAP * pause,
         Start::Turn => TURN_GAP * pause,
-        Start::Flowing => 0.0,
       };
       let gap = base + after;
       if gap < 0.0 {
@@ -356,23 +352,6 @@ pub async fn render(
       let Some(index) = project.sentences.iter().position(|sentence| sentence.id == sentence_id) else { break };
       let sentence = project.sentences[index].clone();
       let settings = project.settings_of(&sentence);
-      if project.in_conversation() && sentence.own.locked.is_none() {
-        // A new reading of a line in a conversation is a new pass over its window.
-        let lines = super::conversation::lines(&project);
-        let range = super::conversation::window(&lines, index, super::conversation::speakers());
-        let progress = |value: f32| report(((done as f32 + value) / total as f32).min(1.0) * 0.95);
-        match super::conversation::render_window(app, &id, range, progress).await {
-          Ok(()) => {}
-          Err(error @ (VoiceError::Cancelled | VoiceError::NotInstalled)) => return Err(error),
-          Err(error) => {
-            log::warn!("new conversation take around sentence {sentence_id} not rendered: {error:?}");
-            failure = failure.or(Some(error));
-          }
-        }
-        changed(app, &id);
-        done += count.clamp(1, MAX_NEW_TAKES) as usize;
-        break;
-      }
       if !crate::models::manifest::find(&settings.model).is_some_and(|pack| voices::varies_each_take(pack)) {
         break;
       }
@@ -405,33 +384,6 @@ pub async fn render(
     }
     let project = load()?;
     let Some((index, key)) = project.to_render().into_iter().next() else { break };
-    let lines = project.in_conversation().then(|| super::conversation::lines(&project));
-    if let Some(lines) = lines.filter(|lines| !lines[index].locked && lines[index].speaks) {
-      // Natural conversation: the sentence is spoken with the lines around it, as one pass.
-      let range = super::conversation::window(&lines, index, super::conversation::speakers());
-      let count = range.len();
-      let progress = |value: f32| report(((done as f32 + value * count as f32) / total as f32).min(1.0) * 0.95);
-      if let Err(error) = super::conversation::render_window(app, &id, range.clone(), progress).await {
-        if matches!(error, VoiceError::Cancelled | VoiceError::NotInstalled) {
-          return Err(error);
-        }
-        log::warn!("conversation window of sentences {range:?} not rendered: {error:?}");
-        let keys = project.keys();
-        projects
-          .change(&id, |project| {
-            for index in range.clone() {
-              let sentence = project.sentences[index].id;
-              project.mark_failed(sentence, &keys[index]);
-            }
-          })
-          .map_err(|_| VoiceError::Output)?;
-        failure = failure.or(Some(error));
-      }
-      changed(app, &id);
-      done += count;
-      report((done as f32 / total as f32).min(1.0) * 0.95);
-      continue;
-    }
     if !project.takes.contains_key(&key) {
       let sentence = project.sentences[index].clone();
       let settings = project.settings_of(&sentence);
@@ -568,7 +520,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
       audible_ms += info.map_or(0, |take| take.duration_ms);
       let path = projects.take_path(&project.id, key).ok()?;
       let pause_after = sentence.own.pause_after.unwrap_or_default();
-      let start = project.start_of(index, &turns);
+      let start = Start::of(sentence.paragraph, turns.contains(&sentence.id));
       let chapter = starts.iter().filter(|first| **first <= index).count();
       (!silent).then_some((chapter, (sentence.id, path, start, pause_after)))
     })

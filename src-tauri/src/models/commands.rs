@@ -85,6 +85,16 @@ pub async fn download_pack(app: AppHandle, manager: State<'_, ModelManager>, id:
   manager.start(pack).await
 }
 
+/// Models whose licence conditions were accepted in their current version.
+#[tauri::command]
+pub fn accepted_licences(app: AppHandle) -> Vec<String> {
+  crate::models::manifest::packs()
+    .iter()
+    .filter(|pack| pack.conditions.as_ref().is_some_and(|conditions| crate::preferences::accepted(&app, &pack.id, &conditions.version)))
+    .map(|pack| pack.id.clone())
+    .collect()
+}
+
 /// Records acceptance of a model's licence conditions in the version shown.
 #[tauri::command]
 pub async fn accept_licence(app: AppHandle, id: String, version: String) -> Result<(), ModelError> {

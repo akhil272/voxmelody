@@ -108,8 +108,6 @@ export interface ModelInfo {
   design?: { family: string; file: string } | null;
   /** A model that takes noise and room echo out of a voice recording, for My Voices. */
   cleanup?: { family: string; file: string } | null;
-  /** A model that speaks a whole dialogue at once, for Natural conversation. */
-  conversation?: { family: string; file: string; graphicsMemory: number; speakers: number } | null;
   /** Conditions to accept before downloading; null for open licences. */
   conditions: Conditions | null;
 }

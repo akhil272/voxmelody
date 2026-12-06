@@ -14,6 +14,8 @@ pub enum VoiceError {
   Request,
   Engine,
   Cancelled,
+  /// The model's licence conditions have not been accepted (D059, D091).
+  Licence,
 }
 
 impl From<std::io::Error> for VoiceError {

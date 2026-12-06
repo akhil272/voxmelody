@@ -50,6 +50,11 @@ export function onPackStatus(handler: (status: PackStatus) => void) {
   return listen<PackStatus>("models://status", (event) => handler(event.payload));
 }
 
+/** Models whose licence conditions were accepted in their current version. */
+export function acceptedLicences() {
+  return invoke<string[]>("accepted_licences");
+}
+
 /** Records that the licence conditions of a model were accepted in the version shown. */
 export function acceptLicence(id: string, version: string) {
   return invoke<void>("accept_licence", { id, version });

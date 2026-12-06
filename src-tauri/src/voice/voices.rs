@@ -110,19 +110,33 @@ const SUPERTONIC: [(i32, &str); 10] = [
   (9, "Male 5"),
 ];
 
-/// ZONOS3-Mini's preset voices: speaker embedding files in the pack, the default first.
-/// Gender comes from the `_F_` or `_M_` in the file name.
-const ZONOS3: [(&str, &str, &str); 10] = [
-  ("Imogen_en-British_F_1", "Imogen", "en-gb"),
-  ("Rupert_en-British_M_1", "Rupert", "en-gb"),
-  ("Cillian_en-Irish_M_1", "Cillian", "en-gb"),
-  ("Savannah_en-American_F_1", "Savannah", "en-us"),
-  ("Wyatt_en-American_M_1", "Wyatt", "en-us"),
-  ("Jett_en-energetic_M_1", "Jett", "en-us"),
-  ("Thaddeus_en-announcervoice_M_1", "Thaddeus", "en-us"),
-  ("Willow_en-asrm_F_1", "Willow", "en-us"),
-  ("Morgana_en-witch_F_1", "Morgana", "en-us"),
-  ("Sakura_en-anime_F_1", "Sakura", "en-us"),
+/// ZONOS3-Mini's preset voices, the default first: speaker embedding file in the pack's voice
+/// folder, id, name and language. Gender comes from the `_F_` or `_M_` in the file name.
+/// Indian languages are listed in the voices the owner approved by ear (D061, D091): the Hindi voice
+/// Ananya speaks all of them except Telugu, which has its own; Arjun and Chaitanya speak their own.
+const ZONOS3: [(&str, &str, &str, &str); 22] = [
+  ("English/Imogen_en-British_F_1", "imogen", "Imogen", "en-gb"),
+  ("English/Rupert_en-British_M_1", "rupert", "Rupert", "en-gb"),
+  ("English/Cillian_en-Irish_M_1", "cillian", "Cillian", "en-gb"),
+  ("English/Savannah_en-American_F_1", "savannah", "Savannah", "en-us"),
+  ("English/Wyatt_en-American_M_1", "wyatt", "Wyatt", "en-us"),
+  ("English/Jett_en-energetic_M_1", "jett", "Jett", "en-us"),
+  ("English/Thaddeus_en-announcervoice_M_1", "thaddeus", "Thaddeus", "en-us"),
+  ("English/Willow_en-asrm_F_1", "willow", "Willow", "en-us"),
+  ("English/Morgana_en-witch_F_1", "morgana", "Morgana", "en-us"),
+  ("English/Sakura_en-anime_F_1", "sakura", "Sakura", "en-us"),
+  ("Hindi/Ananya_hi_F_1", "ananya", "Ananya", "hi"),
+  ("Hindi/Ananya_hi_F_1", "ananya-bn", "Ananya", "bn"),
+  ("Hindi/Ananya_hi_F_1", "ananya-ta", "Ananya", "ta"),
+  ("Hindi/Ananya_hi_F_1", "ananya-mr", "Ananya", "mr"),
+  ("Hindi/Ananya_hi_F_1", "ananya-gu", "Ananya", "gu"),
+  ("Hindi/Ananya_hi_F_1", "ananya-kn", "Ananya", "kn"),
+  ("Hindi/Ananya_hi_F_1", "ananya-ml", "Ananya", "ml"),
+  ("Hindi/Ananya_hi_F_1", "ananya-pa", "Ananya", "pa"),
+  ("Hindi/Ananya_hi_F_1", "ananya-ur", "Ananya", "ur"),
+  ("Hindi/Arjun_hi_M_1", "arjun", "Arjun", "hi"),
+  ("Telugu/Sravya_te_F_1", "sravya", "Sravya", "te"),
+  ("Telugu/Chaitanya_te_M_1", "chaitanya", "Chaitanya", "te"),
 ];
 
 /// Qwen3-TTS's built-in voices with their own language, the default first: id, name, language, gender.
@@ -146,8 +160,8 @@ pub fn built_in(speaker: i32) -> Option<String> {
 
 /// The speaker embedding of a ZONOS3 voice, relative to the pack folder.
 pub fn embedding(speaker: i32) -> Option<String> {
-  let (file, _, _) = ZONOS3.get(usize::try_from(speaker).ok()?)?;
-  Some(format!("gguf/voices/English/{file}.embedding.npy"))
+  let (file, _, _, _) = ZONOS3.get(usize::try_from(speaker).ok()?)?;
+  Some(format!("gguf/voices/{file}.embedding.npy"))
 }
 
 /// The voices of one model, the default first. Models for cloning have none of their own.
@@ -180,9 +194,9 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
     Some("supertonic") => every_language(&SUPERTONIC, |number| if number < 5 { FEMALE } else { MALE }),
     Some("zonos3") => (0..)
       .zip(&ZONOS3)
-      .map(|(number, (file, name, language))| {
+      .map(|(number, (file, id, name, language))| {
         let gender = if file.contains("_M_") { MALE } else { FEMALE };
-        let mut preset = voice(name.to_lowercase(), name, language, gender, number);
+        let mut preset = voice((*id).to_string(), name, language, gender, number);
         if file.contains("-Irish_") {
           preset.accent = Some("ie".into());
         }
@@ -242,7 +256,15 @@ mod tests {
       let file = embedding(voice.speaker).unwrap();
       assert!(pack.files.iter().any(|entry| entry.path == file), "{file}");
     }
-    assert!(embedding(-1).is_none() && embedding(10).is_none());
+    assert!(embedding(-1).is_none() && embedding(ZONOS3.len() as i32).is_none());
+    // Every voice has its own id, and the approved Indian languages are all there.
+    let voices = of(pack);
+    let ids: std::collections::HashSet<&str> = voices.iter().map(|voice| voice.id.as_str()).collect();
+    assert_eq!(ids.len(), voices.len());
+    for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "ur"] {
+      assert!(voices.iter().any(|voice| voice.language == language), "{language}");
+      assert!(pack.languages.iter().any(|listed| listed == language), "{language}");
+    }
   }
 
   #[test]

@@ -136,43 +136,13 @@ impl Listener {
     process
   }
 
-  /// The words heard in mono `samples` and when, for cutting a conversation into its sentences.
-  /// `work` holds the engine's input file. Fails when the listening model is not installed.
-  pub async fn time(&self, app: &AppHandle, work: &Path, samples: &[f32], rate: u32, language: &str) -> Result<Vec<HeardWord>, String> {
-    let (dir, pack) = app.state::<ModelManager>().installed(PACK, PackKind::Tool).await.ok_or("notInstalled")?;
-    let model = pack.listening.as_ref().ok_or("notInstalled")?;
-    let raw = work.join("conversation.listen");
-    let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
-    tokio::fs::write(&raw, bytes).await.map_err(|_| "output")?;
-    let request = ListenRequest {
-      op: "listen",
-      family: &model.family,
-      file: &model.file,
-      aligner: &model.aligner,
-      language: heard_as(language).unwrap_or_default(),
-      timed: timed(language),
-      models: &dir,
-      audio: &raw,
-      rate,
-      threads: 0,
-    };
-    let mut process = self.process.lock().await;
-    let result = ask(&mut process, &request).await;
-    if result.is_err() {
-      stop(&mut process).await;
-    }
-    drop(process);
-    let _ = tokio::fs::remove_file(&raw).await;
-    result.map(|(_, words)| words)
-  }
-
   fn next(&self) -> Option<String> {
     self.pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).pop_front()
   }
 }
 
 /// The language a sentence's voice speaks, where it is known.
-pub fn language(app: &AppHandle, model: &str, voice: &str) -> Option<String> {
+fn language(app: &AppHandle, model: &str, voice: &str) -> Option<String> {
   let pack = manifest::find(model)?;
   if voices::is_recorded(pack, voice) {
     return app.state::<Clones>().find(voice).ok().map(|clone| clone.voice(pack).language);
