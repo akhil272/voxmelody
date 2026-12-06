@@ -44,6 +44,8 @@ static const char * FAMILY_ZONOS3    = "zonos3";
 static const char * FAMILY_QWEN3_TTS = "qwen3_tts";
 static const char * FAMILY_INDEX_TTS2 = "index_tts2";
 static const char * FAMILY_QWEN3_ASR = "qwen3_asr";
+static const char * FAMILY_MOSSFORMER2 = "mossformer2";
+static const char * FAMILY_VOICE_ISOLATOR = "voice_isolator";
 static const char * QWEN_NEUTRAL     = "Speak in a neutral, natural tone.";
 static const int    CHANNELS         = 2;
 static const uint32_t MAX_RANDOM_SEED  = 0x7fffffff;
@@ -363,8 +365,9 @@ static std::vector<float> read_floats(const fs::path & path) {
     return samples;
 }
 
-// One sentence. ZONOS3 speaks in a preset voice's embedding; Qwen3-TTS in a built-in voice with an
-// optional instruction; IndexTTS2 in the voice of a reference recording, with an optional emotion.
+// One sentence. ZONOS3 speaks in a preset voice's embedding or the voice of a reference recording;
+// Qwen3-TTS in a built-in voice with an optional instruction; IndexTTS2 in the voice of a reference
+// recording, with an optional emotion.
 static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     const auto text = [root](const char * key) {
         const char * value = yyjson_get_str(yyjson_obj_get(root, key));
@@ -381,7 +384,7 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     const bool        qwen      = family == FAMILY_QWEN3_TTS;
     const bool        index     = family == FAMILY_INDEX_TTS2;
     if ((!zonos && !qwen && !index) || file.empty() || script.empty() || output.empty() ||
-        ((zonos || qwen) && voice.empty()) || (index && reference.empty())) {
+        (zonos && voice.empty() == reference.empty()) || (index && reference.empty())) {
         return fail("request");
     }
     if (!use_cache(models / "cache")) {
@@ -399,7 +402,8 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     if (error || !fs::exists(fs::u8path(file), error)) {
         return fail("model");
     }
-    if ((zonos && !fs::exists(fs::u8path(voice), error)) || (index && !fs::exists(fs::u8path(reference), error))) {
+    if ((!voice.empty() && zonos && !fs::exists(fs::u8path(voice), error)) ||
+        (!reference.empty() && !fs::exists(fs::u8path(reference), error))) {
         return fail("voice");
     }
     const int64_t asked   = yyjson_get_int(yyjson_obj_get(root, "threads"));
@@ -449,25 +453,35 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     const std::string number = std::to_string(yyjson_is_uint(seed) ? yyjson_get_uint(seed) : std::random_device()() & MAX_RANDOM_SEED);
     audiocpp_request_set_option(handles.request, "seed", number.c_str());
     const std::string instruct = text("instruct");
-    if (zonos) {
-        audiocpp_request_set_option(handles.request, "speaker_embedding_file", voice.c_str());
-        // Zero leaves the model's own pace.
-        const double rate = yyjson_get_num(yyjson_obj_get(root, "speakingRate"));
-        if (rate > 0) {
-            const std::string bytes = std::to_string(rate);
-            audiocpp_request_set_option(handles.request, "speaking_rate_bps", bytes.c_str());
-        }
-    } else if (qwen) {
-        audiocpp_request_set_option(handles.request, "voice_id", voice.c_str());
-        // Without an instruction the model sometimes starts with laughter, so a neutral one is the default.
-        audiocpp_request_set_option(handles.request, "instruct", instruct.empty() ? QWEN_NEUTRAL : instruct.c_str());
-    } else {
+    if (!reference.empty()) {
         const std::vector<float> samples = read_floats(fs::u8path(reference));
         const int64_t            rate    = yyjson_get_int(yyjson_obj_get(root, "referenceRate"));
         if (samples.empty() || rate <= 0) {
             return fail("voice");
         }
         audiocpp_request_set_voice_audio(handles.request, samples.data(), samples.size(), (int) rate, 1);
+    }
+    if (zonos) {
+        if (reference.empty()) {
+            audiocpp_request_set_option(handles.request, "speaker_embedding_file", voice.c_str());
+        }
+        // Zero leaves the model's own pace.
+        const double rate = yyjson_get_num(yyjson_obj_get(root, "speakingRate"));
+        if (rate > 0) {
+            const std::string bytes = std::to_string(rate);
+            audiocpp_request_set_option(handles.request, "speaking_rate_bps", bytes.c_str());
+        }
+    } else if (qwen && voice.empty()) {
+        // VoiceDesign: the description is the voice.
+        if (instruct.empty()) {
+            return fail("request");
+        }
+        audiocpp_request_set_option(handles.request, "instruct", instruct.c_str());
+    } else if (qwen) {
+        audiocpp_request_set_option(handles.request, "voice_id", voice.c_str());
+        // Without an instruction the model sometimes starts with laughter, so a neutral one is the default.
+        audiocpp_request_set_option(handles.request, "instruct", instruct.empty() ? QWEN_NEUTRAL : instruct.c_str());
+    } else {
         const std::string emotion = text("emotion");
         if (!emotion.empty()) {
             audiocpp_request_set_option(handles.request, "emotion_vector", emotion.c_str());
@@ -593,6 +607,81 @@ static int listen_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     return 0;
 }
 
+// Cleans one recording: noise and room echo out, the voice kept. The audio is raw mono float32 at
+// `rate`; the cleaned audio is written the same way, at the model's rate, which `done` reports.
+static int clean_one(yyjson_val * root, std::optional<Speaker> & loaded) {
+    const auto text = [root](const char * key) {
+        const char * value = yyjson_get_str(yyjson_obj_get(root, key));
+        return std::string(value ? value : "");
+    };
+    const std::string family = text("family");
+    const std::string file   = text("file");
+    const std::string audio  = text("audio");
+    const std::string output = text("output");
+    const fs::path    models = fs::u8path(text("models"));
+    const int64_t     rate   = yyjson_get_int(yyjson_obj_get(root, "rate"));
+    if ((family != FAMILY_MOSSFORMER2 && family != FAMILY_VOICE_ISOLATOR) || file.empty() || audio.empty() || output.empty() ||
+        rate <= 0) {
+        return fail("request");
+    }
+    std::error_code error;
+    fs::current_path(models, error);
+    if (error || !fs::exists(fs::u8path(file), error)) {
+        return fail("model");
+    }
+    const std::vector<float> samples = read_floats(fs::u8path(audio));
+    if (samples.empty()) {
+        return fail("request");
+    }
+    const int64_t     asked   = yyjson_get_int(yyjson_obj_get(root, "threads"));
+    const int         threads = asked > 0 ? (int) asked : (int) std::max(1u, std::thread::hardware_concurrency() / 2);
+    const std::string key     = family + "|" + file + "|" + std::to_string(threads);
+    if (!loaded || loaded->key != key) {
+        loaded.reset();
+        loaded.emplace();
+        loaded->key       = key;
+        Handles & handles = loaded->handles;
+        if (audiocpp_registry_create(nullptr, &handles.registry) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("engine");
+        }
+        audiocpp_model_config config = { family.c_str(), nullptr, nullptr, nullptr };
+        if (audiocpp_model_load(handles.registry, file.c_str(), &config, nullptr, &handles.model) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("model");
+        }
+        // A recording of a few seconds: the processor is quick enough and leaves the card to music.
+        audiocpp_backend_config backend = { "cpu", 0, threads };
+        handles.options                 = audiocpp_options_create();
+        if (audiocpp_session_create(handles.model, "s2s", "offline", &backend, handles.options, &handles.session) != AUDIOCPP_OK) {
+            loaded.reset();
+            return fail_runtime("engine");
+        }
+    }
+    Handles & handles = loaded->handles;
+    audiocpp_result_free(handles.result);
+    handles.result = nullptr;
+    audiocpp_request_free(handles.request);
+    handles.request = audiocpp_request_create();
+    audiocpp_request_set_audio(handles.request, samples.data(), samples.size(), (int) rate, 1);
+    if (audiocpp_session_run(handles.session, handles.request, &handles.result) != AUDIOCPP_OK) {
+        loaded.reset();
+        return fail_runtime("engine");
+    }
+    const float * cleaned     = nullptr;
+    size_t        frames      = 0;
+    int           sample_rate = 0;
+    int           channels    = 0;
+    if (audiocpp_result_audio(handles.result, &cleaned, &frames, &sample_rate, &channels) != AUDIOCPP_OK || !frames || channels < 1) {
+        return fail("noSpeech");
+    }
+    if (!write_audio(fs::u8path(output), cleaned, frames, channels)) {
+        return fail("output");
+    }
+    emit("{\"event\":\"done\",\"rate\":" + std::to_string(sample_rate) + "}");
+    return 0;
+}
+
 // Speaks one request after another, keeping the model loaded, until the app closes the input.
 static int serve_speech(std::string line) {
     // Creating a registry loads the backends, so the first request can find the graphics card.
@@ -611,6 +700,8 @@ static int serve_speech(std::string line) {
         const char * op   = yyjson_is_obj(root) ? yyjson_get_str(yyjson_obj_get(root, "op")) : nullptr;
         if (op && std::strcmp(op, "listen") == 0) {
             code = listen_one(root, loaded);
+        } else if (op && std::strcmp(op, "clean") == 0) {
+            code = clean_one(root, loaded);
         } else {
             code = yyjson_is_obj(root) ? speak_one(root, loaded) : fail("request");
         }
@@ -637,8 +728,8 @@ int main() {
     yyjson_val * root = yyjson_doc_get_root(doc);
     const char * op   = yyjson_is_obj(root) ? yyjson_get_str(yyjson_obj_get(root, "op")) : nullptr;
     int          code = 0;
-    if (op && (std::strcmp(op, "speak") == 0 || std::strcmp(op, "listen") == 0)) {
-        // Speech and listening read further requests from the input and end when the app closes it.
+    if (op && (std::strcmp(op, "speak") == 0 || std::strcmp(op, "listen") == 0 || std::strcmp(op, "clean") == 0)) {
+        // Speech, listening and clean-up read further requests from the input and end when the app closes it.
         code = serve_speech(line);
     } else {
         exit_with_app();

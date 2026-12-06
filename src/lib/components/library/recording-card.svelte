@@ -86,7 +86,7 @@
     </div>
     {#if project?.renderOutOfDate}<Badge tone="warning">{copy.outOfDate}</Badge>{/if}
     {#if model}<span title={copy.madeWith(model)}><Badge>{model}</Badge></span>{/if}
-    {#if recording.cloned}<Badge>{copy.cloned}</Badge>{/if}
+    {#if recording.cloned}<Badge>{copy.cloned}</Badge>{:else if recording.designed}<Badge>{copy.designed}</Badge>{/if}
     {#if !recording.available}
       <Badge tone="warning">{copy.missing}</Badge>
       <Button variant="outline" onclick={() => library.relink(id)}>{copy.relink}</Button>

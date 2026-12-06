@@ -42,6 +42,9 @@ struct Entry {
   created_ms: u64,
   #[serde(default)]
   cloned: bool,
+  /// Contains a voice designed from a description.
+  #[serde(default)]
+  designed: bool,
   /// The model that made it; absent for mixes and for recordings from before 1.1.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   model: Option<String>,
@@ -68,6 +71,8 @@ pub struct Recording {
   pub created_ms: u64,
   /// True when it contains a cloned voice.
   pub cloned: bool,
+  /// True when it contains a voice designed from a description.
+  pub designed: bool,
   /// False when the file was moved or deleted outside the app.
   pub available: bool,
   /// The model that made it, when known.
@@ -85,6 +90,7 @@ pub struct NewRecording<'a> {
   pub duration_ms: u64,
   pub peaks: Vec<f32>,
   pub cloned: bool,
+  pub designed: bool,
   pub model: Option<String>,
   pub project: Option<String>,
 }
@@ -175,6 +181,7 @@ impl Library {
       peaks: new.peaks,
       created_ms: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64),
       cloned: new.cloned,
+      designed: new.designed,
       model: new.model,
       project: new.project,
     };
@@ -198,9 +205,12 @@ impl Library {
     self.open_where(id, |entry| entry.kind == kind)
   }
 
-  pub fn is_cloned(&self, id: u64) -> Result<bool, LibraryError> {
+  /// Whether a recording contains a cloned voice and a designed one.
+  pub fn voice_marks(&self, id: u64) -> Result<(bool, bool), LibraryError> {
     let _lock = self.lock()?;
-    Ok(find(&self.load()?, id)?.cloned)
+    let index = self.load()?;
+    let entry = find(&index, id)?;
+    Ok((entry.cloned, entry.designed))
   }
 
   fn open_where(&self, id: u64, accepts: impl Fn(&Entry) -> bool) -> Result<(PathBuf, String), LibraryError> {
@@ -237,6 +247,7 @@ impl Library {
     entry.duration_ms = new.duration_ms;
     entry.peaks = new.peaks;
     entry.cloned = new.cloned;
+    entry.designed = new.designed;
     entry.model = new.model;
     entry.project = new.project;
     entry.created_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64);
@@ -299,6 +310,7 @@ impl Library {
       peaks: entry.peaks.clone(),
       created_ms: entry.created_ms,
       cloned: entry.cloned,
+      designed: entry.designed,
       available: self.is_available(entry),
       model: entry.model.clone(),
       project: entry.project.clone(),

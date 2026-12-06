@@ -9,6 +9,11 @@ class CloneStore {
   loaded = $state(false);
   playing = $state<{ id: string; url: string } | null>(null);
   sample = $state<(Sample & { url: string }) | null>(null);
+  /** The cleaned copy of the sample, once made; the original stays until the voice is saved. */
+  cleaned = $state<(Sample & { url: string }) | null>(null);
+  /** Save the cleaned copy rather than the original. */
+  useCleaned = $state(false);
+  cleaning = $state(false);
   recording = $state(false);
   /** Seconds recorded so far. */
   elapsed = $state(0);
@@ -49,13 +54,35 @@ class CloneStore {
     this.recording = false;
     if (this.sample) URL.revokeObjectURL(this.sample.url);
     this.sample = null;
+    this.#dropCleaned();
     if (isTauri()) await api.discardSample();
+  }
+
+  /** Makes a cleaned copy to compare with the original, and chooses it. */
+  clean() {
+    this.cleaning = true;
+    return this.#run(async () => {
+      try {
+        const cleaned = await api.cleanSample();
+        this.#dropCleaned();
+        this.cleaned = { ...cleaned, url: await api.loadSample(true) };
+        this.useCleaned = true;
+      } finally {
+        this.cleaning = false;
+      }
+    });
+  }
+
+  #dropCleaned() {
+    if (this.cleaned) URL.revokeObjectURL(this.cleaned.url);
+    this.cleaned = null;
+    this.useCleaned = false;
   }
 
   /** Resolves to true when the voice was saved. */
   create(name: string, consent: CloneConsent) {
     return this.#run(async () => {
-      await api.createClone(name, consent);
+      await api.createClone(name, consent, this.useCleaned && !!this.cleaned);
       await this.discard();
       await this.#reload();
     });
@@ -88,6 +115,11 @@ class CloneStore {
     });
   }
 
+  /** After a voice is saved elsewhere, such as a designed one. */
+  async reload() {
+    await this.#reload();
+  }
+
   async #reload() {
     this.voices = await api.listClones();
     await voice.refresh();
@@ -99,6 +131,7 @@ class CloneStore {
   }
 
   async #check(audio: Blob) {
+    this.#dropCleaned();
     const sample = await api.checkSample(await decodeSample(audio));
     this.sample = { ...sample, url: await api.loadSample() };
   }

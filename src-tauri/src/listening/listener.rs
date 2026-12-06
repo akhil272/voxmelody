@@ -144,7 +144,7 @@ impl Listener {
 /// The language a sentence's voice speaks, where it is known.
 fn language(app: &AppHandle, model: &str, voice: &str) -> Option<String> {
   let pack = manifest::find(model)?;
-  if voices::can_clone(pack) {
+  if voices::is_recorded(pack, voice) {
     return app.state::<Clones>().find(voice).ok().map(|clone| clone.voice(pack).language);
   }
   voices::find(pack, voice).map(|voice| voice.language)

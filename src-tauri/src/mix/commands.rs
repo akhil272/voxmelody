@@ -33,6 +33,7 @@ impl MixRequest {
 struct Mixed {
   title: String,
   cloned: bool,
+  designed: bool,
   duration_ms: u64,
   peaks: Vec<f32>,
 }
@@ -43,8 +44,9 @@ fn create(library: &Library, request: &MixRequest, output: &Path) -> Result<Mixe
   let samples = render::render(wav::read(&voice)?, wav::read(&music)?, &request.settings).ok_or(MixError::Audio)?;
   wav::write(output, &samples, render::RATE)?;
   let frames = (samples.len() / CHANNELS) as u64;
-  let cloned = library.is_cloned(request.voice)?;
-  Ok(Mixed { title, cloned, duration_ms: frames * 1000 / u64::from(render::RATE), peaks: wav::peaks(&samples, PEAKS) })
+  let (cloned, designed) = library.voice_marks(request.voice)?;
+  let duration_ms = frames * 1000 / u64::from(render::RATE);
+  Ok(Mixed { title, cloned, designed, duration_ms, peaks: wav::peaks(&samples, PEAKS) })
 }
 
 /// Refuses a request before it is queued.
@@ -73,6 +75,7 @@ pub async fn render(app: &AppHandle, request: MixRequest) -> Result<Take, MixErr
         duration_ms: mix.duration_ms,
         peaks: mix.peaks,
         cloned: mix.cloned,
+        designed: mix.designed,
         model: None,
         project: None,
       };

@@ -5,6 +5,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { goto } from "$app/navigation";
   import AudioPlayer from "#lib/components/shared/audio-player.svelte";
+  import { Badge } from "#lib/components/ui/badge/index.js";
   import TitleEditor from "#lib/components/shared/title-editor.svelte";
   import { AlertDialog } from "#lib/components/ui/alert-dialog/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
@@ -13,7 +14,7 @@
   import type { ClonedVoice } from "#lib/clones/types.js";
   import { COPY, MAX_VOICE_NAME_LENGTH, ROUTES } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import { formatDate } from "#lib/utils.js";
+  import { formatDate, languageNames } from "#lib/utils.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
   let { clone }: { clone: ClonedVoice } = $props();
@@ -25,6 +26,14 @@
   const id = $derived(clone.id);
   const url = $derived(clones.playing?.id === id ? clones.playing.url : null);
   const usable = $derived(!!models.cloning && models.isInstalled(models.cloning.id));
+  const languages = $derived(languageNames(models.recordedLanguages));
+  const designed = $derived(clone.origin === "designed");
+  /** Whose voice a cloned voice is and when it was made; a designed one has its badge and the date. */
+  const details = $derived(
+    clone.consent && !designed
+      ? copy.details(copy.owners[clone.consent], formatDate(clone.createdMs))
+      : formatDate(clone.createdMs),
+  );
 
   async function use() {
     if (voice.useClone(id)) await goto(ROUTES.voice);
@@ -53,11 +62,20 @@
           }}
         />
       {:else}
-        <h2 class="truncate font-semibold" title={clone.name}>{clone.name}</h2>
+        <h2 class="flex min-w-0 items-center gap-2 font-semibold">
+          <span class="truncate" title={clone.name}>{clone.name}</span>
+          {#if designed}<Badge>{copy.designed}</Badge>{/if}
+        </h2>
       {/if}
       <p class="truncate text-sm text-muted-foreground tabular-nums">
-        {copy.details(copy.owners[clone.consent], formatDate(clone.createdMs))}
+        {details}
       </p>
+      {#if clone.description}
+        <p class="truncate text-sm text-muted-foreground" title={clone.description}>{clone.description}</p>
+      {/if}
+      {#if languages.length > 0}
+        <p class="truncate text-sm text-muted-foreground" title={copy.speaks(languages)}>{copy.speaks(languages)}</p>
+      {/if}
     </div>
     {#if usable}<Button variant="outline" onclick={use}>{copy.use}</Button>{/if}
     <div class="flex shrink-0">

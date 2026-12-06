@@ -11,7 +11,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(AUDIOCPP_BUILD_C_API ON CACHE BOOL "" FORCE)
 # Only the families the catalog offers; add one here when a model joins it.
 set(AUDIOCPP_MODEL_SET "custom" CACHE STRING "" FORCE)
-set(AUDIOCPP_MODELS "magenta_realtime_2;heartmula;zonos3;qwen3_tts;index_tts2;qwen3_asr;qwen3_forced_aligner" CACHE STRING "" FORCE)
+set(AUDIOCPP_MODELS "magenta_realtime_2;heartmula;zonos3;qwen3_tts;index_tts2;qwen3_asr;qwen3_forced_aligner;voice_isolator" CACHE STRING "" FORCE)
 # Model specs are compiled in, so the engine needs no data folder.
 set(AUDIOCPP_DEPLOYMENT_BUILD ON CACHE BOOL "" FORCE)
 # Only backends that need no extra install; the CUDA build alone is hundreds of megabytes.

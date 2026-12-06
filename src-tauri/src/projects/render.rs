@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::store::{CurrentRender, Project, Projects, Settings, Span, TakeInfo, now_ms, run_key};
 use crate::audio::limiter::CEILING;
+use crate::clones::store::Origin;
 use crate::audio::{CHANNELS, from_db, loudness, peak, resample, wav};
 use crate::jobs::queue::Queue;
 use crate::jobs::speeds::{self, Speeds};
@@ -553,10 +554,23 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
     }
   };
   let (duration_ms, peaks, spans) = tauri::async_runtime::spawn_blocking(work).await.map_err(|_| VoiceError::Engine)??;
-  let cloned = project.sentences.iter().any(|sentence| {
-    let model = project.settings_of(sentence).model;
-    crate::models::manifest::find(&model).is_some_and(|pack| voices::can_clone(pack))
-  });
+  // Where each sentence's voice came from, for the Library's Cloned and Designed marks.
+  let clones = app.state::<crate::clones::store::Clones>();
+  let origins: Vec<Origin> = project
+    .sentences
+    .iter()
+    .filter_map(|sentence| {
+      let Settings { model, voice, .. } = project.settings_of(sentence);
+      let pack = crate::models::manifest::find(&model)?;
+      if !voices::is_recorded(pack, &voice) {
+        return None;
+      }
+      // A voice deleted since still came from a recording or a description; count it as cloned.
+      Some(clones.find(&voice).map_or(Origin::Cloned, |clone| clone.origin))
+    })
+    .collect();
+  let cloned = origins.contains(&Origin::Cloned);
+  let designed = origins.contains(&Origin::Designed);
   let finished = library::Finished {
     kind: Kind::Voice,
     title: &project.title,
@@ -564,6 +578,7 @@ async fn publish(app: &AppHandle, project: &Project) -> Result<Take, VoiceError>
     duration_ms,
     peaks,
     cloned,
+    designed,
     model: Some(project.voice.model.clone()),
     project: Some(project.id.clone()),
   };

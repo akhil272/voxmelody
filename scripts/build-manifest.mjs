@@ -201,7 +201,8 @@ const PACKS = [
     precision: "8-bit",
     languages: ["en-us"],
     // Two runs differ by 203 cents and up to 0.25 s in length.
-    voice: { family: "pocket", file: "", variesEachTake: true },
+    // Speaks the voices made in My Voices (D034).
+    voice: { family: "pocket", file: "", variesEachTake: true, recordedLanguages: ["en-us"] },
     repo: "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
     commit: "4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3",
     recommendedMemory: 4 * GIB,
@@ -232,7 +233,13 @@ const PACKS = [
     precision: "4-bit",
     // Indian languages are listed once a native listener has checked each (D061).
     languages: ["en-gb", "en-us"],
-    voice: { family: "zonos3", file: "gguf/backbone-ptq.gguf" },
+    // Speaks the voices made in My Voices too, in the languages the Phase 21 spike checked; Hindi
+    // waits for a native listener.
+    voice: {
+      family: "zonos3",
+      file: "gguf/backbone-ptq.gguf",
+      recordedLanguages: ["en-gb", "en-us", "es", "fr", "de"],
+    },
     repo: "Zyphra/ZONOS3-Mini",
     commit: "2921b8821772b0bd10a04456863d21abf9d2f283",
     recommendedMemory: 4 * GIB,
@@ -301,6 +308,7 @@ const PACKS = [
       variesEachTake: true,
       graphicsMemory: 5.5 * GIB,
       speed: false,
+      recordedLanguages: ["en-us", "zh"],
       // Warm and Soft sounded like Calm in the spike, so they are not offered.
       delivery: { choices: ["natural", "excited", "calm", "serious"], intensity: true, instruction: false },
     },
@@ -330,6 +338,50 @@ const PACKS = [
       file: "Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf",
       aligner: "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
     },
+  },
+  {
+    // Design a voice (Phase 21): Qwen3-TTS VoiceDesign speaks a line in a voice described in words.
+    // In the spike it followed four descriptions, read every line right, and took about 7 s a line
+    // on the test PC's graphics card.
+    id: "voice-design",
+    kind: "tool",
+    name: "Voice design",
+    author: "Qwen",
+    released: "2026-01-21",
+    ...APACHE,
+    runsOn: "either",
+    page: "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    parameters: "1.7B",
+    precision: "8-bit",
+    languages: ["en-us", "zh", "ja", "ko", "de", "fr", "ru", "pt", "es", "it"],
+    repo: "audio-cpp/audio.cpp-gguf",
+    commit: "260c7cdefe0c7508190235869deae079782dd5e4",
+    recommendedMemory: 8 * GIB,
+    files: ["Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf"],
+    design: {
+      family: "qwen3_tts",
+      file: "Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf",
+      graphicsMemory: 3.5 * GIB,
+    },
+  },
+  {
+    // Clean up (Phase 21): Inworld Voice Isolator takes noise and room echo out of a recording made
+    // for My Voices. It beat MossFormer2 SE in the spike and runs on the processor.
+    id: "voice-cleanup",
+    kind: "tool",
+    name: "Voice clean-up",
+    author: "Inworld",
+    released: "2026-11-14",
+    ...APACHE,
+    page: "inworld/voice-isolator",
+    parameters: "64M",
+    precision: "32-bit",
+    languages: [],
+    repo: "Etherll/voice-isolator-GGUF",
+    commit: "76a44d3262a3f248f02d34142857af0cec9c91ce",
+    recommendedMemory: 2 * GIB,
+    files: ["voice-isolator-offline-f32.gguf"],
+    cleanup: { family: "voice_isolator", file: "voice-isolator-offline-f32.gguf" },
   },
   aceStep({
     id: "music",

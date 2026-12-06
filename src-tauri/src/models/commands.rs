@@ -121,8 +121,9 @@ pub async fn remove_pack(
   // Removing one model never interrupts the other studio.
   let _suspended = match pack.kind {
     PackKind::Music => (None, Some(music.suspend().await), None),
-    PackKind::Voice => (Some(voice.suspend().await), None, None),
-    PackKind::Tool => (None, None, Some(listener.suspend().await)),
+    PackKind::Tool if pack.listening.is_some() => (None, None, Some(listener.suspend().await)),
+    // Voice design and clean-up run in the voice engine's audio process.
+    PackKind::Voice | PackKind::Tool => (Some(voice.suspend().await), None, None),
   };
   manager.remove(pack).await?;
   samples.forget_model(&pack.id);

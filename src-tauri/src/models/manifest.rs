@@ -46,6 +46,9 @@ pub struct VoiceModel {
   /// How a sentence can be said, for expressive voices.
   #[serde(default)]
   pub delivery: Option<DeliveryOptions>,
+  /// The languages a voice from My Voices speaks with this model; empty when it speaks none.
+  #[serde(default, rename = "recordedLanguages")]
+  pub recorded_languages: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -53,6 +56,25 @@ fn yes() -> bool {
 }
 
 /// The delivery choices an expressive model can tell apart, measured before they are offered.
+/// A model that makes a voice from a written description, for My Voices.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignModel {
+  pub family: String,
+  pub file: String,
+  /// Graphics memory it uses on the card; zero keeps it on the processor.
+  #[serde(default)]
+  pub graphics_memory: u64,
+}
+
+/// A model that takes noise and room echo out of a voice recording, for My Voices.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupModel {
+  pub family: String,
+  pub file: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryOptions {
@@ -158,6 +180,10 @@ pub struct PackInfo {
   pub music: Option<MusicModel>,
   #[serde(default)]
   pub listening: Option<ListeningModel>,
+  #[serde(default)]
+  pub design: Option<DesignModel>,
+  #[serde(default)]
+  pub cleanup: Option<CleanupModel>,
   /// Conditions to accept before downloading; none for open licences.
   #[serde(default)]
   pub conditions: Option<Conditions>,
@@ -222,7 +248,16 @@ mod tests {
       assert!(pack.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "{}", pack.id);
       assert_eq!(pack.voice.is_some(), pack.kind == PackKind::Voice);
       assert_eq!(pack.music.is_some(), pack.kind == PackKind::Music);
-      assert_eq!(pack.listening.is_some(), pack.kind == PackKind::Tool);
+      // A tool does exactly one job: listening, voice design or clean-up.
+      let jobs = [pack.listening.is_some(), pack.design.is_some(), pack.cleanup.is_some()];
+      assert_eq!(jobs.iter().filter(|job| **job).count(), usize::from(pack.kind == PackKind::Tool), "{}", pack.id);
+      let tool_files = [
+        pack.design.as_ref().map(|design| design.file.as_str()),
+        pack.cleanup.as_ref().map(|cleanup| cleanup.file.as_str()),
+      ];
+      for name in tool_files.into_iter().flatten() {
+        assert!(pack.files.iter().any(|file| file.path == name), "{name}");
+      }
       assert!(!pack.author.is_empty() && !pack.licence.is_empty() && pack.released.len() == 10);
       assert!(pack.page_url.starts_with("https://"));
       let voice_file = pack.voice.iter().map(|voice| voice.file.as_str()).filter(|name| !name.is_empty());

@@ -15,6 +15,15 @@ pub struct Voice {
   /// A region code such as "us" or "ie", where the voice has one.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub accent: Option<String>,
+  /// Every language a voice made in My Voices speaks with this model; empty for presets.
+  #[serde(skip_serializing_if = "Vec::is_empty")]
+  pub languages: Vec<String>,
+  /// Made in My Voices from a recording.
+  #[serde(skip_serializing_if = "std::ops::Not::not")]
+  pub cloned: bool,
+  /// Of those, made from a description rather than a person's recording.
+  #[serde(skip_serializing_if = "std::ops::Not::not")]
+  pub designed: bool,
   #[serde(skip)]
   pub speaker: i32,
 }
@@ -26,10 +35,6 @@ const MALE: &str = "male";
 pub fn region(language: &str) -> Option<String> {
   language.split_once('-').map(|(_, region)| region.to_string())
 }
-
-/// Families that speak in the voice of a recording: Pocket TTS makes My Voices, and IndexTTS2
-/// speaks in them too.
-const CLONING: [&str; 2] = ["pocket", "index_tts2"];
 
 struct Speaker {
   id: &'static str,
@@ -154,6 +159,9 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
     language: language.into(),
     gender: Some(gender),
     accent: region(language),
+    languages: Vec::new(),
+    cloned: false,
+    designed: false,
     speaker,
   };
   let every_language = |speakers: &[(i32, &'static str)], gender: fn(i32) -> &'static str| {
@@ -189,8 +197,14 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
   }
 }
 
-pub fn can_clone(model: &PackInfo) -> bool {
-  model.voice.as_ref().is_some_and(|voice| CLONING.contains(&voice.family.as_str()))
+/// Speaks in the voices made in My Voices, from their recordings.
+pub fn speaks_recordings(model: &PackInfo) -> bool {
+  model.voice.as_ref().is_some_and(|voice| !voice.recorded_languages.is_empty())
+}
+
+/// A voice id that is not one of the model's presets is a voice from My Voices.
+pub fn is_recorded(model: &PackInfo, id: &str) -> bool {
+  speaks_recordings(model) && find(model, id).is_none()
 }
 
 /// Reads a sentence differently each time, so another take is worth asking for.
@@ -210,7 +224,7 @@ mod tests {
 
   #[test]
   fn every_voice_model_has_voices_for_its_languages() {
-    for pack in manifest::packs().iter().filter(|pack| pack.voice.is_some() && !can_clone(pack)) {
+    for pack in manifest::packs().iter().filter(|pack| pack.voice.is_some() && !of(pack).is_empty()) {
       let voices = of(pack);
       let ids: HashSet<_> = voices.iter().map(|voice| &voice.id).collect();
       assert_eq!(ids.len(), voices.len(), "{}", pack.id);

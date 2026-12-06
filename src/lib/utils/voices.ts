@@ -27,15 +27,20 @@ export function languageLabel(language: string) {
 
 /** Each language once, by name. */
 export function toLanguageOptions(voices: Voice[]) {
-  return [...new Set(voices.map(({ language }) => language))]
+  return [...new Set(voices.flatMap(({ language, languages }) => languages ?? [language]))]
     .map((language) => ({ value: language, label: languageLabel(language) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** Each language once by name, without its region: "English", not "English (UK)". */
+export function languageNames(languages: string[]) {
+  return [...new Set(languages.map((language) => languageLabel(language).replace(/ \(.*\)$/, "")))];
+}
+
 /** A few names, or a count when there are many. */
 export function summariseLanguages(languages: string[]) {
-  const names = new Set(languages.map((language) => languageLabel(language).replace(/ \(.*\)$/, "")));
-  return names.size === 0 ? "" : names.size === 1 ? [...names][0] : String(names.size);
+  const names = languageNames(languages);
+  return names.length === 0 ? "" : names.length === 1 ? names[0] : String(names.length);
 }
 
 /** The sentence a voice reads as its sample. */
@@ -54,7 +59,7 @@ export function describeVoice({ voice, cloned }: VoiceChoice, language = false) 
   const gender = voice.gender && genders[voice.gender];
   const accent = voice.accent && accents[voice.accent];
   const parts = cloned
-    ? [languageLabel(voice.language), picker.cloned]
+    ? [languageLabel(voice.language), voice.designed ? picker.designed : picker.cloned]
     : language
       ? [languageLabel(voice.language), gender]
       : [gender, accent ?? (voice.accent ? undefined : languageLabel(voice.language))];
@@ -84,14 +89,19 @@ function matches(choice: VoiceChoice, { search, favourites, isFavourite }: Voice
   return found && (!favourites || isFavourite(choice.key));
 }
 
+/** A voice speaks a language: a preset its own, a voice from My Voices each its model can. */
+export function speaksLanguage(voice: Voice, language: string) {
+  return language === ALL_LANGUAGES || (voice.languages ?? [voice.language]).includes(language);
+}
+
 /**
  * The picker's sections: cloned voices, then recent ones, then the rest, each once.
- * Cloned voices ignore the language filter, since people look for them by name.
+ * A cloned voice is listed under each language it speaks.
  * A search that finds nothing in the chosen language finds it in the others.
  */
 export function voiceSections(choices: VoiceChoice[], recent: string[], filter: VoiceFilter): VoiceSection[] {
   const shown = choices.filter((choice) => matches(choice, filter));
-  const mine = shown.filter(({ cloned }) => cloned);
+  const mine = shown.filter(({ cloned, voice }) => cloned && speaksLanguage(voice, filter.language));
   const builtIn = shown.filter(({ cloned }) => !cloned);
   const inLanguage = builtIn.filter(({ voice }) => filter.language === ALL_LANGUAGES || voice.language === filter.language);
   const query = filter.search.trim().toLowerCase();

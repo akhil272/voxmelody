@@ -12,6 +12,8 @@ export interface Recording {
   createdMs: number;
   /** True when it contains a cloned voice. */
   cloned: boolean;
+  /** True when it contains a voice designed from a description. */
+  designed?: boolean;
   available: boolean;
   /** The model that made it; absent for mixes and older recordings. */
   model?: string;

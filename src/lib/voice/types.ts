@@ -18,6 +18,11 @@ export interface Voice {
   gender?: "female" | "male";
   /** A region code such as "us" or "ie". */
   accent?: string;
+  /** Made in My Voices; speaks every language listed. */
+  cloned?: boolean;
+  /** Of those, made from a description. */
+  designed?: boolean;
+  languages?: string[];
 }
 
 /** A voice as the picker shows it, with the model that speaks it. */

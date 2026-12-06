@@ -17,10 +17,9 @@
   const copy = COPY.voice.picker;
   const LIST_ID = "voice-picker-list";
 
-  const builtIn = $derived(voice.choices.filter(({ cloned }) => !cloned));
   const languages = $derived([
     { value: ALL_LANGUAGES, label: copy.allLanguages },
-    ...toLanguageOptions(builtIn.map(({ voice }) => voice)),
+    ...toLanguageOptions(voice.choices.map(({ voice }) => voice)),
   ]);
   // Opens on the chosen voice's language: a voice belongs to a language.
   const start = voice.current && !voice.current.cloned ? voice.current.voice.language : ALL_LANGUAGES;

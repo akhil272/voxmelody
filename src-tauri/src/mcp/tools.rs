@@ -135,7 +135,9 @@ async fn render(app: &AppHandle, submission: Submission, request: Value) -> Resu
 async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
   let models = app.state::<ModelManager>();
   let mut packs = Vec::new();
-  for pack in manifest::packs().iter().filter(|pack| pack.kind == kind && !voices::can_clone(pack)) {
+  // Speech models need voices of their own: voices from My Voices are never offered here (D037).
+  let usable = |pack: &&Pack| pack.kind == kind && (kind != PackKind::Voice || !voices::of(pack).is_empty());
+  for pack in manifest::packs().iter().filter(usable) {
     if models.status(pack).await.state == PackState::Installed {
       packs.push(pack);
     }
@@ -165,7 +167,7 @@ async fn list_voices(app: &AppHandle, given: &Value) -> Vec<voices::Voice> {
 
 async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
   let model = match given["model"].as_str().map(manifest::find) {
-    Some(model) => model.filter(|model| !voices::can_clone(model)).ok_or_else(|| explain("request"))?,
+    Some(model) => model.filter(|model| !voices::of(model).is_empty()).ok_or_else(|| explain("request"))?,
     None => preferred(app, PackKind::Voice, |_| true).await?,
   };
   let voice = voices::of(model).first().map(|voice| voice.id.clone()).unwrap_or_default();
@@ -173,6 +175,10 @@ async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
     "text": "", "model": model.id, "voice": voice, "speed": 1, "preview": false, "pause": 1, "threads": 0, "steps": 0
   });
   let request = arguments::<SpeechRequest>(SPEECH, defaults, given)?;
+  // Only the model's own voices: a voice from My Voices is refused like any unknown voice.
+  if voices::find(model, request["voice"].as_str().unwrap_or_default()).is_none() {
+    return Err(explain("request"));
+  }
   saved(app, render(app, Submission::Speech, request).await?)
 }
 

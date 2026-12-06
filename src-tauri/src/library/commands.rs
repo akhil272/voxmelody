@@ -11,6 +11,7 @@ use crate::takes::Take;
 const CHANGED_EVENT: &str = "library://changed";
 /// Stays in the file, so anyone can tell how it was made.
 const CLONED_COMMENT: &str = "AI-generated speech in a cloned voice, made with VoxMelody";
+const DESIGNED_COMMENT: &str = "AI-generated speech in a designed voice, made with VoxMelody";
 const FOLDER_NAME: &str = "VoxMelody";
 
 /// Recordings are ordinary files in the Music folder, so they outlive the app.
@@ -46,21 +47,32 @@ pub struct Finished<'a> {
   pub peaks: Vec<f32>,
   /// True when it contains a cloned voice.
   pub cloned: bool,
+  /// True when it contains a voice designed from a description.
+  pub designed: bool,
   /// The model that made it; none for a mix.
   pub model: Option<String>,
   /// The project whose Current render it is.
   pub project: Option<String>,
 }
 
+/// Says inside the file that the speech is AI-generated, when it is in a voice from My Voices.
+fn mark(source: &std::path::Path, cloned: bool, designed: bool) -> Result<(), LibraryError> {
+  if cloned {
+    wav::add_comment(source, CLONED_COMMENT)?;
+  } else if designed {
+    wav::add_comment(source, DESIGNED_COMMENT)?;
+  }
+  Ok(())
+}
+
 /// Keeps a finished take for good.
 pub async fn keep(app: &AppHandle, finished: Finished<'_>) -> Result<Take, LibraryError> {
-  let Finished { kind, source, duration_ms, peaks, cloned, model, project, .. } = finished;
+  let Finished { kind, source, duration_ms, peaks, cloned, designed, model, project, .. } = finished;
   let title = finished.title.to_string();
   let recording = run(&app.state::<Library>(), move |library| {
-    if cloned {
-      wav::add_comment(&source, CLONED_COMMENT)?;
-    }
-    library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model, project })
+    mark(&source, cloned, designed)?;
+    let new = NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, designed, model, project };
+    library.add(new)
   })
   .await?;
   let _ = app.emit(CHANGED_EVENT, ());
@@ -70,18 +82,24 @@ pub async fn keep(app: &AppHandle, finished: Finished<'_>) -> Result<Take, Libra
 /// Puts a project's Current render in the library: in place of `current` when it is still there.
 pub async fn keep_current(app: &AppHandle, current: Option<u64>, finished: Finished<'_>) -> Result<Take, LibraryError> {
   let Some(id) = current else { return keep(app, finished).await };
-  let Finished { kind, source, duration_ms, peaks, cloned, model, project, .. } = finished;
+  let Finished { kind, source, duration_ms, peaks, cloned, designed, model, project, .. } = finished;
   let title = finished.title.to_string();
   let replaced = run(&app.state::<Library>(), move |library| {
-    if cloned {
-      wav::add_comment(&source, CLONED_COMMENT)?;
-    }
-    let new = NewRecording { kind, title: &title, source: &source, duration_ms, peaks: peaks.clone(), cloned, model: model.clone(), project: project.clone() };
-    match library.replace(id, new) {
+    mark(&source, cloned, designed)?;
+    let new = |peaks, model, project| NewRecording {
+      kind,
+      title: &title,
+      source: &source,
+      duration_ms,
+      peaks,
+      cloned,
+      designed,
+      model,
+      project,
+    };
+    match library.replace(id, new(peaks.clone(), model.clone(), project.clone())) {
       // The card was deleted on its own; the render becomes a new one.
-      Err(LibraryError::Missing) => {
-        library.add(NewRecording { kind, title: &title, source: &source, duration_ms, peaks, cloned, model, project })
-      }
+      Err(LibraryError::Missing) => library.add(new(peaks, model, project)),
       result => result,
     }
   })
