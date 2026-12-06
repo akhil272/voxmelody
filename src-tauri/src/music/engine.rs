@@ -237,7 +237,7 @@ impl MusicEngine {
   }
 
   async fn start(&self, program: &Path, command: &Command<'_>, priority: Priority) -> Result<Process, MusicError> {
-    let mut child = engine::command(program, priority).spawn()?;
+    let mut child = engine::spawn(&mut engine::command(program, priority))?;
     let mut stdin = child.stdin.take().ok_or(MusicError::Engine)?;
     let stdout = child.stdout.take().ok_or(MusicError::Engine)?;
     let mut line = serde_json::to_vec(command).map_err(|_| MusicError::Request)?;

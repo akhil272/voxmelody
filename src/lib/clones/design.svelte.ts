@@ -17,22 +17,32 @@ class DesignStore {
   error = $state<CloneError | null>(null);
   /** The description the versions were made from, which is saved with the voice. */
   #description = "";
+  /** Counts runs, so versions made after the form was left or restarted are dropped. */
+  #run = 0;
 
   /** Makes every version again; the first can be heard while the others are made. */
   async create(description: string, line: string) {
     this.reset();
+    const run = ++this.#run;
     this.#description = description;
     try {
       for (let index = 0; index < DESIGN_VERSIONS; index++) {
         this.making = index + 1;
         const version = await api.designVoice(index, description, line);
-        this.versions = [...this.versions, { ...version, url: await api.loadDesign(index) }];
+        const url = await api.loadDesign(index);
+        if (run !== this.#run) {
+          URL.revokeObjectURL(url);
+          // Left while making: its files go too, unless a newer run is writing them.
+          if (this.making === 0 && isTauri()) await api.discardDesign();
+          return;
+        }
+        this.versions = [...this.versions, { ...version, url }];
         this.chosen ??= index;
       }
     } catch (error) {
-      this.error = toCloneError(error);
+      if (run === this.#run) this.error = toCloneError(error);
     } finally {
-      this.making = 0;
+      if (run === this.#run) this.making = 0;
     }
   }
 
@@ -60,7 +70,10 @@ class DesignStore {
     this.error = null;
   }
 
+  /** Drops every version, including one still being made. */
   async discard() {
+    this.#run++;
+    this.making = 0;
     this.reset();
     if (isTauri()) await api.discardDesign();
   }

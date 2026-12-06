@@ -8,9 +8,13 @@
   const copy = COPY.player;
   let audio = $state<HTMLAudioElement | null>(null);
 
+  // Leaving the studio removes the player, which stops it without a pause event.
   $effect(() => {
     music.attach(audio);
-    return () => music.attach(null);
+    return () => {
+      music.attach(null);
+      music.playing = false;
+    };
   });
 
   const take = $derived(music.take);

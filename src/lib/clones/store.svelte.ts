@@ -48,8 +48,13 @@ class CloneStore {
     });
   }
 
+  /** Counts discards, so a clean-up that ends after its recording was dropped is ignored. */
+  #sampleRun = 0;
+
   /** Drops the recording and any that is still being made. */
   async discard() {
+    this.#sampleRun++;
+    this.cleaning = false;
     this.#recorder.cancel();
     this.recording = false;
     if (this.sample) URL.revokeObjectURL(this.sample.url);
@@ -61,14 +66,23 @@ class CloneStore {
   /** Makes a cleaned copy to compare with the original, and chooses it. */
   clean() {
     this.cleaning = true;
+    const run = this.#sampleRun;
     return this.#run(async () => {
       try {
         const cleaned = await api.cleanSample();
+        const url = await api.loadSample(true);
+        if (run !== this.#sampleRun) {
+          URL.revokeObjectURL(url);
+          return;
+        }
         this.#dropCleaned();
-        this.cleaned = { ...cleaned, url: await api.loadSample(true) };
+        this.cleaned = { ...cleaned, url };
         this.useCleaned = true;
+      } catch (error) {
+        // A recording dropped while it was cleaned has nothing to report.
+        if (run === this.#sampleRun) throw error;
       } finally {
-        this.cleaning = false;
+        if (run === this.#sampleRun) this.cleaning = false;
       }
     });
   }

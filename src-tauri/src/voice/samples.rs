@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde::Deserialize;
 use tauri::ipc::Response;
@@ -8,6 +9,8 @@ use super::error::VoiceError;
 use crate::models::manifest;
 
 const TEMPORARY: &str = "part";
+/// Space the samples may take, about 550 of them; the oldest go first and render again when played.
+const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 /// A voice sample: the same sentence in the same voice at the same speed is rendered once.
 #[derive(Debug, Clone, Deserialize)]
@@ -19,9 +22,11 @@ pub struct SampleKey {
   pub text: String,
 }
 
-/// Rendered voice samples in the app data folder, kept until their model or voice is removed.
+/// Rendered voice samples in the app data folder, kept until their model or voice is removed
+/// or they no longer fit in `MAX_BYTES`.
 pub struct Samples {
   dir: PathBuf,
+  limit: u64,
 }
 
 /// Model and voice ids become folder names, so only plain ids are accepted.
@@ -37,8 +42,12 @@ fn fingerprint(text: &str) -> u64 {
 
 impl Samples {
   pub fn new(dir: PathBuf) -> std::io::Result<Self> {
+    Self::with_limit(dir, MAX_BYTES)
+  }
+
+  fn with_limit(dir: PathBuf, limit: u64) -> std::io::Result<Self> {
     std::fs::create_dir_all(&dir)?;
-    Ok(Self { dir })
+    Ok(Self { dir, limit })
   }
 
   /// Where a sample lives; None for a key that could leave the folder.
@@ -64,7 +73,32 @@ impl Samples {
     }
     let temporary = path.with_extension(TEMPORARY);
     std::fs::copy(source, &temporary)?;
-    std::fs::rename(&temporary, &path)
+    std::fs::rename(&temporary, &path)?;
+    self.trim(&path);
+    Ok(())
+  }
+
+  /// Removes the oldest samples while they take more than the limit, never the one just kept.
+  fn trim(&self, kept: &Path) {
+    let mut files = Vec::new();
+    list_files(&self.dir, &mut files);
+    let mut total: u64 = files.iter().map(|(_, bytes, _)| bytes).sum();
+    if total <= self.limit {
+      return;
+    }
+    files.sort_by_key(|(_, _, modified)| *modified);
+    for (path, bytes, _) in files {
+      if total <= self.limit {
+        break;
+      }
+      if path != kept && std::fs::remove_file(&path).is_ok() {
+        total -= bytes;
+        // An emptied voice folder goes too; one still holding samples stays.
+        if let Some(parent) = path.parent() {
+          let _ = std::fs::remove_dir(parent);
+        }
+      }
+    }
   }
 
   /// Drops every sample of a model, when it is removed.
@@ -82,6 +116,19 @@ impl Samples {
     let Ok(models) = std::fs::read_dir(&self.dir) else { return };
     for model in models.flatten() {
       let _ = std::fs::remove_dir_all(model.path().join(voice));
+    }
+  }
+}
+
+/// Every file under `dir`, with its size and when it was written.
+fn list_files(dir: &Path, files: &mut Vec<(PathBuf, u64, SystemTime)>) {
+  let Ok(entries) = std::fs::read_dir(dir) else { return };
+  for entry in entries.flatten() {
+    let Ok(meta) = entry.metadata() else { continue };
+    if meta.is_dir() {
+      list_files(&entry.path(), files);
+    } else {
+      files.push((entry.path(), meta.len(), meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)));
     }
   }
 }
@@ -121,6 +168,23 @@ mod tests {
     assert!(samples.find(&key("bm_george", 1.0, "Hello.")).is_some());
     samples.forget_model("voice");
     assert!(samples.find(&key("bm_george", 1.0, "Hello.")).is_none());
+  }
+
+  #[test]
+  fn drops_the_oldest_samples_beyond_the_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let samples = Samples::with_limit(dir.path().join("samples"), 2).unwrap();
+    let source = dir.path().join("take.wav");
+    std::fs::write(&source, "x").unwrap();
+    let (first, second, third) = (key("a", 1.0, "Hello."), key("b", 1.0, "Hello."), key("c", 1.0, "Hello."));
+    samples.store(&first, &source).unwrap();
+    samples.store(&second, &source).unwrap();
+    let old = SystemTime::now() - std::time::Duration::from_secs(60);
+    std::fs::File::options().write(true).open(samples.find(&first).unwrap()).unwrap().set_modified(old).unwrap();
+    samples.store(&third, &source).unwrap();
+    assert!(samples.find(&first).is_none());
+    assert!(!dir.path().join("samples/voice/a").exists());
+    assert!(samples.find(&second).is_some() && samples.find(&third).is_some());
   }
 
   #[test]

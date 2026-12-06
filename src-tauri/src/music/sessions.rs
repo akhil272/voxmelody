@@ -127,8 +127,9 @@ impl MusicSessions {
   }
 
   /// The chosen session, or the current one, or the latest; a first session is made when there is none.
+  /// The file is written only when the current session changes or a first one is made.
   pub fn open(&self, id: Option<&str>) -> Result<Session, MusicError> {
-    self.edit(|index| {
+    self.edit_if(|index| {
       let wanted = id.map(String::from).or_else(|| index.current.clone());
       let found = wanted.and_then(|id| index.sessions.iter().find(|session| session.id == id).cloned());
       let latest = || index.sessions.iter().max_by_key(|session| session.updated_ms).cloned();
@@ -137,11 +138,13 @@ impl MusicSessions {
         None => {
           let session = new_session(index, Value::Null, "");
           index.sessions.push(session.clone());
-          session
+          index.current = Some(session.id.clone());
+          return Ok((session, true));
         }
       };
+      let changed = index.current.as_deref() != Some(session.id.as_str());
       index.current = Some(session.id.clone());
-      Ok(session)
+      Ok((session, changed))
     })
   }
 
@@ -259,10 +262,17 @@ impl MusicSessions {
   }
 
   fn edit<T>(&self, change: impl FnOnce(&mut Index) -> Result<T, MusicError>) -> Result<T, MusicError> {
+    self.edit_if(|index| change(index).map(|result| (result, true)))
+  }
+
+  /// Saves only when `change` says it changed something.
+  fn edit_if<T>(&self, change: impl FnOnce(&mut Index) -> Result<(T, bool), MusicError>) -> Result<T, MusicError> {
     let _guard = self.lock.lock().map_err(|_| MusicError::Storage)?;
     let mut index = self.load()?;
-    let result = change(&mut index)?;
-    self.save(&index)?;
+    let (result, changed) = change(&mut index)?;
+    if changed {
+      self.save(&index)?;
+    }
     Ok(result)
   }
 
@@ -359,6 +369,11 @@ mod tests {
     assert_eq!(sessions.open(Some(&first.id)).unwrap().id, first.id);
     assert_eq!(sessions.list().unwrap().0, Some(first.id.clone()));
     assert_eq!(sessions.list().unwrap().1.len(), 2);
+    // Opening the current session again writes nothing: a save would leave a backup.
+    fs::remove_file(sessions.dir.join(BACKUP)).unwrap();
+    sessions.open(Some(&first.id)).unwrap();
+    sessions.open(None).unwrap();
+    assert!(!sessions.dir.join(BACKUP).exists());
   }
 
   #[test]

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use crate::load::Priority;
 
@@ -58,4 +58,56 @@ pub fn command(program: &Path, priority: Priority) -> Command {
       },
   );
   command
+}
+
+/// Starts an engine made by `command`. Engines also stop when the app closes their input; on
+/// Windows they join a job that ends with the app, so a model never stays in memory or on the
+/// graphics card after the app is gone, even when it was stopped from outside.
+pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
+  let child = command.spawn()?;
+  #[cfg(windows)]
+  if let Some(process) = child.raw_handle() {
+    job::assign(process);
+  }
+  Ok(child)
+}
+
+#[cfg(windows)]
+mod job {
+  use std::ffi::c_void;
+  use std::sync::OnceLock;
+
+  use windows::Win32::Foundation::{CloseHandle, HANDLE};
+  use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, SetInformationJobObject,
+  };
+  use windows::core::PCWSTR;
+
+  /// The job's handle, held for the life of the app; the system closes it at exit, ending every engine.
+  static JOB: OnceLock<Option<usize>> = OnceLock::new();
+
+  fn create() -> Option<usize> {
+    // SAFETY: plain Win32 calls on a handle this function owns; the limits outlive the call.
+    unsafe {
+      let job = CreateJobObjectW(None, PCWSTR::null()).ok()?;
+      let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+      limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+      let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).ok()?;
+      let limits = (&raw const limits).cast::<c_void>();
+      if SetInformationJobObject(job, JobObjectExtendedLimitInformation, limits, size).is_err() {
+        let _ = CloseHandle(job);
+        return None;
+      }
+      Some(job.0 as usize)
+    }
+  }
+
+  pub fn assign(process: std::os::windows::io::RawHandle) {
+    let Some(job) = *JOB.get_or_init(create) else { return };
+    // SAFETY: both handles are open: the job for the life of the app, the process while its child is held.
+    if let Err(error) = unsafe { AssignProcessToJobObject(HANDLE(job as *mut c_void), HANDLE(process)) } {
+      log::warn!("engine not tied to the app: {error}");
+    }
+  }
 }

@@ -365,7 +365,7 @@ impl VoiceEngine {
     if !running {
       stop_audio(slot).await;
       // `kill_on_drop` stops the engine when the job is cancelled.
-      let mut child = crate::engine::command(&self.audio, priority).kill_on_drop(true).spawn()?;
+      let mut child = crate::engine::spawn(&mut crate::engine::command(&self.audio, priority))?;
       let stdin = child.stdin.take().ok_or(VoiceError::Engine)?;
       let stdout = child.stdout.take().ok_or(VoiceError::Engine)?;
       slot.audio = Some(AudioProcess { child, stdin, stdout: BufReader::new(stdout).lines(), priority });
@@ -391,7 +391,7 @@ impl VoiceEngine {
   }
 
   fn spawn(&self, dir: &Path, priority: Priority) -> Result<Process, VoiceError> {
-    let mut child = crate::engine::command(&self.program, priority).current_dir(dir).spawn()?;
+    let mut child = crate::engine::spawn(crate::engine::command(&self.program, priority).current_dir(dir))?;
     let stdin = child.stdin.take().ok_or(VoiceError::Engine)?;
     let stdout = child.stdout.take().ok_or(VoiceError::Engine)?;
     Ok(Process { child, stdin, stdout: BufReader::new(stdout).lines(), dir: dir.into(), priority })
