@@ -7,6 +7,7 @@ import type {
   SpeakerChange,
   OwnChange,
   Project,
+  ProjectMode,
   ProjectSummary,
   ProjectVoice,
   Rule,
@@ -22,9 +23,9 @@ export function openProject(id: string | null) {
   return invoke<Project | null>("open_project", { id });
 }
 
-/** Saves the script and voice; null when an unsaved project is still empty. */
-export function saveProject(id: string | null, script: string, voice: ProjectVoice) {
-  return invoke<Project | null>("save_project", { request: { id, script, voice } });
+/** Saves the script and voice, and the mode when it is given; null when an unsaved project is still empty. */
+export function saveProject(id: string | null, script: string, voice: ProjectVoice, mode?: ProjectMode) {
+  return invoke<Project | null>("save_project", { request: { id, script, voice, mode } });
 }
 
 export function newProject(previous: string | null) {

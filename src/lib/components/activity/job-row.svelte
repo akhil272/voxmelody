@@ -5,6 +5,8 @@
   import { Progress } from "#lib/components/ui/progress/index.js";
   import { COPY, ROUTES } from "#lib/constants.js";
   import { jobs } from "#lib/jobs/store.svelte.js";
+  import { library } from "#lib/library/store.svelte.js";
+  import { voice } from "#lib/voice/store.svelte.js";
   import type { Job } from "#lib/jobs/types.js";
   import { formatTime, toPercent } from "#lib/utils.js";
 
@@ -35,9 +37,13 @@
     return copy.states[job.state];
   });
 
+  /** A project's render opens the project; anything else opens the Library. */
   async function open() {
     onopen();
-    await goto(ROUTES.library);
+    const project = library.recordings.find(({ id }) => id === job.result?.id)?.project;
+    if (!project) return goto(ROUTES.library);
+    await voice.openProject(project);
+    await goto(ROUTES.voice);
   }
 </script>
 

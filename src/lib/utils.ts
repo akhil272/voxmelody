@@ -9,7 +9,7 @@ export { toModelError } from "./utils/model-error.js";
 export { toCloneError } from "./utils/clone-error.js";
 export { Recorder } from "./utils/recorder.js";
 export { decodeSample } from "./utils/sample.js";
-export { toAudioUrl } from "./utils/audio.js";
+export { releaseAudioUrl, toAudioUrl, toFileUrl } from "./utils/audio.js";
 export { toLibraryError } from "./utils/library-error.js";
 export { toMixError } from "./utils/mix-error.js";
 export { filterRecordings, findRecording, recordingModel, toRecordingOptions } from "./utils/recordings.js";
@@ -27,7 +27,7 @@ export {
   summariseLanguages,
   toLanguageOptions,
   voiceKey,
-  voiceSections,
+  sameNamed, voiceSections,
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
 export { formatClock, formatDate, formatMonth, formatTime } from "./utils/time.js";
@@ -37,29 +37,6 @@ export type { ImportedScript } from "./utils/markdown.js";
 export { countWords, formatSpokenLength, projectSeconds, speakingSeconds } from "./utils/script.js";
 export { describeChange, formatAgo, formatTakeLength, readTakeClip, sameMoment, takeLabel } from "./utils/takes.js";
 export {
-  countsField,
-  editorTheme,
-  playingField,
-  rangesField,
-  sentenceGutter,
-  setCounts,
-  deliveriesField,
-  setDeliveries,
-  flagsField,
-  setFlags,
-  setSpoken,
-  spokenField,
-  setSpeakers,
-  setWords,
-  speakerGutter,
-  speakersField,
-  wordMarks,
-  setPlaying,
-  setRanges,
-  setStates,
-  statesField,
-} from "./utils/editor.js";
-export {
   countOwnVoices,
   locateSentences,
   sentenceAt,
@@ -67,27 +44,43 @@ export {
   sentencesBetween,
   spanAt,
   worstState,
+  commonOf,
+  sentenceNumber,
 } from "./utils/sentences.js";
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { detectDialogue } from "./utils/dialogue.js";
-export { chosenDelivery, deliveryLabel, sentenceDeliveries, sharedDelivery } from "./utils/delivery.js";
-export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours, speakerTags } from "./utils/speakers.js";
-export type { SpeakerTag } from "./utils/speakers.js";
+export { chosenDelivery, deliveryLabel, sharedDelivery } from "./utils/delivery.js";
+export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
 export { audiobookIssues, fixAudiobook } from "./utils/audiobook.js";
-export { chapterAt, chapterRows, foundChapters, type ChapterRow, type FoundChapter } from "./utils/chapters.js";
+export { chapterHeadings, foundChapters, type FoundChapter } from "./utils/chapters.js";
 export {
   flaggedSentences,
   flaggedWord,
   LONG_RENDER_SENTENCES,
   offersListening,
-  sentenceFlags,
   wordAt,
   wordAtOffset,
 } from "./utils/listening.js";
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
-export { isActiveJob, isDoneJob, jobsProgress, mergeJob, moveBefore } from "./utils/jobs.js";
+export { isActiveJob, isDoneJob, jobsProgress, mergeJob, moveBefore, trimJobs } from "./utils/jobs.js";
 export { fitPeaks, waveBand, waveformHeights, wavePath } from "./utils/wave.js";
 export type { WithElementRef, WithoutChild, WithoutChildren, WithoutChildrenOrChild } from "./utils/types.js";
+export {
+  blockSentences,
+  chapterBlocks,
+  insertParagraph,
+  lastParagraph,
+  markPieces,
+  paragraphStart,
+  newChapterTitle,
+  patternMarks,
+  removeText,
+  replaceText,
+  scriptBlocks,
+} from "./utils/blocks.js";
+export type { Block, ChapterBlocks, Mark, Piece } from "./utils/blocks.js";
+export { autosize, textOffsetAt } from "./utils/autosize.js";
+export { artSeed, drawVoiceArt, easeToward } from "./utils/voice-art.js";

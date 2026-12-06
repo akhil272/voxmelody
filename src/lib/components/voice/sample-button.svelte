@@ -5,10 +5,20 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { COPY } from "#lib/constants.js";
   import { voice } from "#lib/voice/store.svelte.js";
+  import type { LucideIcon } from "@lucide/svelte";
+  import { cn } from "#lib/utils.js";
   import type { VoiceChoice } from "#lib/voice/types.js";
 
-  /** `tabindex` -1 keeps it out of the tab order inside the picker, where Space plays. */
-  let { choice, tabindex }: { choice: VoiceChoice; tabindex?: number } = $props();
+  interface Props {
+    choice: VoiceChoice;
+    /** -1 keeps it out of the tab order inside the picker, where Space plays. */
+    tabindex?: number;
+    /** The icon before the sample plays, such as headphones on the voice cover. */
+    icon?: LucideIcon;
+    class?: string;
+  }
+
+  let { choice, tabindex, icon: Idle = PlayIcon, class: className }: Props = $props();
 
   const copy = COPY.voice.picker;
   const sample = $derived(voice.sample?.key === choice.key ? voice.sample : null);
@@ -20,7 +30,7 @@
 <Button
   variant="ghost"
   size="icon"
-  class="shrink-0 rounded-full text-primary hover:bg-accent"
+  class={cn("shrink-0 rounded-full text-primary hover:bg-accent", className)}
   aria-label={label}
   title={label}
   {tabindex}
@@ -33,7 +43,9 @@
     <SquareIcon class="fill-current" />
   {:else if sample}
     <LoaderIcon class="animate-spin" />
-  {:else}
+  {:else if Idle === PlayIcon}
     <PlayIcon class="fill-current" />
+  {:else}
+    <Idle />
   {/if}
 </Button>

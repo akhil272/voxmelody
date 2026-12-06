@@ -22,7 +22,8 @@
   const byId = $derived(new Map(sentences.map((sentence) => [sentence.id, sentence])));
   // Takes from before waveforms were kept show a flat bar.
   const loudest = $derived(Math.max(0.01, ...sentences.flatMap(({ peaks }) => peaks)));
-  const flat = [0.3];
+  /** A quiet line of bars for audio without a waveform, as wide as its sentence. */
+  const flat = (px: number) => Array.from({ length: Math.max(1, Math.floor(px / 3)) }, () => 0.25);
   const percent = (ms: number) => (durationMs > 0 ? (ms / durationMs) * 100 : 0);
   let width = $state(0);
 
@@ -41,7 +42,7 @@
 
 <!-- Clicking moves the playhead and never opens a menu. -->
 <div
-  class="relative h-12 min-w-0 flex-1 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+  class="relative h-12 min-w-0 flex-1 cursor-pointer overflow-hidden rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
   role="slider"
   tabindex="0"
   aria-label={COPY.player.seek}
@@ -55,7 +56,9 @@
 >
   {#each spans as span (span.id)}
     {@const sentence = byId.get(span.id)}
-    {@const peaks = sentence?.peaks.length ? fitPeaks(sentence.peaks, (percent(span.endMs - span.startMs) / 100) * width) : flat}
+    {@const peaks = sentence?.peaks.length
+      ? fitPeaks(sentence.peaks, (percent(span.endMs - span.startMs) / 100) * width)
+      : flat((percent(span.endMs - span.startMs) / 100) * width)}
     <div
       class={cn(
         "absolute inset-y-0 flex items-center gap-px overflow-hidden rounded-sm",
@@ -69,7 +72,7 @@
       {#each peaks as peak, index (index)}
         {@const at = span.startMs + ((index + 0.5) / peaks.length) * (span.endMs - span.startMs)}
         <span
-          class={cn("min-h-0.5 flex-1 rounded-full", at <= positionMs ? "bg-primary" : "bg-border")}
+          class={cn("min-h-0.5 flex-1 rounded-full", at <= positionMs ? "bg-primary" : "bg-muted-foreground/30")}
           style:height="{Math.min(sentence?.peaks.length ? peak / loudest : peak, 1) * 100}%"
         ></span>
       {/each}

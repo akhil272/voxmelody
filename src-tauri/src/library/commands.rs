@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
@@ -110,9 +109,13 @@ pub async fn list_recordings(library: State<'_, Library>) -> Result<Vec<Recordin
   run(&library, |library| library.list()).await
 }
 
+/// Where a recording's audio is, so the page streams it from disk instead of holding it in memory.
+/// Only this file is opened to the page.
 #[tauri::command]
-pub async fn read_recording(library: State<'_, Library>, id: u64) -> Result<Response, LibraryError> {
-  run(&library, move |library| Ok(Response::new(std::fs::read(library.open(id)?.0)?))).await
+pub async fn recording_source(app: AppHandle, library: State<'_, Library>, id: u64) -> Result<PathBuf, LibraryError> {
+  let (path, _) = run(&library, move |library| library.open(id)).await?;
+  app.asset_protocol_scope().allow_file(&path).map_err(|_| LibraryError::Storage)?;
+  Ok(path)
 }
 
 #[tauri::command]

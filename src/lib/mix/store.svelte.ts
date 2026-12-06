@@ -3,7 +3,7 @@ import { jobs } from "#lib/jobs/store.svelte.js";
 import { exportRecording, loadRecording } from "#lib/library/api.js";
 import type { Recording } from "#lib/library/types.js";
 import type { Clip } from "#lib/takes/types.js";
-import { toMixError } from "#lib/utils.js";
+import { releaseAudioUrl, toMixError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { MixError } from "./types.js";
 
@@ -34,7 +34,7 @@ class MixStore {
       if (job.state === "failed") this.error = toMixError(job.error);
       if (!job.result) return;
       const clip = { ...job.result, title: voice.title, url: await loadRecording(job.result.id) };
-      if (this.clip) URL.revokeObjectURL(this.clip.url);
+      if (this.clip) releaseAudioUrl(this.clip.url);
       this.clip = clip;
       this.exported = false;
     } catch (error) {
@@ -47,7 +47,7 @@ class MixStore {
   /** Drops a clip that was deleted from the library. */
   forget(id: number) {
     if (this.clip?.id !== id) return;
-    URL.revokeObjectURL(this.clip.url);
+    releaseAudioUrl(this.clip.url);
     this.clip = null;
   }
 

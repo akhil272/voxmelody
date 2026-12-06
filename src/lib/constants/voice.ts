@@ -16,8 +16,15 @@ export const INTERACTIVE_SENTENCES = 5;
 export const SELECTION_CONTEXT_MS = 500;
 /** Plays or pauses from inside the editor without typing a space; safe with input methods. */
 export const PLAY_SHORTCUT = "Mod-Enter";
-/** Speeds the selection toolbar offers. */
+/** Speeds the sentence bar offers; Advanced offers the finer steps. */
 export const SPEED_OPTIONS = [0.9, 1, 1.1];
+export const FINE_SPEED_OPTIONS = [0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2];
+/** Window width from which the chapter list opens beside the script; narrower windows keep the script wide. */
+export const WIDE_LAYOUT = 1200;
+/** The editor's document before a new script is first saved as a project. */
+export const NEW_DOCUMENT = "new";
+/** Ways to start a new project; each opens the same editor ready for that kind of script. */
+export const PROJECT_STARTS = ["quick", "dialogue", "book"] as const;
 /** Seconds added after a sentence; null returns to the project's pause. */
 export const PAUSE_AFTER_OPTIONS = [
   { label: "shorter", value: -0.25 },
@@ -26,6 +33,8 @@ export const PAUSE_AFTER_OPTIONS = [
 ] as const;
 /** Try 3 makes this many takes to compare. */
 export const MAX_NEW_TAKES = 3;
+/** The most sentences one new take can cover, as the app allows. */
+export const MAX_TAKE_SENTENCES = 50;
 /** How many projects Recent lists. */
 export const RECENT_PROJECTS = 10;
 export const DEFAULT_SPEED = 1;
@@ -57,6 +66,7 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   id: "Indonesian",
   it: "Italian",
   ja: "Japanese",
+  zh: "Chinese",
   ko: "Korean",
   lt: "Lithuanian",
   lv: "Latvian",

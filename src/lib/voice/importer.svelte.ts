@@ -1,6 +1,6 @@
-import { DOCUMENT_TYPES, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
+import { DOCUMENT_TYPES, IMPORT_TYPES, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
 import * as projects from "#lib/projects/api.js";
-import { countCharacters, foundChapters, importScript, type FoundChapter, type ImportedScript } from "#lib/utils.js";
+import { chapterHeadings, countCharacters, foundChapters, importScript, type FoundChapter, type ImportedScript } from "#lib/utils.js";
 import { voice } from "./store.svelte.js";
 
 type ImportError = "unsupported" | "tooLong" | "unreadable" | "noText" | "tooLarge";
@@ -14,6 +14,18 @@ class Importer {
   reading = $state(false);
   /** Kept apart from `pending`, which the dialog clears as it closes. */
   #waiting: ImportedScript | null = null;
+
+  /** Opens the file picker; every Import button and the Audiobook start share it. */
+  pick() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = IMPORT_TYPES;
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (file) void this.read(file);
+    });
+    input.click();
+  }
 
   /** Reads a file; an empty script takes plain text at once, otherwise it waits for a choice. */
   async read(file: File) {
@@ -44,6 +56,8 @@ class Importer {
       this.error = "unsupported";
       return;
     }
+    // Empty headings, such as a book's title above its first chapter, are not chapters.
+    imported = { ...imported, headings: chapterHeadings(imported.script, imported.headings) };
     const chapters = foundChapters(imported.script, imported.headings);
     // A book's chapters are always shown before it is brought in.
     if (!voice.script.trim() && chapters.length === 0) return this.#apply(imported, false);
@@ -68,6 +82,7 @@ class Importer {
       this.error = "tooLong";
       return;
     }
+    voice.remember();
     voice.script = next;
     await voice.save();
     // Headings are kept as chapter markers for export.

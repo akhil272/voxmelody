@@ -33,7 +33,7 @@
   });
 </script>
 
-<Card class="max-h-full w-80 shrink-0 gap-4 self-start">
+<Card class="max-h-full w-72 shrink-0 gap-4 self-start">
   {#if sentence}
     <div class="flex items-start justify-between gap-2">
       <h2 class="pt-1.5 text-sm font-semibold">{copy.title(index + 1, takes.list.length)}</h2>

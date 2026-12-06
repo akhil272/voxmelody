@@ -1,4 +1,5 @@
 import { SELECTION_CONTEXT_MS } from "#lib/constants.js";
+import { releaseAudioUrl } from "#lib/utils.js";
 
 /** A stretch of the Current render to play, in milliseconds. */
 interface Range {
@@ -40,7 +41,7 @@ class Playback {
     const keep = this.positionMs;
     const wasPlaying = this.playing;
     this.#stopAll();
-    if (this.url) URL.revokeObjectURL(this.url);
+    if (this.url) releaseAudioUrl(this.url);
     this.url = url;
     this.durationMs = durationMs;
     this.#audio = url ? new Audio(url) : null;
@@ -146,9 +147,14 @@ class Playback {
     this.#stopSingle();
   }
 
+  /** Stops everything playing, as when Voice Studio closes. */
+  stop() {
+    this.#stopAll();
+  }
+
   unload() {
     this.#stopAll();
-    if (this.url) URL.revokeObjectURL(this.url);
+    if (this.url) releaseAudioUrl(this.url);
     this.url = null;
     this.durationMs = 0;
     this.positionMs = 0;

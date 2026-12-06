@@ -8,13 +8,6 @@ export function deliveryLabel(delivery: Delivery): string {
   return delivery.instruction ? instruction : (choices[delivery.choice] ?? delivery.choice);
 }
 
-/** Each sentence with its own delivery, as its label, for the gutter. */
-export function sentenceDeliveries(sentences: Sentence[]): Record<number, string> {
-  return Object.fromEntries(
-    sentences.flatMap(({ id, own, delivery }) => (own.delivery && delivery ? [[id, deliveryLabel(own.delivery)]] : [])),
-  );
-}
-
 /**
  * What every one of these sentences' voices can do: the choices they share, and a strength or
  * an instruction only when all have it. Null when any voice has no delivery.

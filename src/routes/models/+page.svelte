@@ -6,6 +6,7 @@
   import PageSection from "#lib/components/shared/page-section.svelte";
   import ModelOverview from "#lib/components/models/model-overview.svelte";
   import PageHeader from "#lib/components/shared/page-header.svelte";
+  import { Segmented } from "#lib/components/ui/segmented/index.js";
   import { COPY } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
@@ -15,9 +16,19 @@
 </script>
 
 <div class="mx-auto flex max-w-4xl flex-col gap-6 p-8">
-  <PageHeader title={COPY.nav.models} />
+  <!-- The recommended models by default; the full catalog, search and this computer's details when asked for. -->
+  <PageHeader title={COPY.nav.models}>
+    {#snippet actions()}
+      <Segmented
+        label={COPY.models.view}
+        value={preferences.advanced ? "all" : "recommended"}
+        options={[...COPY.models.views]}
+        onchange={(view: string) => preferences.setAdvanced(view === "all")}
+      />
+    {/snippet}
+  </PageHeader>
   {#if preferences.advanced}
-    <PageSection title={COPY.system.title}>
+    <PageSection title={COPY.system.title} collapsible>
       <SystemCard />
       <LoadCard />
     </PageSection>

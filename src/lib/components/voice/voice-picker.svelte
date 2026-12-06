@@ -7,7 +7,7 @@
   import { Segmented } from "#lib/components/ui/segmented/index.js";
   import { ALL_LANGUAGES, COPY, ROUTES, VOICE_FILTERS } from "#lib/constants.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
-  import { toLanguageOptions, voiceSections } from "#lib/utils.js";
+  import { sameNamed, toLanguageOptions, voiceSections } from "#lib/utils.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import type { VoiceChoice } from "#lib/voice/types.js";
 
@@ -40,6 +40,7 @@
     }),
   );
   const flat = $derived(sections.flatMap(({ choices }) => choices));
+  const twins = $derived(sameNamed(voice.choices));
   const rowId = (index: number) => `${LIST_ID}-${index}`;
 
   // The chosen voice starts active, so arrows move from it.
@@ -146,6 +147,7 @@
             {choice}
             active={index === active}
             chosen={choice.key === voice.current?.key}
+            showModel={preferences.advanced || twins.has(choice.key)}
             onchoose={() => choose(choice)}
             onhover={() => (active = index)}
           />
