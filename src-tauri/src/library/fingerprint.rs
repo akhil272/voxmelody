@@ -16,6 +16,11 @@ pub struct Fingerprint {
 }
 
 impl Fingerprint {
+  /// The file's size when it was added.
+  pub fn bytes(&self) -> u64 {
+    self.bytes
+  }
+
   /// Hashes the start and the middle of the file.
   pub fn of(path: &Path) -> std::io::Result<Self> {
     let mut file = File::open(path)?;

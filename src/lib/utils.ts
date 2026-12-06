@@ -16,6 +16,23 @@ export { filterRecordings, findRecording, recordingModel, toRecordingOptions } f
 export { toMusicError } from "./utils/music-error.js";
 export { countCharacters, toFileName } from "./utils/text.js";
 export { addSection, hasLyrics } from "./utils/lyrics.js";
+export { drawSleeve, sleeveDesign } from "./utils/music-art.js";
+export type { SleeveDesign } from "./utils/music-art.js";
+export {
+  defaultDraft,
+  describeTake,
+  insertText,
+  keyLabel,
+  lengthOptions,
+  musicControls,
+  musicGuide,
+  parseTempo,
+  randomSeed,
+  recipeToDraft,
+  takeName,
+  takesBytes,
+  toDraft,
+} from "./utils/music.js";
 export {
   byRecordedLanguages,
   describeMusic,

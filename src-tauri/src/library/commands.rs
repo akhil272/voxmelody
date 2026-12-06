@@ -157,13 +157,32 @@ pub async fn delete_recording(app: AppHandle, library: State<'_, Library>, id: u
   delete(&app, &library, vec![id]).await
 }
 
-/// Deleting a project's card deletes the project and its takes too.
+/// Deleting a project's card deletes the project and its takes too; a music take leaves its session.
 async fn delete(app: &AppHandle, library: &Library, ids: Vec<u64>) -> Result<(), LibraryError> {
   let listed = ids.clone();
   let projects = run(library, move |library| library.projects_of(&listed)).await?;
+  let deleted = ids.clone();
   let result = run(library, move |library| library.delete_many(&ids)).await;
   crate::projects::commands::delete_with(app, &projects);
+  if let Err(error) = app.state::<crate::music::sessions::MusicSessions>().forget(&deleted) {
+    log::warn!("music sessions kept deleted takes: {error:?}");
+  }
   result
+}
+
+/// Deletes recordings a music session let go of, and tells the Library.
+pub async fn discard(app: &AppHandle, ids: Vec<u64>) -> Result<(), LibraryError> {
+  if ids.is_empty() {
+    return Ok(());
+  }
+  let result = run(&app.state::<Library>(), move |library| library.delete_many(&ids)).await;
+  let _ = app.emit(CHANGED_EVENT, ());
+  result
+}
+
+/// Recordings by id, for a music session's takes.
+pub async fn find(app: &AppHandle, ids: Vec<u64>) -> Result<Vec<Recording>, LibraryError> {
+  run(&app.state::<Library>(), move |library| library.find_many(&ids)).await
 }
 
 #[tauri::command]

@@ -10,6 +10,10 @@ pub enum MusicError {
   Request,
   Engine,
   Cancelled,
+  /// A session or take that is gone.
+  Missing,
+  /// Sessions could not be read or saved.
+  Storage,
 }
 
 impl From<std::io::Error> for MusicError {

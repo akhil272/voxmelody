@@ -1,4 +1,4 @@
-import type { LengthMode, MusicMode, Processor, SongSection, TempoMode } from "#lib/music/types.js";
+import type { MusicGuide, MusicMode, Processor, SongSection } from "#lib/music/types.js";
 import { COPY } from "./copy.js";
 import { LANGUAGE_LABELS } from "./voice.js";
 
@@ -11,29 +11,32 @@ export const MUSIC_MODES: { value: MusicMode; label: string }[] = [
 ];
 
 export const MAX_LYRICS_LENGTH = 2500;
-/** Takes kept in Music Studio while it is open; every track also stays in the Library. */
-export const MAX_MUSIC_TAKES = 10;
 export const SONG_LENGTH = { min: 20, max: 240, step: 5 };
 export const DEFAULT_SONG_LENGTH = 60;
 /** Zero fits a song to its lyrics. */
 export const AUTO_LENGTH = 0;
 
-export const LENGTH_MODES: { value: LengthMode; label: string }[] = [
-  { value: "auto", label: COPY.music.auto },
-  { value: "custom", label: COPY.music.custom },
-];
+/** Duration choices; Custom opens a slider. Select values cannot be empty. */
+export const CUSTOM_LENGTH = "custom";
+export const FIT_LYRICS = "auto";
+export const INSTRUMENTAL_LENGTHS = [15, 30, 60, 90, 120, 180, 240];
+export const SONG_LENGTHS = [30, 60, 120, 180, 240];
 
 export const SONG_SECTIONS: { value: SongSection; label: string }[] = [
+  { value: "intro", label: COPY.music.sections.intro },
   { value: "verse", label: COPY.music.sections.verse },
   { value: "chorus", label: COPY.music.sections.chorus },
   { value: "bridge", label: COPY.music.sections.bridge },
+  { value: "outro", label: COPY.music.sections.outro },
 ];
 
 /** The models read section names in English. */
 export const SECTION_TAGS: Record<SongSection, string> = {
+  intro: "[Intro]",
   verse: "[Verse]",
   chorus: "[Chorus]",
   bridge: "[Bridge]",
+  outro: "[Outro]",
 };
 
 /** Select values cannot be empty. */
@@ -44,13 +47,7 @@ export const SONG_LANGUAGES = [
 ];
 
 export const AUTO_BPM = 0;
-export const DEFAULT_BPM = 120;
-export const BPM = { min: 60, max: 200, step: 1 };
-
-export const TEMPO_MODES: { value: TempoMode; label: string }[] = [
-  { value: "auto", label: COPY.music.auto },
-  { value: "custom", label: COPY.music.custom },
-];
+export const BPM = { min: 60, max: 200 };
 
 /** Select values cannot be empty. */
 export const AUTO_KEY = "auto";
@@ -78,3 +75,22 @@ export const PROCESSORS: { value: Processor; label: string }[] = [
   { value: "auto", label: COPY.music.processors.auto },
   { value: "cpu", label: COPY.music.processors.cpu },
 ];
+
+/** How each music model likes to be described, for its examples and tip. */
+export const MUSIC_GUIDES: Record<string, MusicGuide> = {
+  music: "aceStep",
+  "ace-step-turbo-hq": "aceStep",
+  "ace-step-sft": "aceStep",
+  "ace-step-xl": "aceStep",
+  "magenta-rt2-small": "magenta",
+  "magenta-rt2-base": "magenta",
+  "heartmula-3b": "heartmula",
+};
+export const DEFAULT_GUIDE: MusicGuide = "aceStep";
+
+/** As long as Rust keeps a session's name. */
+export const MAX_SESSION_NAME = 70;
+/** Sessions listed in the session menu. */
+export const RECENT_SESSIONS = 8;
+/** How long Restore stays offered after an example replaces a description. */
+export const RESTORE_MS = 8000;

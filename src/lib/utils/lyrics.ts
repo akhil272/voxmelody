@@ -1,10 +1,10 @@
 import { SECTION_TAGS } from "#lib/constants.js";
 import type { SongSection } from "#lib/music/types.js";
+import { insertText } from "./music.js";
 
-/** Starts a new section at the end. */
-export function addSection(lyrics: string, section: SongSection) {
-  const before = lyrics.trimEnd();
-  return `${before}${before && "\n\n"}${SECTION_TAGS[section]}\n`;
+/** Starts a section at the cursor, on a line of its own. */
+export function addSection(lyrics: string, section: SongSection, start = lyrics.length, end = start) {
+  return insertText(lyrics, start, end, SECTION_TAGS[section], "\n");
 }
 
 /** True when there is something to sing besides section names. */

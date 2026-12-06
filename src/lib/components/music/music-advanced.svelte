@@ -23,7 +23,6 @@
       {...MUSIC_STEPS}
       label={copy.steps}
       tone="music"
-     
     />
   </Field>
 {/if}
@@ -39,7 +38,6 @@
     class="aria-invalid:border-destructive"
     inputmode="numeric"
     placeholder={copy.random}
-   
     bind:value={music.seed}
   />
 </Field>
@@ -48,7 +46,6 @@
     label={copy.processor}
     value={music.processor}
     options={PROCESSORS}
-   
     onchange={(processor: string) => (music.processor = processor as Processor)}
   />
 </Field>
