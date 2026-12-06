@@ -10,6 +10,7 @@ import {
   DEFAULT_LENGTH,
   DEFAULT_SONG_LENGTH,
   MAX_LYRICS_LENGTH,
+  MAX_MUSIC_TAKES,
   MAX_PROMPT_LENGTH,
 } from "#lib/constants.js";
 import { isTauri } from "@tauri-apps/api/core";
@@ -51,6 +52,12 @@ class MusicStore {
   /** The render shown in the studio; earlier ones keep going in the queue. */
   jobId = $state<number | null>(null);
   clip = $state<Clip | null>(null);
+  /** Tracks made here, newest first; the player holds one of them. */
+  takes = $state<(Clip & { number: number })[]>([]);
+  /** Takes are numbered as they arrive, so a number keeps naming the same track after older ones drop off. */
+  #made = 0;
+  /** The next example brief Try an example adds. */
+  #example = 0;
   /** Seconds the track should take; null before the model has run here. */
   estimate = $state<number | null>(null);
   error = $state<MusicError | null>(null);
@@ -82,16 +89,40 @@ class MusicStore {
     if (this.model) this.#customSteps[this.model.id] = steps;
   }
 
-  /** Hidden controls never change the result. */
+  /** Whether any advanced control is away from its default. */
+  customised = $derived(
+    this.tempo !== "auto" ||
+      this.key !== AUTO_KEY ||
+      this.language !== AUTO_LANGUAGE ||
+      this.seed.trim() !== "" ||
+      this.guidance !== DEFAULT_GUIDANCE ||
+      this.creativity !== DEFAULT_CREATIVITY ||
+      this.processor !== "auto" ||
+      Object.keys(this.#customSteps).length > 0,
+  );
+
+  /** Puts every advanced control back to its default. */
+  resetAdvanced() {
+    this.tempo = "auto";
+    this.bpm = DEFAULT_BPM;
+    this.key = AUTO_KEY;
+    this.language = AUTO_LANGUAGE;
+    this.seed = "";
+    this.#customSteps = {};
+    this.guidance = DEFAULT_GUIDANCE;
+    this.creativity = DEFAULT_CREATIVITY;
+    this.processor = "auto";
+  }
+
+  /** Closing Advanced controls only hides them: what was set still shapes the track until it is reset. */
   #options(): MusicOptions {
-    const { advanced } = preferences;
     const features = this.features;
     return {
-      seed: advanced ? parseSeed(this.seed) : null,
-      steps: advanced && features?.steps ? this.steps : AUTO,
-      guidance: advanced && features?.guidance ? this.guidance : AUTO,
-      creativity: advanced && features?.creativity ? this.creativity : AUTO,
-      cpuOnly: advanced && this.processor === "cpu",
+      seed: parseSeed(this.seed),
+      steps: features?.steps ? this.steps : AUTO,
+      guidance: features?.guidance ? this.guidance : AUTO,
+      creativity: features?.creativity ? this.creativity : AUTO,
+      cpuOnly: this.processor === "cpu",
     };
   }
 
@@ -138,8 +169,11 @@ class MusicStore {
       if (job.id !== this.jobId) return;
       if (job.state === "failed") this.error = toMusicError(job.error);
       if (!job.result) return;
-      const clip = { ...job.result, title: job.title, url: await loadRecording(job.result.id) };
-      if (this.clip) releaseAudioUrl(this.clip.url);
+      this.#made += 1;
+      const clip = { ...job.result, title: job.title, url: await loadRecording(job.result.id), number: this.#made };
+      const kept = [clip, ...this.takes];
+      for (const old of kept.slice(MAX_MUSIC_TAKES)) releaseAudioUrl(old.url);
+      this.takes = kept.slice(0, MAX_MUSIC_TAKES);
       this.clip = clip;
       this.exported = false;
     } catch (error) {
@@ -150,9 +184,25 @@ class MusicStore {
 
   /** Drops a clip that was deleted from the library. */
   forget(id: number) {
-    if (this.clip?.id !== id) return;
-    releaseAudioUrl(this.clip.url);
-    this.clip = null;
+    const gone = this.takes.find((take) => take.id === id);
+    if (!gone) return;
+    releaseAudioUrl(gone.url);
+    this.takes = this.takes.filter((take) => take.id !== id);
+    if (this.clip?.id === id) this.clip = this.takes[0] ?? null;
+  }
+
+  /** Loads an earlier take in the player. */
+  choose(take: Clip) {
+    this.clip = take;
+    this.exported = false;
+  }
+
+  /** Adds an editable example to the brief, for when the words for a sound are hard to find. */
+  addExample(examples: readonly string[]) {
+    const example = examples[this.#example % examples.length];
+    this.#example += 1;
+    this.prompt = this.prompt.trim() ? `${this.prompt.trimEnd()} ${example}` : example;
+    this.error = null;
   }
 
   async export() {

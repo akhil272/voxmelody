@@ -4,8 +4,8 @@
   import ImportDialog from "#lib/components/voice/import-dialog.svelte";
   import ProjectHeader from "#lib/components/voice/project-header.svelte";
   import ProjectTransport from "#lib/components/voice/project-transport.svelte";
-  import QuickVoice from "#lib/components/voice/quick-voice.svelte";
   import StudioProject from "#lib/components/voice/studio-project.svelte";
+  import VoiceReviewDialog from "#lib/components/voice/voice-review-dialog.svelte";
   import { onMount, untrack } from "svelte";
   import { jobs } from "#lib/jobs/store.svelte.js";
   import { COPY, MAX_SCRIPT_LENGTH } from "#lib/constants.js";
@@ -171,11 +171,7 @@
     ondrop={drop}
   >
     <ProjectHeader />
-    {#if voice.mode === "quick"}
-      <QuickVoice length={lengthLine} {alert} />
-    {:else}
-      <StudioProject {ranges} {states} {playing} {spoken} length={lengthLine} {alert} oncaret={caret} />
-    {/if}
+    <StudioProject {ranges} {states} {playing} {spoken} length={lengthLine} {alert} oncaret={caret} />
     <ProjectTransport selected={[]} word={picked} chapter={chapterTitle} />
     {#if dropping}
       <div
@@ -186,5 +182,6 @@
     {/if}
     <ImportDialog />
     <ExportDialog />
+    <VoiceReviewDialog />
   </div>
 </StudioPage>

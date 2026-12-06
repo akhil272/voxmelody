@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  /** `heading` replaces the title, as a project's name does in Voice Studio. Advanced is in the title bar. */
+  /** `heading` replaces the title, as a project's name does in Voice Studio. */
   let { title, heading, actions }: { title: string; heading?: Snippet; actions?: Snippet } = $props();
 </script>
 

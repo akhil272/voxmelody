@@ -11,6 +11,8 @@ export const MUSIC_MODES: { value: MusicMode; label: string }[] = [
 ];
 
 export const MAX_LYRICS_LENGTH = 2500;
+/** Takes kept in Music Studio while it is open; every track also stays in the Library. */
+export const MAX_MUSIC_TAKES = 10;
 export const SONG_LENGTH = { min: 20, max: 240, step: 5 };
 export const DEFAULT_SONG_LENGTH = 60;
 /** Zero fits a song to its lyrics. */

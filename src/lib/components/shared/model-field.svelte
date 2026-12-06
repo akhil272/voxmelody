@@ -10,10 +10,17 @@
     kind,
     disabled,
     fits,
-  }: { kind: StudioKind; disabled?: boolean; fits?: (model: ModelInfo) => boolean } = $props();
+    always = false,
+  }: {
+    kind: StudioKind;
+    disabled?: boolean;
+    fits?: (model: ModelInfo) => boolean;
+    /** Shown even with one model, where the model decides what the studio can make. */
+    always?: boolean;
+  } = $props();
 </script>
 
 <!-- With one model there is nothing to choose. -->
-{#if preferences.advanced || models.installedFamilies(kind, fits).length > 1}
+{#if always || preferences.advanced || models.installedFamilies(kind, fits).length > 1}
   <Field label={COPY.models.model}><ModelSelect {kind} {disabled} {fits} /></Field>
 {/if}

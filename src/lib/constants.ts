@@ -23,6 +23,7 @@ export {
   LENGTH,
   LENGTH_MODES,
   MAX_LYRICS_LENGTH,
+  MAX_MUSIC_TAKES,
   MAX_PROMPT_LENGTH,
   MAX_SEED,
   MUSIC_KEYS,
@@ -68,6 +69,7 @@ export {
   DEFAULT_SPEED,
   LANGUAGE_LABELS,
   MAX_SCRIPT_LENGTH,
+  MAX_TAKE_SENTENCES,
   PAUSE,
   RECENT_PROJECTS,
   RECENT_VOICES,
@@ -92,6 +94,6 @@ export {
   NATURAL_DELIVERY,
 } from "./constants/voice.js";
 export { FOOTER_NAV, MAIN_NAV, ROUTES } from "./constants/navigation.js";
-export type { NavItem } from "./constants/navigation.js";
+export type { NavGroup, NavItem } from "./constants/navigation.js";
 export { CLOSE_ACTIONS } from "./constants/rendering.js";
 export { GRAPHICS_OPTIONS, LOAD_SETTINGS } from "./constants/load.js";

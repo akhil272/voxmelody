@@ -25,6 +25,10 @@
   --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-cover: var(--cover);
+  --color-cover-deep: var(--cover-deep);
+  --color-cover-glow: var(--cover-glow);
+  --color-cover-foreground: var(--cover-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--on-brand);
   --color-secondary: var(--secondary);
@@ -41,6 +45,7 @@
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--primary);
+  --color-sidebar: var(--sidebar);
   --color-violet-bright: var(--violet-bright);
   --color-cobalt-bright: var(--cobalt-bright);
   --color-speaker-0: var(--speaker-0);
@@ -74,6 +79,13 @@
   --warning: #b45309;
   --warning-muted: #fef3c7;
   --violet-bright: #8b5cf6;
+  /* The sidebar sits a shade back from the work. */
+  /* The voice preview: a deep violet stage for the voice's ribbon and name. */
+  --cover: #2b2445;
+  --cover-deep: #463875;
+  --cover-glow: #6a4fc0;
+  --cover-foreground: #ece6fb;
+  --sidebar: #f4f2fb;
   --cobalt-bright: #4f7df3;
   /* Speakers: quiet and told apart by name first, colour second. */
   --speaker-0: #5d20e1;

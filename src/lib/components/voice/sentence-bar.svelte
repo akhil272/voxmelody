@@ -15,6 +15,7 @@
     COPY,
     FINE_SPEED_OPTIONS,
     MAX_RESPELL_LENGTH,
+    MAX_TAKE_SENTENCES,
     PAUSE_AFTER_OPTIONS,
     SPEED_OPTIONS,
   } from "#lib/constants.js";
@@ -46,7 +47,9 @@
   /** Speed shows only when every chosen sentence's voice has a pace control. */
   const paced = $derived(chosen.every(({ speed }) => speed));
   /** Every chosen sentence's voice reads differently each time. */
-  const retake = $derived(chosen.length > 0 && chosen.every(({ newTake }) => newTake));
+  const retake = $derived(
+    chosen.length > 0 && chosen.length <= MAX_TAKE_SENTENCES && chosen.every(({ newTake }) => newTake),
+  );
   const speeds = $derived(preferences.advanced ? FINE_SPEED_OPTIONS : SPEED_OPTIONS);
   // The current choices, checked in their menus; mixed selections check nothing.
   const speed = $derived(commonOf(chosen.map(({ own }) => own.speed ?? null)));

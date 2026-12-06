@@ -53,7 +53,7 @@ class VoiceStore {
   /** How the empty editor invites a script: one voice, a conversation or a book. */
   start = $state<ProjectStart>("quick");
   /** The mode of a project not saved yet; a saved one keeps its own. */
-  #pendingMode = $state<ProjectMode>("quick");
+  #pendingMode = $state<ProjectMode>("studio");
   mode = $derived<ProjectMode>(this.project?.mode ?? this.#pendingMode);
   /** Counts projects opened or started, so views can set themselves up again for each one. */
   opened = $state(0);
@@ -147,7 +147,7 @@ class VoiceStore {
   async newProject(start: ProjectStart = "quick") {
     await this.save();
     this.start = start;
-    this.#pendingMode = start === "quick" ? "quick" : "studio";
+    this.#pendingMode = "studio";
     this.#history = [];
     await projects.newProject(this.project?.id ?? null);
     playback.unload();
@@ -158,16 +158,6 @@ class VoiceStore {
     this.#lastSaved = "";
     this.#lastSettings = "";
     this.opened += 1;
-  }
-
-  /** Switches between Quick Voice and Studio; the script, voices and audio stay as they are. */
-  async setMode(mode: ProjectMode) {
-    this.#pendingMode = mode;
-    const settings = this.settings;
-    if (!this.project || !settings || this.project.mode === mode) return;
-    await this.save();
-    const project = await projects.saveProject(this.project.id, this.script, settings, mode).catch(() => null);
-    if (project) this.adopt(project);
   }
 
   /** Keeps the script as it is now, before a change made outside a text box, so Undo can bring it back. */

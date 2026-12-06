@@ -2,6 +2,9 @@
   import { untrack } from "svelte";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import FileTextIcon from "@lucide/svelte/icons/file-text";
+  import AddSpeakerButton from "#lib/components/voice/add-speaker-button.svelte";
+  import { speakers } from "#lib/voice/speakers.svelte.js";
   import ChapterRail from "#lib/components/voice/chapter-rail.svelte";
   import DialogueBar from "#lib/components/voice/dialogue-bar.svelte";
   import ImportButton from "#lib/components/voice/import-button.svelte";
@@ -223,36 +226,44 @@
     />
   {/if}
   <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
+    <!-- One sheet: the script's header, the cards, then the line that renders them. -->
     <section
       bind:this={canvas}
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs"
       aria-label={COPY.voice.script}
       onfocusout={left}
     >
+      <header class="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3">
+        <h2 class="flex min-w-0 items-center gap-2.5 font-heading text-lg font-semibold">
+          <FileTextIcon class="size-4.5 shrink-0 text-muted-foreground" />
+          {COPY.voice.script}
+        </h2>
+        <div class="flex shrink-0 items-center gap-1">
+          {#if !railOpen}
+            <Button variant="ghost" size="sm" onclick={() => (railOpen = true)}>
+              <BookOpenIcon />
+              {COPY.voice.chapters.label}
+            </Button>
+          {/if}
+          <ImportButton variant="ghost" size="sm" />
+        </div>
+      </header>
       {#if generated}<SentenceBar ids={targets} text={selectedText} />{/if}
-      <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div class="mx-auto flex max-w-3xl flex-col">
-          <div class="mb-4 flex items-center gap-2">
-            {#if !railOpen}
-              <Button variant="ghost" size="sm" class="shrink-0 text-muted-foreground" onclick={() => (railOpen = true)}>
-                <BookOpenIcon />
-                {COPY.voice.chapters.label}
-              </Button>
-            {/if}
-            {#if chapter.title !== null || railOpen}
-              <!-- The chapter's title is its heading in the script; renaming it here renames both. -->
-              <input
-                bind:this={heading}
-                class="min-w-0 flex-1 border-b border-transparent bg-transparent pb-1 font-heading text-xl font-semibold outline-none select-text placeholder:text-muted-foreground/70 focus:border-border"
-                value={chapter.title ?? ""}
-                placeholder={COPY.voice.chapters.untitled}
-                aria-label={COPY.voice.chapters.heading}
-                onchange={(event) => chapters.rename(chapters.active, event.currentTarget.value)}
-                onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-              />
-            {/if}
-          </div>
-          <div class="flex flex-col gap-2.5">
+      <div class="min-h-0 flex-1 overflow-y-auto px-8 py-6 [scrollbar-width:thin]">
+        <div class="flex flex-col">
+          {#if chapter.title !== null || railOpen}
+            <!-- The chapter's title is its heading in the script; renaming it here renames both. -->
+            <input
+              bind:this={heading}
+              class="mb-4 min-w-0 border-b border-transparent bg-transparent pb-1 font-heading text-xl font-semibold outline-none select-text placeholder:text-muted-foreground/70 focus:border-border"
+              value={chapter.title ?? ""}
+              placeholder={COPY.voice.chapters.untitled}
+              aria-label={COPY.voice.chapters.heading}
+              onchange={(event) => chapters.rename(chapters.active, event.currentTarget.value)}
+              onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+            />
+          {/if}
+          <div class="flex flex-col gap-1">
             {#each chapter.blocks as block (block.from)}
               {@const inside = cardSentences(block)}
               <div data-sentences={inside.ranges.map(({ id }) => id).join(" ")}>
@@ -301,18 +312,35 @@
               <ImportButton />
             </div>
           {:else}
-            <div class="mt-3 flex items-center justify-between gap-4">
-              <Button variant="ghost" size="sm" class="text-muted-foreground hover:text-primary" onclick={addCard}>
+            <!-- What can be added to the script sits right under it, with its length across from it. -->
+            <div class="mt-4 flex flex-wrap items-center gap-1">
+              {#if voice.project && speakers.list.length < 2 && voice.choices.length > 0}
+                <AddSpeakerButton variant="ghost" size="sm" class="text-muted-foreground hover:text-primary" />
+              {/if}
+              <Button
+                variant="ghost"
+                size="sm"
+                class="text-muted-foreground hover:text-primary"
+                disabled={!voice.project}
+                onclick={() => {
+                  railOpen = true;
+                  void chapters.add();
+                }}
+              >
+                <BookOpenIcon />
+                {COPY.voice.chapters.add}
+              </Button>
+              <Button variant="ghost" size="sm" class="text-muted-foreground hover:text-primary" title={copy.tips} onclick={addCard}>
                 <PlusIcon />
                 {copy.add}
               </Button>
-              <span class="hidden text-xs text-muted-foreground xl:inline">{copy.tips}</span>
+              <span class="ml-auto text-xs text-muted-foreground tabular-nums">{length}{position}</span>
             </div>
           {/if}
         </div>
       </div>
+      <VoiceActions {alert} selection={generated ? targets : []} />
     </section>
-    <VoiceActions length={voice.script.trim() ? `${length}${position}` : ""} {alert} />
   </div>
   {#if takes.sentence !== null}
     <TakesPanel />

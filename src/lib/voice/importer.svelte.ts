@@ -89,10 +89,9 @@ class Importer {
     const id = voice.project?.id;
     if (id && (headings.length > 0 || !add)) {
       await projects.setChapters(id, headings, add).catch(() => undefined);
-      // The chapter list follows at once; a book opens in the Studio, where its chapters are.
+      // The chapter list follows at once.
       const project = await projects.readProject(id).catch(() => null);
       if (project) voice.adopt(project);
-      if (headings.length > 0) await voice.setMode("studio");
     }
   }
 }

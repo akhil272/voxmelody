@@ -33,6 +33,8 @@ export const PAUSE_AFTER_OPTIONS = [
 ] as const;
 /** Try 3 makes this many takes to compare. */
 export const MAX_NEW_TAKES = 3;
+/** The most sentences one new take can cover, as the app allows. */
+export const MAX_TAKE_SENTENCES = 50;
 /** How many projects Recent lists. */
 export const RECENT_PROJECTS = 10;
 export const DEFAULT_SPEED = 1;

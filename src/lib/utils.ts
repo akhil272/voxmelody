@@ -83,3 +83,4 @@ export {
 } from "./utils/blocks.js";
 export type { Block, ChapterBlocks, Mark, Piece } from "./utils/blocks.js";
 export { autosize, textOffsetAt } from "./utils/autosize.js";
+export { artSeed, drawVoiceArt, easeToward } from "./utils/voice-art.js";

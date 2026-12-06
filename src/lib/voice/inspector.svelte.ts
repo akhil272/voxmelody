@@ -1,6 +1,6 @@
-/** Which tab the Studio's side panel shows, so a card can open Check from its flag. */
+/** The review dialog open over the studio, so a card can open Check from its flag. */
 class InspectorStore {
-  tab = $state("voice");
+  review = $state<"words" | "check" | null>(null);
 }
 
 export const inspector = new InspectorStore();

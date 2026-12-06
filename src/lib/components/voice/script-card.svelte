@@ -12,7 +12,7 @@
   import MenuItem from "#lib/components/shared/menu-item.svelte";
   import VoicePicker from "#lib/components/voice/voice-picker.svelte";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
-  import { COPY } from "#lib/constants.js";
+  import { COPY, MAX_TAKE_SENTENCES } from "#lib/constants.js";
   import type { Sentence, SentenceRange } from "#lib/projects/types.js";
   import {
     autosize,
@@ -104,8 +104,17 @@
   const delivery = $derived(sentences.find(({ own }) => own.delivery)?.own.delivery?.choice ?? null);
   const locked = $derived(sentences.length > 0 && sentences.every(({ own }) => own.locked));
   const flagged = $derived(sentences.some(({ flag }) => flag));
-  const retake = $derived(generated && sentences.length > 0 && sentences.every(({ newTake }) => newTake));
+  const retake = $derived(
+    generated &&
+      sentences.length > 0 &&
+      sentences.length <= MAX_TAKE_SENTENCES &&
+      sentences.every(({ newTake }) => newTake),
+  );
   const single = $derived(sentences.length === 1 ? sentences[0] : null);
+  /** Speakers, choices and anything to act on always show above the passage. */
+  const loud = $derived(
+    editing || busy || !!speaker || !!delivery || locked || flagged || (generated && status !== "current"),
+  );
   const rules = $derived(words.effective);
   const pattern = $derived(wordPattern(rules));
   // The card's text cut into pieces: sentences, respelled words and the word being said.
@@ -190,12 +199,18 @@
 <!-- One paragraph of the script: who reads it, what its audio needs, and its text, edited in place. -->
 <article
   class={cn(
-    "group rounded-2xl border bg-card p-3.5 transition-colors",
-    busy ? "border-primary/50 bg-accent/40" : editing ? "border-primary/40 shadow-sm ring-2 ring-primary/10" : "hover:border-muted-foreground/30",
+    "group -mx-3 rounded-xl px-3 py-1.5 transition-colors",
+    busy ? "bg-accent/60" : editing ? "bg-muted/60" : "hover:bg-muted/40",
   )}
 >
   {#if sentences.length > 0 || text}
-    <div class="mb-2 flex items-center justify-between gap-2">
+    <!-- The passage's details stay out of the way until it is pointed at, unless it needs something. -->
+    <div
+      class={cn(
+        "mb-1 flex min-h-7 items-center justify-between gap-2 transition-opacity",
+        !loud && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+      )}
+    >
       <div class="flex min-w-0 flex-wrap items-center gap-1.5">
         {#if generated && sentences.length > 0}
           <button
@@ -267,7 +282,7 @@
           <button
             type="button"
             class="flex h-6 items-center gap-1 rounded-full bg-warning-muted px-2 text-xs font-medium text-warning outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/40"
-            onclick={() => (inspector.tab = "check")}
+            onclick={() => (inspector.review = "check")}
           >
             <TriangleAlertIcon class="size-3" />
             {copy.check}
@@ -339,7 +354,7 @@
       rows="1"
       spellcheck="true"
       aria-label={COPY.voice.script}
-      class="block w-full resize-none bg-transparent text-[0.9375rem] leading-relaxed outline-none select-text placeholder:text-muted-foreground"
+      class="block w-full resize-none bg-transparent text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 outline-none select-text placeholder:text-muted-foreground"
       oninput={(event) => onchange(event.currentTarget.value)}
       onkeydown={key}
       onkeyup={report}
@@ -356,7 +371,7 @@
       aria-multiline="true"
       aria-label={COPY.voice.script}
       class={cn(
-        "cursor-text rounded-sm text-[0.9375rem] leading-relaxed whitespace-pre-wrap outline-none select-text focus-visible:ring-3 focus-visible:ring-ring/40",
+        "cursor-text rounded-sm text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 whitespace-pre-wrap outline-none select-text focus-visible:ring-3 focus-visible:ring-ring/40",
         !text && "text-muted-foreground",
       )}
       onmouseup={open}
