@@ -30,6 +30,8 @@ export interface VoiceModel {
   speed?: boolean;
   /** How a sentence can be said, for expressive voices. */
   delivery?: DeliveryOptions | null;
+  /** The languages a voice from My Voices speaks with this model; empty when it speaks none. */
+  recordedLanguages?: string[];
 }
 
 /** The delivery choices an expressive model can tell apart. */
@@ -102,6 +104,12 @@ export interface ModelInfo {
   music: MusicModel | null;
   /** A model that hears speech back, for the listening check. */
   listening: { family: string; file: string } | null;
+  /** A model that makes a voice from a description, for My Voices. */
+  design?: { family: string; file: string } | null;
+  /** A model that takes noise and room echo out of a voice recording, for My Voices. */
+  cleanup?: { family: string; file: string } | null;
+  /** A model that speaks a whole dialogue at once, for Natural conversation. */
+  conversation?: { family: string; file: string; graphicsMemory: number; speakers: number } | null;
   /** Conditions to accept before downloading; null for open licences. */
   conditions: Conditions | null;
 }

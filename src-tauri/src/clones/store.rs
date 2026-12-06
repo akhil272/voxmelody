@@ -16,6 +16,8 @@ const TEMPORARY: &str = "voices.part";
 const DAMAGED: &str = "voices.damaged";
 const LOCK: &str = "voices.lock";
 const NAME_LENGTH: usize = 40;
+/// Long enough for a detailed description; the model reads only so much.
+pub const DESCRIPTION_LENGTH: usize = 300;
 const PEAKS: usize = 160;
 
 /// Whose voice it is, as confirmed when the voice was created.
@@ -26,13 +28,31 @@ pub enum Consent {
   Permission,
 }
 
+/// Where a voice in My Voices came from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Origin {
+  /// A recording of a person, with their consent (D035).
+  #[default]
+  Cloned,
+  /// Made from a written description; it is no real person's voice.
+  Designed,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClonedVoice {
   pub id: String,
   pub name: String,
-  pub consent: Consent,
-  /// When consent was confirmed.
+  #[serde(default)]
+  pub origin: Origin,
+  /// Whose voice a cloned voice is; designed voices have none.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub consent: Option<Consent>,
+  /// What a designed voice was made from.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub description: Option<String>,
+  /// When consent was confirmed, or the voice was designed.
   pub created_ms: u64,
   pub duration_ms: u64,
   pub peaks: Vec<f32>,
@@ -41,22 +61,38 @@ pub struct ClonedVoice {
 impl ClonedVoice {
   /// How the Voice Studio lists it.
   pub fn voice(&self, model: &PackInfo) -> Voice {
+    let languages = model.voice.as_ref().map(|voice| voice.recorded_languages.clone()).unwrap_or_default();
     Voice {
       id: self.id.clone(),
       model: model.id.clone(),
       name: self.name.clone(),
-      language: model.languages.first().cloned().unwrap_or_default(),
+      language: languages.first().cloned().unwrap_or_default(),
       gender: None,
       accent: None,
+      languages,
+      cloned: true,
+      designed: self.origin == Origin::Designed,
       speaker: 0,
     }
   }
 }
 
+/// One line, at most `limit` characters.
+pub fn one_line(text: &str, limit: usize) -> String {
+  let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+  line.chars().take(limit).collect()
+}
+
 fn clean(name: &str) -> Result<String, CloneError> {
-  let line = name.split_whitespace().collect::<Vec<_>>().join(" ");
-  let name: String = line.chars().take(NAME_LENGTH).collect();
+  let name = one_line(name, NAME_LENGTH);
   if name.is_empty() { Err(CloneError::Name) } else { Ok(name) }
+}
+
+/// How a voice is made: from a person's recording with their consent, or from a description.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Making {
+  Cloned(Consent),
+  Designed(String),
 }
 
 /// Samples and their index stay in the app data folder.
@@ -69,6 +105,11 @@ impl Clones {
   pub fn new(dir: PathBuf) -> std::io::Result<Self> {
     fs::create_dir_all(&dir)?;
     Ok(Self { dir })
+  }
+
+  /// The folder holding the samples.
+  pub fn dir(&self) -> &std::path::Path {
+    &self.dir
   }
 
   pub fn path(&self, voice: &ClonedVoice) -> PathBuf {
@@ -86,15 +127,26 @@ impl Clones {
     if self.path(&voice).exists() { Ok(voice) } else { Err(CloneError::Missing) }
   }
 
-  pub fn add(&self, name: &str, consent: Consent, samples: &[f32]) -> Result<ClonedVoice, CloneError> {
+  pub fn add(&self, name: &str, making: Making, samples: &[f32]) -> Result<ClonedVoice, CloneError> {
     let name = clean(name)?;
+    let (origin, consent, description) = match making {
+      Making::Cloned(consent) => (Origin::Cloned, Some(consent), None),
+      Making::Designed(description) => {
+        let description = one_line(&description, DESCRIPTION_LENGTH);
+        if description.is_empty() {
+          return Err(CloneError::Description);
+        }
+        (Origin::Designed, None, Some(description))
+      }
+    };
     let _lock = self.lock()?;
     let mut voices = self.load()?;
     let created_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64);
     let taken = |number: &u64| voices.iter().any(|voice| voice.id == number.to_string());
     let id = (created_ms..).find(|number| !taken(number)).ok_or(CloneError::Storage)?.to_string();
     let duration_ms = samples.len() as u64 * 1000 / u64::from(RATE);
-    let voice = ClonedVoice { id, name, consent, created_ms, duration_ms, peaks: wav::peaks(samples, PEAKS) };
+    let peaks = wav::peaks(samples, PEAKS);
+    let voice = ClonedVoice { id, name, origin, consent, description, created_ms, duration_ms, peaks };
     voices.push(voice.clone());
     let saved = wav::write_mono(&self.path(&voice), samples, RATE).map_err(CloneError::from).and_then(|()| self.save(&voices));
     if saved.is_err() {
@@ -168,8 +220,8 @@ mod tests {
   #[test]
   fn survives_restart_rename_and_delete() {
     let dir = tempfile::tempdir().unwrap();
-    let first = clones(&dir).add("  Ana\nMaría ", Consent::Own, &[0.5; 24_000]).unwrap();
-    let second = clones(&dir).add("Sam", Consent::Permission, &[0.5; 24_000]).unwrap();
+    let first = clones(&dir).add("  Ana\nMaría ", Making::Cloned(Consent::Own), &[0.5; 24_000]).unwrap();
+    let second = clones(&dir).add("Sam", Making::Cloned(Consent::Permission), &[0.5; 24_000]).unwrap();
     assert_ne!(first.id, second.id);
     let clones = clones(&dir);
     assert_eq!(clones.list().unwrap(), [first.clone(), second.clone()]);
@@ -188,7 +240,7 @@ mod tests {
   fn missing_samples_and_damage() {
     let dir = tempfile::tempdir().unwrap();
     let clones = clones(&dir);
-    let voice = clones.add("Sam", Consent::Own, &[0.5; 10]).unwrap();
+    let voice = clones.add("Sam", Making::Cloned(Consent::Own), &[0.5; 10]).unwrap();
     fs::remove_file(clones.path(&voice)).unwrap();
     assert_eq!(clones.find(&voice.id), Err(CloneError::Missing));
     clones.delete(&voice.id).unwrap();
@@ -196,7 +248,29 @@ mod tests {
     for damage in ["{broken", unsafe_id.as_str()] {
       fs::write(clones.dir.join(INDEX), damage).unwrap();
       assert!(clones.list().unwrap().is_empty());
-      assert!(clones.add("Next", Consent::Own, &[0.5; 10]).is_ok());
+      assert!(clones.add("Next", Making::Cloned(Consent::Own), &[0.5; 10]).is_ok());
     }
+  }
+
+  #[test]
+  fn designed_voices_keep_their_description_and_no_consent() {
+    let dir = tempfile::tempdir().unwrap();
+    let clones = clones(&dir);
+    let making = Making::Designed("  A calm,\nolder narrator ".into());
+    let voice = clones.add("Night narrator", making, &[0.5; 24_000]).unwrap();
+    assert_eq!((voice.origin, voice.consent), (Origin::Designed, None));
+    assert_eq!(voice.description.as_deref(), Some("A calm, older narrator"));
+    assert_eq!(clones.find(&voice.id).unwrap(), voice);
+    assert_eq!(clones.add("Empty", Making::Designed(" ".into()), &[0.5; 10]), Err(CloneError::Description));
+  }
+
+  #[test]
+  fn voices_saved_before_designing_read_as_cloned() {
+    let dir = tempfile::tempdir().unwrap();
+    let clones = clones(&dir);
+    let old = r#"[{"id":"1","name":"Ana","consent":"own","createdMs":1,"durationMs":1000,"peaks":[]}]"#;
+    fs::write(clones.dir.join(INDEX), old).unwrap();
+    let voice = &clones.list().unwrap()[0];
+    assert_eq!((voice.origin, voice.consent), (Origin::Cloned, Some(Consent::Own)));
   }
 }

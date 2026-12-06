@@ -86,6 +86,57 @@ struct AudioCppRequest<'a> {
   cpu_only: bool,
 }
 
+/// A clean-up request: noise and room echo taken out of a voice recording.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CleanRequest<'a> {
+  op: &'static str,
+  family: &'a str,
+  file: &'a str,
+  models: &'a Path,
+  /// Raw mono float samples and their rate.
+  audio: &'a Path,
+  rate: u32,
+  output: &'a Path,
+  threads: u32,
+}
+
+/// One line of a conversation and who says it, counted from 0.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Turn {
+  pub speaker: u32,
+  pub text: String,
+}
+
+/// A whole conversation spoken in one pass, from one sample recording per speaker.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ConverseRequest<'a> {
+  op: &'static str,
+  family: &'a str,
+  file: &'a str,
+  models: &'a Path,
+  turns: &'a [Turn],
+  /// WAV files, one per speaker, in speaker order.
+  samples: &'a [PathBuf],
+  output: &'a Path,
+  threads: u32,
+  graphics_memory: u64,
+  cpu_only: bool,
+  seed: u64,
+}
+
+/// What a conversation needs besides its turns.
+pub struct Conversation<'a> {
+  /// The conversation pack's folder, and a folder for the engine's files.
+  pub dir: &'a Path,
+  pub work: &'a Path,
+  pub model: &'a crate::models::manifest::ConversationModel,
+  pub samples: &'a [PathBuf],
+  pub cpu_only: bool,
+  pub seed: u64,
+}
+
 /// The audio engine between sentences, with its model loaded.
 struct AudioProcess {
   child: Child,
@@ -170,6 +221,95 @@ impl VoiceEngine {
     let loaded = slot.process.is_some();
     stop(&mut slot).await;
     loaded
+  }
+
+  /// Takes noise and room echo out of mono `samples`, returning the cleaned audio and its rate.
+  /// `dir` is the clean-up pack's folder and `work` a folder for the engine's files; the audio
+  /// engine runs it on the processor.
+  #[allow(clippy::too_many_arguments)]
+  pub async fn clean(
+    &self,
+    dir: &Path,
+    work: &Path,
+    family: &str,
+    file: &str,
+    samples: &[f32],
+    rate: u32,
+    plan: Plan,
+  ) -> Result<(Vec<f32>, u32), VoiceError> {
+    let mut cancelled = self.cancel.subscribe();
+    cancelled.mark_unchanged();
+    let mut slot = tokio::select! {
+      slot = self.slot.lock() => slot,
+      _ = cancelled.changed() => return Err(VoiceError::Cancelled),
+    };
+    let (input, output) = (work.join("clean-input.raw"), work.join("clean-output.raw"));
+    let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
+    tokio::fs::write(&input, bytes).await.map_err(|_| VoiceError::Output)?;
+    let command =
+      CleanRequest { op: "clean", family, file, models: dir, audio: &input, rate, output: &output, threads: plan.threads };
+    let result = tokio::select! {
+      result = self.audio_cpp_request(&mut slot, &command, plan.priority, &|_| {}) => result,
+      _ = cancelled.changed() => Err(VoiceError::Cancelled),
+    };
+    slot.uses += 1;
+    if matches!(result, Err(VoiceError::Cancelled | VoiceError::Engine)) {
+      stop(&mut slot).await;
+    } else {
+      self.stop_when_idle(slot.uses, plan.voice_idle);
+    }
+    let samples = wav::read_raw(&output).map_err(|_| VoiceError::Output);
+    let _ = tokio::fs::remove_file(&input).await;
+    let _ = tokio::fs::remove_file(&output).await;
+    let (rate, samples) = (result?, samples?);
+    let mono: Vec<f32> = samples.iter().step_by(CHANNELS).copied().collect();
+    if mono.is_empty() || rate == 0 { Err(VoiceError::NoSpeech) } else { Ok((mono, rate)) }
+  }
+
+  /// Speaks `turns` as one conversation, returning mono audio and its rate.
+  pub async fn converse(
+    &self,
+    conversation: &Conversation<'_>,
+    turns: &[Turn],
+    plan: Plan,
+    on_progress: impl Fn(f32),
+  ) -> Result<(Vec<f32>, u32), VoiceError> {
+    let mut cancelled = self.cancel.subscribe();
+    cancelled.mark_unchanged();
+    let mut slot = tokio::select! {
+      slot = self.slot.lock() => slot,
+      _ = cancelled.changed() => return Err(VoiceError::Cancelled),
+    };
+    let output = conversation.work.join("conversation.raw");
+    let model = conversation.model;
+    let command = ConverseRequest {
+      op: "converse",
+      family: &model.family,
+      file: &model.file,
+      models: conversation.dir,
+      turns,
+      samples: conversation.samples,
+      output: &output,
+      threads: plan.threads,
+      graphics_memory: model.graphics_memory,
+      cpu_only: conversation.cpu_only,
+      seed: conversation.seed,
+    };
+    let result = tokio::select! {
+      result = self.audio_cpp_request(&mut slot, &command, plan.priority, &on_progress) => result,
+      _ = cancelled.changed() => Err(VoiceError::Cancelled),
+    };
+    slot.uses += 1;
+    if matches!(result, Err(VoiceError::Cancelled | VoiceError::Engine)) {
+      stop(&mut slot).await;
+    } else {
+      self.stop_when_idle(slot.uses, plan.voice_idle);
+    }
+    let samples = wav::read_raw(&output).map_err(|_| VoiceError::Output);
+    let _ = tokio::fs::remove_file(&output).await;
+    let (rate, samples) = (result?, samples?);
+    let mono: Vec<f32> = samples.iter().step_by(CHANNELS).copied().collect();
+    if mono.is_empty() || rate == 0 { Err(VoiceError::NoSpeech) } else { Ok((mono, rate)) }
   }
 
   /// `locate` runs once the engine is reserved and returns the voice pack folder.
@@ -296,7 +436,7 @@ impl VoiceEngine {
   async fn audio_cpp_request(
     &self,
     slot: &mut Slot,
-    command: &AudioCppRequest<'_>,
+    command: &impl Serialize,
     priority: Priority,
     on_progress: &impl Fn(f32),
   ) -> Result<u32, VoiceError> {

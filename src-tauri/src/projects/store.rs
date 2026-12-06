@@ -188,6 +188,20 @@ pub struct TakeInfo {
   /// What the listening check heard in it.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub heard: Option<crate::listening::Heard>,
+  /// The conversation window it was cut from, in Natural conversation.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub window: Option<Window>,
+}
+
+/// Sentences spoken together in one pass and cut apart afterwards.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Window {
+  /// Shared by every take cut from the same pass.
+  pub id: String,
+  /// The first and last sentence it covered.
+  pub first: u64,
+  pub last: u64,
 }
 
 /// The text and settings a take is a reading of.
@@ -349,6 +363,9 @@ pub struct Project {
   pub dialogue_dismissed: bool,
   #[serde(default)]
   pub mode: Mode,
+  /// Speakers' lines are spoken together as a conversation rather than one sentence at a time.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub natural: bool,
   /// Words said another way in every project, read with the project and never saved in it.
   #[serde(skip)]
   pub common: Vec<Rule>,
@@ -408,9 +425,38 @@ impl Project {
     settings_for(&self.voice_of(sentence.speaker), &sentence.own)
   }
 
-  /// The key each sentence's audio should have now.
+  /// The key each sentence's audio should have now. In Natural conversation, unlocked sentences
+  /// call for audio from a conversation, so their keys differ from a sentence spoken alone.
   pub fn keys(&self) -> Vec<String> {
-    self.sentences.iter().map(|sentence| take_key(&self.spoken(&sentence.text), &self.settings_of(sentence))).collect()
+    let conversation = self.in_conversation().then(super::conversation::model_files);
+    self
+      .sentences
+      .iter()
+      .map(|sentence| {
+        let key = take_key(&self.spoken(&sentence.text), &self.settings_of(sentence));
+        let Some(files) = &conversation else { return key };
+        let natural = super::conversation::natural_key(&key, files);
+        // A locked line keeps the audio it has, whether it came from the conversation or not.
+        let playing = sentence.take.as_deref().and_then(|take| base_of(&self.takes, take));
+        if sentence.own.locked.is_none() || playing == Some(natural.as_str()) { natural } else { key }
+      })
+      .collect()
+  }
+
+  /// Natural conversation is on and the project has speakers to converse.
+  pub fn in_conversation(&self) -> bool {
+    self.natural && self.speakers.len() >= 2
+  }
+
+  /// What a sentence starts, which sets the gap before it. A sentence cut from the same
+  /// conversation window as the one before keeps the timing the conversation gave it.
+  pub fn start_of(&self, index: usize, turns: &[u64]) -> super::render::Start {
+    let sentence = &self.sentences[index];
+    let window = |sentence: &Sentence| self.takes.get(sentence.take.as_ref()?)?.window.as_ref().map(|window| &window.id);
+    if index > 0 && window(sentence).is_some() && window(sentence) == window(&self.sentences[index - 1]) {
+      return super::render::Start::Flowing;
+    }
+    super::render::Start::of(sentence.paragraph, turns.contains(&sentence.id))
   }
 
   /// A sentence as the voice is asked to say it, with the project's words and then everyone's.
@@ -953,6 +999,7 @@ impl Projects {
       speakers: Vec::new(),
       dialogue_dismissed: false,
       mode: Mode::default(),
+      natural: false,
       common: self.words.load(),
     };
     project.update(script, voice);

@@ -17,7 +17,6 @@ import {
   modelName,
   projectStatus,
   sampleText,
-  speaksRecordedVoices,
   toVoiceError,
   voiceKey,
 } from "#lib/utils.js";
@@ -112,7 +111,7 @@ class VoiceStore {
     return this.voices.flatMap((voice) => {
       const model = installed.get(voice.model);
       if (!model) return [];
-      const cloned = speaksRecordedVoices(model);
+      const cloned = !!voice.cloned;
       const expressive = !!model.voice?.delivery;
       return [{ voice, key: voiceKey(model, voice), modelName: modelName(model), cloned, expressive }];
     });

@@ -16,7 +16,14 @@ export { filterRecordings, findRecording, recordingModel, toRecordingOptions } f
 export { toMusicError } from "./utils/music-error.js";
 export { countCharacters, toFileName } from "./utils/text.js";
 export { addSection, hasLyrics } from "./utils/lyrics.js";
-export { describeMusic, filterModels, makesMusic, speaksRecordedVoices, toModelOptions } from "./utils/models.js";
+export {
+  byRecordedLanguages,
+  describeMusic,
+  filterModels,
+  makesMusic,
+  speaksRecordedVoices,
+  toModelOptions,
+} from "./utils/models.js";
 export { isSeed, parseSeed } from "./utils/seed.js";
 export {
   closestVoice,
@@ -24,6 +31,7 @@ export {
   languageLabel,
   projectStatus,
   sampleText,
+  languageNames,
   summariseLanguages,
   toLanguageOptions,
   voiceKey,

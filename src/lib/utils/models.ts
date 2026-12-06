@@ -3,10 +3,15 @@ import type { ModelFilter, ModelInfo, ModelSort } from "#lib/models/types.js";
 import { modelName } from "./families.js";
 import type { MusicMode } from "#lib/music/types.js";
 
-/** Pocket TTS and IndexTTS2 speak in the voices made in My Voices. */
+/** Speaks in the voices made in My Voices, such as ZONOS3-Mini, Pocket TTS and IndexTTS2. */
 export function speaksRecordedVoices(model: ModelInfo) {
-  const family = model.voice?.family;
-  return family === "pocket" || family === "index_tts2";
+  return (model.voice?.recordedLanguages?.length ?? 0) > 0;
+}
+
+/** Models that speak My Voices, those speaking the most languages first. */
+export function byRecordedLanguages(models: ModelInfo[]) {
+  const count = (model: ModelInfo) => model.voice?.recordedLanguages?.length ?? 0;
+  return models.filter(speaksRecordedVoices).sort((a, b) => count(b) - count(a));
 }
 
 function compare(sort: ModelSort, sizeOf: (id: string) => number) {

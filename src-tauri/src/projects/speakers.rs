@@ -220,7 +220,9 @@ impl Project {
       .sentences
       .iter()
       .map(|sentence| {
-        let own = self.settings_of(sentence).delivery.is_some();
+        // A sentence cut from a conversation keeps the level the conversation gave it.
+        let windowed = sentence.take.as_ref().and_then(|key| self.takes.get(key)).is_some_and(|take| take.window.is_some());
+        let own = windowed || self.settings_of(sentence).delivery.is_some();
         (sentence.id, crate::projects::render::Level { speaker: sentence.speaker, own })
       })
       .collect()
@@ -280,6 +282,46 @@ mod tests {
     assert_eq!(changed, [false, false, true]);
     assert_eq!(project.turns(), [three]);
     assert_ne!(project.speakers[0].colour, project.speakers[1].colour);
+  }
+
+  #[test]
+  fn natural_conversation_renders_unlocked_lines_and_joins_a_window_without_gaps() {
+    use crate::projects::render::Start;
+    use crate::projects::store::{OwnChange, TakeInfo, Window};
+    let (_dir, mut project) = project("One.
+
+Two.
+
+Three.");
+    let john = project.add_speaker("John", "Narrator", "kokoro", "am_adam").unwrap();
+    project.set_speaker(&[project.sentences[1].id], john);
+    let locked = project.sentences[2].id;
+    project.change_own(&[locked], &OwnChange { lock: Some(true), ..OwnChange::default() });
+    let keys = project.keys();
+    // On, every line but the locked one calls for audio from a conversation.
+    project.natural = true;
+    let changed: Vec<bool> = project.keys().iter().zip(&keys).map(|(new, old)| new != old).collect();
+    assert_eq!(changed, [true, true, false]);
+    // Off again, the lines play their own takes as before.
+    project.natural = false;
+    assert_eq!(project.keys(), keys);
+    // Takes cut from one window follow each other with the timing the conversation gave them.
+    project.natural = true;
+    let window = Window { id: "w".into(), first: project.sentences[0].id, last: project.sentences[1].id };
+    for (index, key) in project.keys().into_iter().take(2).enumerate() {
+      let id = project.sentences[index].id;
+      let info = TakeInfo { duration_ms: 1000, window: Some(window.clone()), ..TakeInfo::default() };
+      project.add_take(id, &key, info, true);
+    }
+    let turns = project.turns();
+    assert_eq!(project.start_of(1, &turns), Start::Flowing);
+    assert_eq!(project.start_of(2, &turns), Start::Turn);
+    assert!(project.levels().values().filter(|level| level.own).count() == 2);
+    // Locking a line cut from the conversation keeps its audio.
+    let keys = project.keys();
+    project.change_own(&[project.sentences[1].id], &OwnChange { lock: Some(true), ..OwnChange::default() });
+    assert_eq!(project.keys(), keys);
+    assert!(project.out_of_date().is_empty() || project.out_of_date().iter().all(|(index, _)| *index == 2));
   }
 
   #[test]

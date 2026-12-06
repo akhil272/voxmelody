@@ -25,9 +25,10 @@
   const panel = copy.panel;
   const busy = $derived(voice.previewing);
   const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
-  const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
-  /** Models without a pace control show no speed (D029); cloned voices keep their own pace. */
-  const paced = $derived(!cloning && models.selected("voice")?.voice?.speed !== false);
+  /** Models without a pace control show no speed (D029); Pocket TTS keeps a recording's own pace. */
+  const paced = $derived(
+    models.selected("voice")?.voice?.family !== "pocket" && models.selected("voice")?.voice?.speed !== false,
+  );
   /** Words in this script that are said another way. */
   const respelled = $derived(wordsIn(voice.script, words.effective).length);
   const checking = $derived(listening.installed || listening.flagged.length > 0);
@@ -60,7 +61,7 @@
         <Slider bind:value={voice.speed} {...SPEED} label={panel.speed} disabled={busy} />
       </Field>
     {/if}
-    {#if cloning}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
+    {#if voice.current?.cloned}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
     <section class="flex flex-col gap-4 border-t pt-3" aria-label={panel.advanced}>
       <button
         type="button"

@@ -8,7 +8,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
 fn add(library: &Library, dir: &tempfile::TempDir, title: &str, bytes: usize) -> Recording {
   let source = dir.path().join("take.wav");
   fs::write(&source, vec![title.as_bytes()[0]; bytes]).unwrap();
-  let new = NewRecording { kind: Kind::Voice, title, source: &source, duration_ms: 1000, peaks: vec![0.5], cloned: false, model: Some("voice".into()), project: None };
+  let new = NewRecording { kind: Kind::Voice, title, source: &source, duration_ms: 1000, peaks: vec![0.5], cloned: false, designed: false, model: Some("voice".into()), project: None };
   let recording = library.add(new).unwrap();
   assert!(!source.exists());
   recording
@@ -87,7 +87,7 @@ fn tells_same_sized_tracks_apart() {
   // A new recording takes the freed file name.
   let source = dir.path().join("take.wav");
   fs::write(&source, vec![9; 10]).unwrap();
-  let new = NewRecording { kind: Kind::Music, title: "Alpha", source: &source, duration_ms: 1, peaks: vec![], cloned: false, model: None, project: None };
+  let new = NewRecording { kind: Kind::Music, title: "Alpha", source: &source, duration_ms: 1, peaks: vec![], cloned: false, designed: false, model: None, project: None };
   let new = library.add(new).unwrap().id;
   assert_eq!(library.open(new).unwrap().0, path);
   assert_eq!(library.open(old), Err(LibraryError::Missing));
@@ -131,7 +131,7 @@ fn windows_can_add_at_the_same_time() {
         for number in 0..5 {
           let source = dir.path().join(format!("{window}.wav"));
           fs::write(&source, vec![1; 10 + number]).unwrap();
-          let new = NewRecording { kind: Kind::Music, title: "Same", source: &source, duration_ms: 1, peaks: vec![], cloned: false, model: None, project: None };
+          let new = NewRecording { kind: Kind::Music, title: "Same", source: &source, duration_ms: 1, peaks: vec![], cloned: false, designed: false, model: None, project: None };
           library.add(new).unwrap();
         }
       });
@@ -220,6 +220,7 @@ fn replaces_a_current_render_in_place() {
     duration_ms: 2000,
     peaks: vec![],
     cloned: false,
+    designed: false,
     model: Some("voice".into()),
     project: Some("123".into()),
   };
@@ -231,6 +232,6 @@ fn replaces_a_current_render_in_place() {
   assert_eq!(library.projects_of(&[first.id]).unwrap(), ["123"]);
   library.delete_many(&[first.id]).unwrap();
   fs::write(&source, "x").unwrap();
-  let again = NewRecording { kind: Kind::Voice, title: "x", source: &source, duration_ms: 1, peaks: vec![], cloned: false, model: None, project: None };
+  let again = NewRecording { kind: Kind::Voice, title: "x", source: &source, duration_ms: 1, peaks: vec![], cloned: false, designed: false, model: None, project: None };
   assert!(matches!(library.replace(first.id, again), Err(LibraryError::Missing)));
 }

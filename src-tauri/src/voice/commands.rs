@@ -5,7 +5,7 @@ use super::engine::{Request, VoiceEngine};
 use super::error::VoiceError;
 use super::samples::{SampleKey, Samples};
 use super::voices::{self, Voice};
-use crate::clones::store::Clones;
+use crate::clones::store::{Clones, Origin};
 use crate::library::commands as library;
 use crate::library::names;
 use crate::library::store::Kind;
@@ -80,7 +80,11 @@ fn preview_text(text: &str) -> &str {
 pub fn list_voices(clones: State<'_, Clones>) -> Vec<Voice> {
   let cloned = clones.list().unwrap_or_default();
   let of = |pack: &'static Pack| {
-    if voices::can_clone(pack) { cloned.iter().map(|clone| clone.voice(pack)).collect() } else { voices::of(pack) }
+    let mut list = voices::of(pack);
+    if voices::speaks_recordings(pack) {
+      list.extend(cloned.iter().map(|clone| clone.voice(pack)));
+    }
+    list
   };
   manifest::packs().iter().flat_map(of).collect()
 }
@@ -130,29 +134,31 @@ pub struct Voicing<'a> {
   pub delivery: Option<&'a super::delivery::Delivery>,
 }
 
-/// Speaks `text` into `output`. True with the speech when it is in a cloned voice.
+/// Speaks `text` into `output`, with where its voice came from when it is one from My Voices.
 pub async fn synthesize(
   app: &AppHandle,
   voicing: &Voicing<'_>,
   text: &str,
   output: &std::path::Path,
   report: impl Fn(f32),
-) -> Result<(super::engine::Speech, bool), VoiceError> {
+) -> Result<(super::engine::Speech, Option<Origin>), VoiceError> {
   let (engine, models, clones) = (app.state::<VoiceEngine>(), app.state::<ModelManager>(), app.state::<Clones>());
   let model = manifest::find(voicing.model).ok_or(VoiceError::Request)?;
-  let (voice, reference) = if voices::can_clone(model) {
+  let (voice, reference, origin) = if voices::is_recorded(model, voicing.voice) {
     let clone = clones.find(voicing.voice).map_err(|_| VoiceError::Reference)?;
-    (clone.voice(model), Some(clones.path(&clone)))
+    (clone.voice(model), Some(clones.path(&clone)), Some(clone.origin))
   } else {
-    (voices::find(model, voicing.voice).ok_or(VoiceError::Request)?, None)
+    (voices::find(model, voicing.voice).ok_or(VoiceError::Request)?, None, None)
   };
   let engine_model = model.voice.as_ref().ok_or(VoiceError::Request)?;
   let plan = crate::load::current(app);
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
   };
-  // A preset's embedding file for ZONOS3, a built-in voice's name for Qwen3-TTS.
+  // A preset's embedding file for ZONOS3, a built-in voice's name for Qwen3-TTS; a voice from My
+  // Voices has its recording instead.
   let embedding = match engine_model.family.as_str() {
+    _ if reference.is_some() => None,
     "qwen3_tts" => voices::built_in(voice.speaker),
     _ => voices::embedding(voice.speaker),
   };
@@ -176,7 +182,7 @@ pub async fn synthesize(
     output,
   };
   let speech = engine.speak(locate, &request, plan, report).await?;
-  Ok((speech, reference.is_some()))
+  Ok((speech, origin))
 }
 
 /// Speaks a queued request; a finished recording goes to the library.
@@ -213,14 +219,15 @@ pub async fn render(app: &AppHandle, request: SpeechRequest, report: impl Fn(f32
       takes.keep(id);
       Ok(Take { id, duration_ms: speech.duration_ms, peaks: speech.peaks })
     }
-    Ok((speech, cloned)) => {
+    Ok((speech, origin)) => {
       let finished = library::Finished {
         kind: Kind::Voice,
         title: text,
         source: output.clone(),
         duration_ms: speech.duration_ms,
         peaks: speech.peaks,
-        cloned,
+        cloned: origin == Some(Origin::Cloned),
+        designed: origin == Some(Origin::Designed),
         model: Some(model.id.clone()),
         project: None,
       };

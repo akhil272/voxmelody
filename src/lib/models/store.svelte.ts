@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { preferences } from "#lib/preferences/store.svelte.js";
-import { groupFamilies, pickVariant, toModelError } from "#lib/utils.js";
+import { byRecordedLanguages, groupFamilies, pickVariant, toModelError } from "#lib/utils.js";
 import * as api from "./api.js";
 import type { Graphics, LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
 
@@ -12,8 +12,25 @@ class ModelStore {
   location = $state<LocationStatus | null>(null);
   locationError = $state<ModelError | null>(null);
 
-  /** The model that speaks in cloned voices. */
-  cloning = $derived(this.catalog.find((model) => model.voice?.family === "pocket"));
+  /** The model My Voices uses: an installed one that speaks them, else the one to get. */
+  cloning = $derived(
+    byRecordedLanguages(this.catalog.filter((model) => this.isInstalled(model.id)))[0] ??
+      byRecordedLanguages(this.catalog.filter((model) => !model.conditions))[0],
+  );
+
+  /** The models that design voices and clean up recordings, for My Voices. */
+  designer = $derived(this.catalog.find((model) => !!model.design));
+  cleaner = $derived(this.catalog.find((model) => !!model.cleanup));
+  conversation = $derived(this.catalog.find((model) => !!model.conversation));
+  /** The listening check, which also finds each line in a conversation. */
+  listener = $derived(this.catalog.find((model) => !!model.listening));
+
+  /** Every language a voice from My Voices can speak with the installed models. */
+  recordedLanguages = $derived([
+    ...new Set(
+      this.catalog.filter((model) => this.isInstalled(model.id)).flatMap((model) => model.voice?.recordedLanguages ?? []),
+    ),
+  ]);
 
   async init() {
     if (!isTauri()) return;

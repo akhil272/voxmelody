@@ -637,7 +637,10 @@
       "voice": {
         "family": "pocket",
         "file": "",
-        "variesEachTake": true
+        "variesEachTake": true,
+        "recordedLanguages": [
+          "en-us"
+        ]
       },
       "recommendedMemory": 4294967296,
       "runsOn": "processor",
@@ -707,7 +710,14 @@
       ],
       "voice": {
         "family": "zonos3",
-        "file": "gguf/backbone-ptq.gguf"
+        "file": "gguf/backbone-ptq.gguf",
+        "recordedLanguages": [
+          "en-gb",
+          "en-us",
+          "es",
+          "fr",
+          "de"
+        ]
       },
       "recommendedMemory": 4294967296,
       "pageUrl": "https://huggingface.co/Zyphra/ZONOS3-Mini",
@@ -858,6 +868,10 @@
         "variesEachTake": true,
         "graphicsMemory": 5905580032,
         "speed": false,
+        "recordedLanguages": [
+          "en-us",
+          "zh"
+        ],
         "delivery": {
           "choices": [
             "natural",
@@ -914,6 +928,118 @@
           "path": "Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf",
           "size": 1142622368,
           "sha256": "d37d7be5f34ee71a495fe7f391267f1cab88e91b7b7b257df07061eecdea936e"
+        }
+      ]
+    },
+    {
+      "id": "voice-design",
+      "kind": "tool",
+      "name": "Voice design",
+      "author": "Qwen",
+      "released": "2026-01-21",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "runsOn": "either",
+      "parameters": "1.7B",
+      "precision": "8-bit",
+      "languages": [
+        "en-us",
+        "zh",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
+      "recommendedMemory": 8589934592,
+      "design": {
+        "family": "qwen3_tts",
+        "file": "Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf",
+        "graphicsMemory": 3758096384
+      },
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "sources": [
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
+      ],
+      "files": [
+        {
+          "path": "Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf",
+          "size": 2817000064,
+          "sha256": "b86e03d1d2077bbaed157ab7a7fc646c3e309e69afa52c5e1c86b622b4715057"
+        }
+      ]
+    },
+    {
+      "id": "voice-cleanup",
+      "kind": "tool",
+      "name": "Voice clean-up",
+      "author": "Inworld",
+      "released": "2026-11-14",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "64M",
+      "precision": "32-bit",
+      "languages": [],
+      "recommendedMemory": 2147483648,
+      "cleanup": {
+        "family": "voice_isolator",
+        "file": "voice-isolator-offline-f32.gguf"
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/inworld/voice-isolator",
+      "sources": [
+        "https://huggingface.co/Etherll/voice-isolator-GGUF/resolve/76a44d3262a3f248f02d34142857af0cec9c91ce/"
+      ],
+      "files": [
+        {
+          "path": "voice-isolator-offline-f32.gguf",
+          "size": 256289664,
+          "sha256": "2ad7c614f2a1b8258f314167a62e124683c2a28511b0c5b17cda4625fde9ca54"
+        }
+      ]
+    },
+    {
+      "id": "conversation",
+      "kind": "tool",
+      "name": "Natural conversation",
+      "author": "Microsoft",
+      "released": "2025-08-25",
+      "licence": "MIT",
+      "restricted": true,
+      "runsOn": "either",
+      "processorSeconds": 6,
+      "parameters": "1.5B",
+      "precision": "8-bit",
+      "languages": [
+        "en-us",
+        "zh"
+      ],
+      "recommendedMemory": 8589934592,
+      "conditions": {
+        "licence": "VibeVoice model card",
+        "version": "c00898d257e6b46004e3e2866a47534085fb685a",
+        "url": "https://huggingface.co/microsoft/VibeVoice-1.5B/blob/c00898d257e6b46004e3e2866a47534085fb685a/README.md"
+      },
+      "conversation": {
+        "family": "vibevoice",
+        "file": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
+        "graphicsMemory": 7516192768,
+        "speakers": 4
+      },
+      "pageUrl": "https://huggingface.co/microsoft/VibeVoice-1.5B",
+      "sources": [
+        "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/260c7cdefe0c7508190235869deae079782dd5e4/"
+      ],
+      "files": [
+        {
+          "path": "VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf",
+          "size": 3224706114,
+          "sha256": "e9ca80a31ffe7e4726fcad9798ba10ba1e514d89174fd48ea548d21022e0e6f8"
         }
       ]
     },
