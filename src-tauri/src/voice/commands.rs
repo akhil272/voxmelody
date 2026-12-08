@@ -16,7 +16,9 @@ use crate::takes::{Take, Takes};
 pub const MAX_CHARACTERS: usize = 10_000;
 const PREVIEW_CHARACTERS: usize = 160;
 const SPEED: std::ops::RangeInclusive<f32> = 0.5..=1.5;
-const PAUSE: std::ops::RangeInclusive<f32> = 1.0..=5.0;
+/// Below 1 shortens the gaps between sentences: within one render, and in a project by trimming
+/// the silence each sentence ends with. Above 1 lengthens them.
+const PAUSE: std::ops::RangeInclusive<f32> = 0.5..=5.0;
 const MAX_THREADS: u32 = 64;
 const MAX_STEPS: u32 = 32;
 

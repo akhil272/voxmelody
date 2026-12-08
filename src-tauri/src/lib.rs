@@ -82,6 +82,7 @@ pub fn run() {
       projects::commands::save_project,
       projects::commands::new_project,
       projects::commands::rename_project,
+      projects::commands::delete_project,
       projects::commands::list_projects,
       projects::commands::read_project,
       projects::commands::change_sentences,

@@ -139,7 +139,7 @@ class VoiceStore {
     this.#apply(project);
     this.opened += 1;
     await this.#loadRender();
-    void this.#autoRender();
+    void this.#rejoin();
   }
 
   /** Saves the open project and starts an empty one, ready for the kind of script chosen. */
@@ -177,6 +177,29 @@ class VoiceStore {
       if (project) this.adopt(project);
     }
     return true;
+  }
+
+  /** Deletes a project and its audio; when it was open, the latest other project opens, or an empty one. */
+  async deleteProject(id: string) {
+    const job = this.renders[id]?.job;
+    if (job !== null && job !== undefined) await jobs.cancel(job);
+    const open = this.project?.id === id;
+    if (open) {
+      // An edit waiting to save would bring the project back.
+      if (this.#saveTimer) clearTimeout(this.#saveTimer);
+      this.#saveTimer = null;
+      await this.#saving;
+    }
+    await projects.deleteProject(id);
+    if (!open || this.project?.id !== id) return;
+    playback.unload();
+    this.project = null;
+    this.script = "";
+    this.#history = [];
+    this.#lastSaved = this.#snapshot();
+    const next = (await projects.listProjects().catch(() => []))[0];
+    if (next) await this.openProject(next.id);
+    else await this.newProject();
   }
 
   async renameProject(title: string) {
@@ -221,7 +244,7 @@ class VoiceStore {
       // A change to the whole project's voice waits for Update all, so a slip never starts a long render.
       if (voiceChanged && project && project.sentences.some((sentence) => sentence.outOfDate)) this.pendingAll = true;
       if (project && !project.sentences.some((sentence) => sentence.outOfDate)) this.pendingAll = false;
-      void this.#autoRender();
+      void this.#rejoin();
     } catch {
       this.saveError = true;
     }
@@ -282,16 +305,18 @@ class VoiceStore {
     return this.#reloading;
   }
 
-  /** Renders edited sentences on their own once a project has been generated. */
-  async #autoRender() {
+  /**
+   * Joins the takes again when only the join is out of date, as after a pause or take change.
+   * Speech is made only when asked for: Generate, Update, Retry or New take, never while typing.
+   */
+  async #rejoin() {
     const project = this.project;
-    if (!project || project.libraryId === null || this.pendingAll || this.renders[project.id]) return;
-    const waiting = project.sentences.filter((sentence) => sentence.outOfDate && !sentence.failed).length;
-    if (waiting === 0 && !project.renderOutOfDate) return;
-    await this.#render(project.id, waiting <= INTERACTIVE_SENTENCES);
+    if (!project || project.libraryId === null || !project.renderOutOfDate || this.renders[project.id]) return;
+    if (project.sentences.some((sentence) => sentence.outOfDate)) return;
+    await this.#render(project.id, true);
   }
 
-  /** Renders whatever is out of date now, for when an edit was not picked up on its own. */
+  /** Renders whatever is out of date now: edited sentences, then the join. */
   async update() {
     await this.save();
     const project = this.project;
@@ -312,11 +337,11 @@ class VoiceStore {
     this.renders[id] = { job: null, total: waiting + extra };
     const cancelled = await this.#follow(id, start).finally(() => delete this.renders[id]);
     // Another project may be open now; its own edits render on their own.
-    if (this.project?.id !== id) return void this.#autoRender();
+    if (this.project?.id !== id) return void this.#rejoin();
     await this.#reload();
     await this.#loadRender();
-    // Cancelling stops here; anything edited during the render goes next.
-    if (!cancelled) void this.#autoRender();
+    // Edits made during the render wait for Update; only a join that fell behind runs again.
+    if (!cancelled) void this.#rejoin();
   }
 
   /** Queues a project's render and waits for it; true when it was cancelled. Errors show only on that project. */
@@ -342,18 +367,18 @@ class VoiceStore {
     await this.#render(project.id, true, () => projects.newTakes(project.id, ids, count), ids.length * count);
   }
 
-  /** Shows a project Rust changed, keeping the script being typed, and renders what that needs. */
+  /** Shows a project Rust changed, keeping the script being typed, and joins again when that is all it needs. */
   adopt(project: Project) {
     if (this.project?.id !== project.id) return;
     this.project = { ...project, script: this.project.script };
-    void this.#autoRender();
+    void this.#rejoin();
   }
 
   /** Shows a restored version and joins its takes again. */
   async restored(project: Project) {
     this.#apply(project);
     await this.#loadRender();
-    void this.#autoRender();
+    void this.#rejoin();
   }
 
   /** Renders every out-of-date sentence after a change to the whole project's voice. */
@@ -366,7 +391,7 @@ class VoiceStore {
   async retry() {
     if (!this.project) return;
     this.project = await projects.retrySentences(this.project.id);
-    void this.#autoRender();
+    await this.update();
   }
 
   /** Cancels the open project's render, never another project's. */
@@ -374,7 +399,7 @@ class VoiceStore {
     if (this.jobId !== null) await jobs.cancel(this.jobId);
   }
 
-  /** Changes the voice, speed, pause after or lock of some sentences; they render on their own. */
+  /** Changes the voice, speed, pause after or lock of some sentences; new speech waits for Update. */
   async changeSentences(ids: number[], change: OwnChange) {
     await this.save();
     const project = this.project;
@@ -405,7 +430,7 @@ class VoiceStore {
     if (url) await playback.playSentence(first.id, url);
   }
 
-  /** The caret moved to another sentence: an edit waiting to save goes now, so it renders at once. */
+  /** The caret moved to another sentence: an edit waiting to save goes now, so its state shows at once. */
   leaveSentence() {
     if (this.#saveTimer) void this.save();
   }
@@ -573,7 +598,7 @@ class VoiceStore {
       voice: voice.id,
       speed: this.speed,
       preview,
-      pause: advanced ? this.pause : DEFAULT_PAUSE,
+      pause: this.pause,
       threads: AUTO,
       steps: advanced ? this.steps : AUTO,
     };
