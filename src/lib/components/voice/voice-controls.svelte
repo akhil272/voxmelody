@@ -1,8 +1,6 @@
 <script lang="ts">
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
-  import MinusIcon from "@lucide/svelte/icons/minus";
-  import PlusIcon from "@lucide/svelte/icons/plus";
-  import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
+  import AdvancedSection from "#lib/components/shared/advanced-section.svelte";
   import Field from "#lib/components/shared/field.svelte";
   import ModelField from "#lib/components/shared/model-field.svelte";
   import SpeakersPanel from "#lib/components/voice/speakers-panel.svelte";
@@ -13,7 +11,6 @@
   import { Slider } from "#lib/components/ui/slider/index.js";
   import { COPY, PAUSE, ROUTES, SPEED } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import { preferences } from "#lib/preferences/store.svelte.js";
   import { countOwnVoices, wordsIn } from "#lib/utils.js";
   import { inspector } from "#lib/voice/inspector.svelte.js";
   import { listening } from "#lib/voice/listening.svelte.js";
@@ -66,33 +63,21 @@
       <Slider bind:value={voice.pause} {...PAUSE} label={copy.pauses} disabled={busy} />
     </Field>
     {#if voice.current?.cloned}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
-    <section class="flex flex-col gap-4 border-t pt-3" aria-label={panel.advanced}>
-      <button
-        type="button"
-        class="-mx-1 flex items-center gap-2 rounded-md px-1 py-1 text-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40"
-        aria-expanded={preferences.advanced}
-        onclick={() => preferences.setAdvanced(!preferences.advanced)}
-      >
-        <SlidersHorizontalIcon class="size-4 text-muted-foreground" />
-        <span class="flex-1 text-left">{panel.advanced}</span>
-        {#if preferences.advanced}<MinusIcon class="size-4" />{:else}<PlusIcon class="size-4" />{/if}
-      </button>
-      {#if preferences.advanced}
-        <ModelField kind="voice" disabled={busy} />
-        <VoiceAdvanced />
-        <Field label={panel.pronunciation}>
-          <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "words")}>
-            {respelled > 0 ? panel.editPronunciation(respelled) : panel.addPronunciation}
+    <AdvancedSection label={panel.advanced}>
+      <ModelField kind="voice" disabled={busy} />
+      <VoiceAdvanced />
+      <Field label={panel.pronunciation}>
+        <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "words")}>
+          {respelled > 0 ? panel.editPronunciation(respelled) : panel.addPronunciation}
+        </Button>
+      </Field>
+      {#if checking}
+        <Field label={panel.check}>
+          <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "check")}>
+            {listening.flagged.length > 0 ? panel.review(listening.flagged.length) : panel.reviewAll}
           </Button>
         </Field>
-        {#if checking}
-          <Field label={panel.check}>
-            <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "check")}>
-              {listening.flagged.length > 0 ? panel.review(listening.flagged.length) : panel.reviewAll}
-            </Button>
-          </Field>
-        {/if}
       {/if}
-    </section>
+    </AdvancedSection>
   </div>
 </Card>

@@ -93,7 +93,13 @@ pub fn definitions() -> Vec<Value> {
         "music": { "type": "integer", "description": "Recording id of kind music" },
         "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
         "intro": { "type": "number", "minimum": 0, "maximum": 10, "default": 2 },
-        "outro": { "type": "number", "minimum": 1, "maximum": 10, "default": 3 }
+        "outro": { "type": "number", "minimum": 1, "maximum": 10, "default": 3 },
+        "duck": { "type": "boolean", "default": true, "description": "Lowers the music while the voice speaks" },
+        "lift": {
+          "type": "string", "enum": ["subtle", "balanced", "strong"], "default": "balanced",
+          "description": "How much the music rises in pauses"
+        },
+        "fit": { "type": "boolean", "default": true, "description": "Repeats short music to the end" }
       }),
       &["voice", "music"],
     ),
@@ -217,7 +223,8 @@ async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, S
 }
 
 async fn mix(app: &AppHandle, given: Value) -> Result<Value, String> {
-  let request = arguments::<MixRequest>(MIX, json!({ "volume": 0.5, "intro": 2, "outro": 3 }), given)?;
+  let defaults = json!({ "volume": 0.5, "intro": 2, "outro": 3, "duck": true, "lift": "balanced", "fit": true });
+  let request = arguments::<MixRequest>(MIX, defaults, given)?;
   saved(app, render(app, Submission::Mix, request).await?)
 }
 

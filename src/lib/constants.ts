@@ -48,11 +48,14 @@ export { SLEEVE_GRAIN, SLEEVE_PALETTES, SLEEVE_TEMPLATES, SLEEVE_UNITS } from ".
 export type { SleevePalette, SleeveTemplate } from "./constants/music-art.js";
 export {
   DEFAULT_INTRO,
+  DEFAULT_LIFT,
   DEFAULT_MUSIC_VOLUME,
   DEFAULT_OUTRO,
   INTRO,
+  LIFT_OPTIONS,
   MUSIC_VOLUME,
   OUTRO,
+  PREVIEW_DELAY_MS,
 } from "./constants/mix.js";
 export { RECORDING_UI } from "./constants/recordings.js";
 export { ALL, DEFAULT_FILTER, KIND_OPTIONS, MAX_MODEL_BYTES, SIZE_OPTIONS, SORT_OPTIONS } from "./constants/models.js";
