@@ -39,12 +39,23 @@ export function waveformHeights(count: number) {
 const BAR_PIXELS = 3;
 
 /**
- * At most as many bars as fit in `pixels`, each the loudest of the peaks it covers, so a long
- * project still shows its shape when each sentence is only a few pixels wide.
+ * As many bars as fit in `pixels`, so every sentence of a project draws bars of the same width.
+ * Fewer peaks than bars are spread out smoothly; more are each the loudest of the peaks they cover,
+ * so a long project still shows its shape when each sentence is only a few pixels wide.
  */
 export function fitPeaks(peaks: number[], pixels: number): number[] {
-  const count = Math.max(1, Math.min(peaks.length, Math.floor(pixels / BAR_PIXELS)));
-  if (count >= peaks.length) return peaks;
+  const count = Math.max(1, Math.floor(pixels / BAR_PIXELS));
+  if (peaks.length === 0) return [];
+  if (count === peaks.length) return peaks;
+  if (count > peaks.length) {
+    const last = peaks.length - 1;
+    return Array.from({ length: count }, (_, index) => {
+      const at = count === 1 ? 0 : (index / (count - 1)) * last;
+      const low = Math.floor(at);
+      const high = Math.min(low + 1, last);
+      return peaks[low] + (peaks[high] - peaks[low]) * (at - low);
+    });
+  }
   const size = peaks.length / count;
   return Array.from({ length: count }, (_, index) =>
     Math.max(...peaks.slice(Math.floor(index * size), Math.max(Math.floor((index + 1) * size), Math.floor(index * size) + 1))),

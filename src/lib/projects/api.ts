@@ -36,6 +36,11 @@ export function renameProject(id: string, title: string) {
   return invoke<Project>("rename_project", { id, title });
 }
 
+/** Deletes a project with its takes and its Library recording. */
+export function deleteProject(id: string) {
+  return invoke<void>("delete_project", { id });
+}
+
 /** Newest first. */
 export function listProjects() {
   return invoke<ProjectSummary[]>("list_projects");

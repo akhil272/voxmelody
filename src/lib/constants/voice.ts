@@ -35,7 +35,8 @@ export const DEFAULT_SPEED = 1;
 export const SPEED = { min: 0.5, max: 1.5, step: 0.05 };
 
 export const DEFAULT_PAUSE = 1;
-export const PAUSE = { min: 1, max: 5, step: 0.5 };
+/** Below 1 trims the silence each sentence ends with; above 1 adds to it. */
+export const PAUSE = { min: 0.5, max: 5, step: 0.25 };
 /** Zero lets the app choose. */
 export const AUTO = 0;
 export const VOICE_STEPS = { min: 0, max: 16, step: 1 };

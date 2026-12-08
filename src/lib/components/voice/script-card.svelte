@@ -196,18 +196,67 @@
   }
 </script>
 
-<!-- One paragraph of the script: who reads it, what its audio needs, and its text, edited in place. -->
+<!-- One paragraph of the script: its text, edited in place, then who reads it and what its audio needs. -->
 <article
   class={cn(
     "group -mx-3 rounded-xl px-3 py-1.5 transition-colors",
     busy ? "bg-accent/60" : editing ? "bg-muted/60" : "hover:bg-muted/40",
   )}
 >
+  {#if editing}
+    <textarea
+      bind:this={box}
+      use:autosize
+      value={text}
+      {placeholder}
+      rows="1"
+      spellcheck="true"
+      aria-label={COPY.voice.script}
+      class="block w-full resize-none bg-transparent text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 outline-none select-text placeholder:text-muted-foreground"
+      oninput={(event) => onchange(event.currentTarget.value)}
+      onkeydown={key}
+      onkeyup={report}
+      onmouseup={report}
+      onselect={report}
+      onfocus={report}
+    ></textarea>
+  {:else}
+    <!-- Clicking the text edits it where it was clicked; Enter does the same from the keyboard. -->
+    <div
+      bind:this={body}
+      role="textbox"
+      tabindex="0"
+      aria-multiline="true"
+      aria-label={COPY.voice.script}
+      class={cn(
+        "cursor-text rounded-sm text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 whitespace-pre-wrap outline-none select-text focus-visible:ring-3 focus-visible:ring-ring/40",
+        !text && "text-muted-foreground",
+      )}
+      onmouseup={open}
+      onkeydown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        onedit(null);
+      }}
+    >
+      <!-- No whitespace between the pieces: the text keeps its own spacing. -->
+      {#if text}{#each pieces as piece (piece.from)}{@const sentence = piece.marks.find((mark) => mark.startsWith("s"))}{@const said = saidAs(piece.marks)}<span
+            class={cn(
+              sentence && playing !== null && sentence === `s${playing}` && "bg-accent",
+              sentence && outOfDate.has(sentence) && "underline decoration-warning/60 decoration-dotted underline-offset-4",
+              sentence && flags.has(sentence) && "underline decoration-warning decoration-wavy underline-offset-4",
+              said && "underline decoration-primary decoration-dotted decoration-2 underline-offset-4",
+              piece.marks.includes("spoken") && "rounded bg-primary text-primary-foreground",
+            )}
+            title={said}>{piece.text}</span
+          >{/each}{:else}{placeholder}{/if}
+    </div>
+  {/if}
   {#if sentences.length > 0 || text}
-    <!-- The passage's details stay out of the way until it is pointed at, unless it needs something. -->
+    <!-- Under the text, so each passage reads first; its details stay out of the way until it is pointed at, unless it needs something. -->
     <div
       class={cn(
-        "mb-1 flex min-h-7 items-center justify-between gap-2 transition-opacity",
+        "mt-1 flex min-h-7 items-center justify-between gap-2 transition-opacity",
         !loud && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
       )}
     >
@@ -343,55 +392,6 @@
           {/if}
         </div>
       {/if}
-    </div>
-  {/if}
-  {#if editing}
-    <textarea
-      bind:this={box}
-      use:autosize
-      value={text}
-      {placeholder}
-      rows="1"
-      spellcheck="true"
-      aria-label={COPY.voice.script}
-      class="block w-full resize-none bg-transparent text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 outline-none select-text placeholder:text-muted-foreground"
-      oninput={(event) => onchange(event.currentTarget.value)}
-      onkeydown={key}
-      onkeyup={report}
-      onmouseup={report}
-      onselect={report}
-      onfocus={report}
-    ></textarea>
-  {:else}
-    <!-- Clicking the text edits it where it was clicked; Enter does the same from the keyboard. -->
-    <div
-      bind:this={body}
-      role="textbox"
-      tabindex="0"
-      aria-multiline="true"
-      aria-label={COPY.voice.script}
-      class={cn(
-        "cursor-text rounded-sm text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 whitespace-pre-wrap outline-none select-text focus-visible:ring-3 focus-visible:ring-ring/40",
-        !text && "text-muted-foreground",
-      )}
-      onmouseup={open}
-      onkeydown={(event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        onedit(null);
-      }}
-    >
-      <!-- No whitespace between the pieces: the text keeps its own spacing. -->
-      {#if text}{#each pieces as piece (piece.from)}{@const sentence = piece.marks.find((mark) => mark.startsWith("s"))}{@const said = saidAs(piece.marks)}<span
-            class={cn(
-              sentence && playing !== null && sentence === `s${playing}` && "bg-accent",
-              sentence && outOfDate.has(sentence) && "underline decoration-warning/60 decoration-dotted underline-offset-4",
-              sentence && flags.has(sentence) && "underline decoration-warning decoration-wavy underline-offset-4",
-              said && "underline decoration-primary decoration-dotted decoration-2 underline-offset-4",
-              piece.marks.includes("spoken") && "rounded bg-primary text-primary-foreground",
-            )}
-            title={said}>{piece.text}</span
-          >{/each}{:else}{placeholder}{/if}
     </div>
   {/if}
 </article>

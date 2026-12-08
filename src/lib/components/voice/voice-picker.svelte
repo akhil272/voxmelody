@@ -1,5 +1,6 @@
 <script lang="ts">
   import SearchIcon from "@lucide/svelte/icons/search";
+  import { tick, untrack } from "svelte";
   import OptionSelect from "#lib/components/shared/option-select.svelte";
   import VoiceRow from "#lib/components/voice/voice-row.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
@@ -29,30 +30,47 @@
   let filter = $state<(typeof VOICE_FILTERS)[number]>("all");
   let active = $state(0);
   let list = $state<HTMLElement | null>(null);
+  /**
+   * Voices listed under Favourites when it opened. One unstarred there stays until the view changes,
+   * so the list never jumps under the pointer and the star can be put back.
+   */
+  let listed = $state<string[]>([]);
 
   const sections = $derived(
     voiceSections(voice.choices, preferences.recentVoices, {
       search,
       language,
       favourites: filter === "favourites",
-      isFavourite: (key) => preferences.isFavourite(key),
+      isFavourite: (key) => preferences.isFavourite(key) || listed.includes(key),
     }),
   );
   const flat = $derived(sections.flatMap(({ choices }) => choices));
   const rowId = (index: number) => `${LIST_ID}-${index}`;
 
-  // The chosen voice starts active, so arrows move from it.
+  // The chosen voice starts active, so arrows move from it. Only a new view resets it, never a star.
   $effect.pre(() => {
-    const index = flat.findIndex(({ key }) => key === voice.current?.key);
-    active = Math.max(index, 0);
+    void language;
+    void filter;
+    untrack(() => {
+      active = Math.max(flat.findIndex(({ key }) => key === voice.current?.key), 0);
+      scrollTo(active);
+    });
   });
 
-  $effect(() => {
-    document.getElementById(rowId(active))?.scrollIntoView({ block: "nearest" });
-  });
+  /** Brings a row into view; only keyboard moves and a new view scroll the list. */
+  function scrollTo(index: number) {
+    void tick().then(() => document.getElementById(rowId(index))?.scrollIntoView({ block: "nearest" }));
+  }
 
   function move(step: number) {
-    if (flat.length > 0) active = Math.min(Math.max(active + step, 0), flat.length - 1);
+    if (flat.length === 0) return;
+    active = Math.min(Math.max(active + step, 0), flat.length - 1);
+    scrollTo(active);
+  }
+
+  function show(next: string) {
+    filter = next === "favourites" ? "favourites" : "all";
+    listed = filter === "favourites" ? voice.choices.filter(({ key }) => preferences.isFavourite(key)).map(({ key }) => key) : [];
   }
 
   function choose(choice: VoiceChoice | undefined) {
@@ -74,8 +92,8 @@
     const keys: Record<string, () => void> = {
       ArrowDown: () => move(1),
       ArrowUp: () => (active === 0 ? document.getElementById(`${LIST_ID}-search`)?.focus() : move(-1)),
-      Home: () => (active = 0),
-      End: () => (active = Math.max(flat.length - 1, 0)),
+      Home: () => move(-flat.length),
+      End: () => move(flat.length),
       " ": () => choice && void voice.toggleSample(choice),
       Enter: () => choose(choice),
     };
@@ -100,7 +118,10 @@
         aria-activedescendant={flat.length > 0 ? rowId(active) : undefined}
         autocomplete="off"
         spellcheck={false}
-        oninput={() => (active = 0)}
+        oninput={() => {
+          active = 0;
+          scrollTo(0);
+        }}
         onkeydown={onSearchKey}
       />
     </div>
@@ -119,7 +140,7 @@
         label={copy.show}
         value={filter}
         options={VOICE_FILTERS.map((value) => ({ value, label: copy.filters[value] }))}
-        onchange={(value: string) => (filter = value === "favourites" ? "favourites" : "all")}
+        onchange={show}
       />
     </div>
   </div>

@@ -27,7 +27,7 @@
     void voice.refreshEstimate();
   });
 
-  /** Generated once: edits render on their own and this shows their state. */
+  /** Generated once: edits wait for Update, and this shows their state. */
   const generated = $derived(voice.project?.libraryId !== null && voice.project?.libraryId !== undefined);
   const sentences = $derived(voice.project?.sentences ?? []);
   const waiting = $derived(sentences.filter(({ outOfDate, failed }) => outOfDate && !failed).length);

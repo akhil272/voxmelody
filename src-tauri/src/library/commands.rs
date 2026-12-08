@@ -170,6 +170,13 @@ async fn delete(app: &AppHandle, library: &Library, ids: Vec<u64>) -> Result<(),
   result
 }
 
+/// Deletes recordings as the Library's Delete does, for a project deleted in Voice Studio, and tells the Library.
+pub async fn remove(app: &AppHandle, ids: Vec<u64>) -> Result<(), LibraryError> {
+  let result = delete(app, &app.state::<Library>(), ids).await;
+  let _ = app.emit(CHANGED_EVENT, ());
+  result
+}
+
 /// Deletes recordings a music session let go of, and tells the Library.
 pub async fn discard(app: &AppHandle, ids: Vec<u64>) -> Result<(), LibraryError> {
   if ids.is_empty() {

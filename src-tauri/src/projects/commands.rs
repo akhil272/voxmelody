@@ -674,6 +674,18 @@ pub fn delete_with(app: &AppHandle, ids: &[String]) {
   }
 }
 
+/// Deletes a project with its takes and its Library card, as Voice Studio's Delete Project does.
+/// Files exported from it stay where they were saved.
+#[tauri::command]
+pub async fn delete_project(app: AppHandle, id: String) -> Result<(), ProjectError> {
+  let card = app.state::<Projects>().load(&id).ok().and_then(|project| project.summary().library_id);
+  if let Some(card) = card {
+    crate::library::commands::remove(&app, vec![card]).await.map_err(|_| ProjectError::Storage)?;
+  }
+  delete_with(&app, &[id]);
+  Ok(())
+}
+
 /// Keeps a project's title in step when its Library card is renamed.
 pub fn rename_with(app: &AppHandle, id: &str, title: &str) {
   let _ = app.state::<Projects>().change(id, |project| project.rename(title));

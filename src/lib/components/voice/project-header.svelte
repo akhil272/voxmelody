@@ -5,13 +5,16 @@
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import MenuItem from "#lib/components/shared/menu-item.svelte";
   import PageHeader from "#lib/components/shared/page-header.svelte";
   import TitleEditor from "#lib/components/shared/title-editor.svelte";
+  import DeleteProjectDialog from "#lib/components/voice/delete-project-dialog.svelte";
   import NewProjectDialog from "#lib/components/voice/new-project-dialog.svelte";
+  import ProjectsDialog from "#lib/components/voice/projects-dialog.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
-  import { COPY, RECENT_PROJECTS, ROUTES } from "#lib/constants.js";
+  import { COPY, RECENT_PROJECTS } from "#lib/constants.js";
   import * as projects from "#lib/projects/api.js";
   import type { ProjectSummary } from "#lib/projects/types.js";
   import { formatDate, formatTime } from "#lib/utils.js";
@@ -22,6 +25,8 @@
   let open = $state(false);
   let starting = $state(false);
   let recent = $state<ProjectSummary[]>([]);
+  let all = $state(false);
+  let deleting = $state<{ id: string; title: string } | null>(null);
   const title = $derived(voice.project?.title ?? copy.untitled);
 
   async function showRecent(next: boolean) {
@@ -48,7 +53,7 @@
           }}
         />
       {:else}
-        <!-- The title opens the project menu: new, rename and recent drafts sit with the document they affect. -->
+        <!-- The title opens the project menu: new, rename, delete and recent drafts sit with the document they affect. -->
         <Popover bind:open={() => open, showRecent}>
           <PopoverTrigger>
             {#snippet child({ props })}
@@ -82,6 +87,14 @@
                 >
                   <span class="flex items-center gap-2.5"><PencilIcon class="size-4 text-muted-foreground" />{copy.rename}</span>
                 </MenuItem>
+                <MenuItem
+                  onclick={() => {
+                    open = false;
+                    deleting = voice.project;
+                  }}
+                >
+                  <span class="flex items-center gap-2.5 text-destructive"><Trash2Icon class="size-4" />{copy.delete}</span>
+                </MenuItem>
               {/if}
               <p class="mt-2 mb-1 border-t px-2 pt-2.5 text-[0.625rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                 {copy.recent}
@@ -104,7 +117,14 @@
                 <p class="px-2 py-4 text-center text-sm text-muted-foreground">{copy.none}</p>
               {/each}
               <div class="mt-1 border-t pt-1">
-                <Button variant="link" size="sm" href={ROUTES.library} onclick={() => (open = false)}>{copy.showAll}</Button>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onclick={() => {
+                    open = false;
+                    all = true;
+                  }}>{copy.showAll}</Button
+                >
               </div>
             </div>
           </PopoverContent>
@@ -124,3 +144,5 @@
   {/snippet}
 </PageHeader>
 <NewProjectDialog bind:open={starting} />
+<ProjectsDialog bind:open={all} />
+<DeleteProjectDialog bind:project={deleting} />

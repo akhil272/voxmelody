@@ -16,7 +16,8 @@ use crate::voice::commands::{Voicing, synthesize};
 use crate::voice::error::VoiceError;
 use crate::voice::voices;
 
-/// Added between sentences for each step of Pause above normal; each take keeps its own edges.
+/// Added between sentences for each step of Pause above normal, and trimmed from the silence a
+/// sentence ends with below it; speech is never cut.
 const SENTENCE_GAP: f32 = 0.3;
 /// Between paragraphs at normal Pause. To be tuned by listening.
 const PARAGRAPH_GAP: f32 = 0.5;
@@ -159,7 +160,7 @@ pub(super) struct Measured {
 /// after the take before it. Below zero trims that take's trailing silence.
 pub(super) fn gap_before(start: Start, pause: f32, after: f32) -> f32 {
   let base = match start {
-    Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
+    Start::Sentence => SENTENCE_GAP * (pause - 1.0),
     Start::Paragraph => PARAGRAPH_GAP * pause,
     Start::Turn => TURN_GAP * pause,
   };
@@ -288,7 +289,7 @@ pub fn join(mut parts: Vec<Part>, pause: f32) -> (Vec<f32>, u32, Vec<Span>) {
   for (index, part) in parts.into_iter().enumerate() {
     if index > 0 {
       let base = match part.start {
-        Start::Sentence => SENTENCE_GAP * (pause - 1.0).max(0.0),
+        Start::Sentence => SENTENCE_GAP * (pause - 1.0),
         Start::Paragraph => PARAGRAPH_GAP * pause,
         Start::Turn => TURN_GAP * pause,
       };
@@ -711,6 +712,18 @@ mod tests {
     turn[2].start = Start::Turn;
     let (joined, _, _) = join(turn, 1.0);
     assert_eq!(joined.len(), crate::audio::frames(3.0 + TURN_GAP, rate));
+    // Shorter trims the silence sentences end with, and shortens paragraph gaps.
+    let quiet = || {
+      let mut parts = parts();
+      for part in &mut parts {
+        let frames = crate::audio::frames(0.2, rate) * CHANNELS;
+        let length = part.samples.len();
+        part.samples[length - frames..].fill(0.0);
+      }
+      parts
+    };
+    let (shorter, _, _) = join(quiet(), 0.5);
+    assert_eq!(shorter.len(), crate::audio::frames(3.0 - 0.15 + 0.25, rate));
   }
 
   #[test]

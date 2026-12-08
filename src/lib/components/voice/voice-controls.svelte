@@ -11,7 +11,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { Slider } from "#lib/components/ui/slider/index.js";
-  import { COPY, ROUTES, SPEED } from "#lib/constants.js";
+  import { COPY, PAUSE, ROUTES, SPEED } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { countOwnVoices, wordsIn } from "#lib/utils.js";
@@ -61,6 +61,10 @@
         <Slider bind:value={voice.speed} {...SPEED} label={panel.speed} disabled={busy} />
       </Field>
     {/if}
+    <!-- The gaps between sentences and paragraphs, for every model; changing them only joins the audio again. -->
+    <Field label={copy.pauses} hint={copy.pauseValue(voice.pause)}>
+      <Slider bind:value={voice.pause} {...PAUSE} label={copy.pauses} disabled={busy} />
+    </Field>
     {#if voice.current?.cloned}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
     <section class="flex flex-col gap-4 border-t pt-3" aria-label={panel.advanced}>
       <button

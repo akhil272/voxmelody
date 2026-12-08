@@ -108,7 +108,8 @@ class PreferenceStore {
   }
 
   #change(values: Partial<Preferences>) {
-    this.#values = { ...this.#values, ...values };
+    // Changed in place, so only what reads a changed setting updates: starring a voice never rebuilds every list.
+    Object.assign(this.#values, values);
     // The choice still applies until the app closes when it cannot be saved.
     if (isTauri()) void api.savePreferences($state.snapshot(this.#values)).catch(() => undefined);
   }
