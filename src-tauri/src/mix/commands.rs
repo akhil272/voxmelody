@@ -1,10 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
-use serde::Deserialize;
-use tauri::{AppHandle, Manager};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
 
 use super::error::MixError;
-use super::render::{self, Settings};
+use super::render::{self, Settings, Sources};
 use crate::audio::{CHANNELS, wav};
 use crate::library::commands as library;
 use crate::library::store::{Kind, Library};
@@ -25,7 +26,7 @@ pub struct MixRequest {
 
 impl MixRequest {
   fn is_valid(&self) -> bool {
-    let Settings { volume, intro, outro } = self.settings;
+    let Settings { volume, intro, outro, .. } = self.settings;
     VOLUME.contains(&volume) && INTRO.contains(&intro) && OUTRO.contains(&outro)
   }
 }
@@ -47,6 +48,78 @@ fn create(library: &Library, request: &MixRequest, output: &Path) -> Result<Mixe
   let (cloned, designed) = library.voice_marks(request.voice)?;
   let duration_ms = frames * 1000 / u64::from(render::RATE);
   Ok(Mixed { title, cloned, designed, duration_ms, peaks: wav::peaks(&samples, PEAKS) })
+}
+
+/// The recordings of the last preview, so a change of settings mixes again without reading them.
+struct Prepared {
+  voice: PathBuf,
+  music: PathBuf,
+  sources: Sources,
+}
+
+/// The newest mix preview. Only one pair of recordings is kept, and only while Mix is open.
+pub struct Preview {
+  takes: Takes,
+  prepared: Mutex<Option<Prepared>>,
+}
+
+pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+  let dir = crate::models::commands::data_dir(app)?.join("cache").join("mix-preview");
+  app.manage(Preview { takes: Takes::new(dir)?, prepared: Mutex::default() });
+  Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewTake {
+  path: PathBuf,
+  #[serde(flatten)]
+  take: Take,
+}
+
+fn preview(library: &Library, preview: &Preview, request: &MixRequest) -> Result<PreviewTake, MixError> {
+  let (voice, _) = library.open_kind(request.voice, Kind::Voice)?;
+  let (music, _) = library.open_kind(request.music, Kind::Music)?;
+  // One at a time, so an older preview never replaces a newer one; the next reuses these recordings.
+  let mut prepared = preview.prepared.lock().map_err(|_| MixError::Output)?;
+  if prepared.as_ref().is_none_or(|kept| kept.voice != voice || kept.music != music) {
+    *prepared = None;
+    let sources = render::prepare(wav::read(&voice)?, wav::read(&music)?).ok_or(MixError::Audio)?;
+    *prepared = Some(Prepared { voice, music, sources });
+  }
+  let sources = &prepared.as_ref().ok_or(MixError::Output)?.sources;
+  let samples = render::mix(sources, &request.settings);
+  let (id, path) = preview.takes.reserve();
+  if let Err(error) = wav::write(&path, &samples, render::RATE) {
+    preview.takes.discard(id);
+    return Err(error.into());
+  }
+  preview.takes.keep(id);
+  drop(prepared);
+  let duration_ms = (samples.len() / CHANNELS) as u64 * 1000 / u64::from(render::RATE);
+  Ok(PreviewTake { path, take: Take { id, duration_ms, peaks: wav::peaks(&samples, PEAKS) } })
+}
+
+/// Mixes straight away into a file the page streams, without adding it to the library.
+#[tauri::command]
+pub async fn preview_mix(app: AppHandle, request: MixRequest) -> Result<PreviewTake, MixError> {
+  check(&request)?;
+  let handle = app.clone();
+  let mixed = tauri::async_runtime::spawn_blocking(move || {
+    preview(&handle.state::<Library>(), &handle.state::<Preview>(), &request)
+  })
+  .await
+  .unwrap_or(Err(MixError::Output))?;
+  app.asset_protocol_scope().allow_file(&mixed.path).map_err(|_| MixError::Output)?;
+  Ok(mixed)
+}
+
+/// Frees the kept recordings when Mix closes.
+#[tauri::command]
+pub fn end_mix_preview(preview: State<'_, Preview>) {
+  if let Ok(mut prepared) = preview.prepared.lock() {
+    *prepared = None;
+  }
 }
 
 /// Refuses a request before it is queued.
@@ -107,6 +180,8 @@ mod tests {
     assert!(!valid(r#""volume":1,"intro":11,"outro":3"#));
     assert!(!valid(r#""volume":1,"intro":0,"outro":0"#));
     assert!(!valid(r#""volume":1,"intro":0"#));
+    assert!(valid(r#""volume":0.5,"intro":0,"outro":3,"duck":false,"lift":"strong","fit":false"#));
+    assert!(!valid(r#""volume":0.5,"intro":0,"outro":3,"lift":"loud""#));
   }
 
   /// Mixes real recordings when the paths are set, for listening and transcription.
@@ -121,7 +196,7 @@ mod tests {
       return;
     };
     let volume = std::env::var("VOXMELODY_TEST_MIX_VOLUME").map_or(0.5, |text| text.parse().unwrap());
-    let settings = Settings { volume, intro: 2.0, outro: 3.0 };
+    let settings = serde_json::from_value(serde_json::json!({ "volume": volume, "intro": 2, "outro": 3 })).unwrap();
     let (voice, music) = (wav::read(voice.as_ref()).unwrap(), wav::read(music.as_ref()).unwrap());
     wav::write(output.as_ref(), &render::render(voice, music, &settings).unwrap(), render::RATE).unwrap();
   }

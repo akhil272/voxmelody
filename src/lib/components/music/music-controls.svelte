@@ -1,9 +1,8 @@
 <script lang="ts">
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
-  import MinusIcon from "@lucide/svelte/icons/minus";
-  import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
+  import AdvancedSection from "#lib/components/shared/advanced-section.svelte";
   import MusicAdvanced from "#lib/components/music/music-advanced.svelte";
   import MusicModelSelect from "#lib/components/music/music-model-select.svelte";
   import Field from "#lib/components/shared/field.svelte";
@@ -14,7 +13,6 @@
   import { Slider } from "#lib/components/ui/slider/index.js";
   import { COPY, CUSTOM_LENGTH, LENGTH, MUSIC_KEYS, ROUTES, SONG_LANGUAGES, SONG_LENGTH } from "#lib/constants.js";
   import { music } from "#lib/music/store.svelte.js";
-  import { preferences } from "#lib/preferences/store.svelte.js";
   import { formatTime, lengthOptions } from "#lib/utils.js";
 
   const copy = COPY.music;
@@ -83,31 +81,19 @@
         />
       </Field>
     {/if}
-    <section class="flex flex-col gap-4 border-t pt-3" aria-label={copy.advanced}>
-      <button
-        type="button"
-        class="-mx-1 flex items-center gap-2 rounded-md px-1 py-1 text-sm font-medium outline-none hover:text-secondary focus-visible:ring-3 focus-visible:ring-ring/40"
-        aria-expanded={preferences.advanced}
-        onclick={() => preferences.setAdvanced(!preferences.advanced)}
+    <AdvancedSection label={copy.advanced} tone="music">
+      <!-- Only what the chosen model follows. -->
+      <MusicAdvanced />
+      <Button
+        variant="ghost"
+        size="sm"
+        class="-ml-2 self-start text-muted-foreground"
+        disabled={!music.customised}
+        onclick={() => music.resetAdvanced()}
       >
-        <SlidersHorizontalIcon class="size-4 text-muted-foreground" />
-        <span class="flex-1 text-left">{copy.advanced}</span>
-        {#if preferences.advanced}<MinusIcon class="size-4" />{:else}<PlusIcon class="size-4" />{/if}
-      </button>
-      {#if preferences.advanced}
-        <!-- Only what the chosen model follows. -->
-        <MusicAdvanced />
-        <Button
-          variant="ghost"
-          size="sm"
-          class="-ml-2 self-start text-muted-foreground"
-          disabled={!music.customised}
-          onclick={() => music.resetAdvanced()}
-        >
-          <RotateCcwIcon />
-          {copy.resetAdvanced}
-        </Button>
-      {/if}
-    </section>
+        <RotateCcwIcon />
+        {copy.resetAdvanced}
+      </Button>
+    </AdvancedSection>
   </div>
 </Card>

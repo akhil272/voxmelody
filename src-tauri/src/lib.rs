@@ -36,6 +36,7 @@ pub fn run() {
       models::commands::setup(app.handle())?;
       library::commands::setup(app.handle())?;
       takes::setup(app.handle())?;
+      mix::commands::setup(app.handle())?;
       clones::commands::setup(app.handle())?;
       music::commands::setup(app.handle())?;
       voice::commands::setup(app.handle())?;
@@ -151,6 +152,8 @@ pub fn run() {
       clones::design::discard_design,
       mcp::commands::assistant_command,
       takes::read_take,
+      mix::commands::preview_mix,
+      mix::commands::end_mix_preview,
       library::commands::list_recordings,
       library::commands::recording_source,
       library::commands::rename_recording,

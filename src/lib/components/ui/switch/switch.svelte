@@ -10,9 +10,10 @@
     hideLabel?: boolean;
     /** The smaller size, for the title bar. */
     size?: "default" | "sm";
+    disabled?: boolean;
   }
 
-  let { checked, label, onchange, hideLabel = false, size = "default" }: Props = $props();
+  let { checked, label, onchange, hideLabel = false, size = "default", disabled }: Props = $props();
 </script>
 
 <label class={cn("flex shrink-0 items-center font-medium", size === "sm" ? "gap-2 text-xs text-muted-foreground" : "gap-2.5 text-sm")}>
@@ -20,10 +21,11 @@
   <SwitchPrimitive.Root
     data-slot="switch"
     {checked}
+    {disabled}
     onCheckedChange={onchange}
     aria-label={label}
     class={cn(
-      "inline-flex items-center rounded-full bg-border p-0.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 data-[state=checked]:bg-primary",
+      "inline-flex items-center rounded-full bg-border p-0.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-60 data-[state=checked]:bg-primary",
       size === "sm" ? "h-5 w-8" : "h-6 w-10",
     )}
   >
