@@ -294,6 +294,19 @@ impl Library {
     failed.map_or(Ok(()), |error| Err(error.into()))
   }
 
+  /// Copies recordings into `folder` under their titles, never over a file already there.
+  /// One that cannot be copied is skipped, and the first such error is returned after the rest are done.
+  pub fn export_many(&self, ids: &[u64], folder: &Path) -> Result<(), LibraryError> {
+    let mut failed = None;
+    for id in ids {
+      let copied = self.open(*id).and_then(|(path, title)| Ok(store_in(folder, &path, &title)?));
+      if let Err(error) = copied {
+        failed = failed.or(Some(error));
+      }
+    }
+    failed.map_or(Ok(()), Err)
+  }
+
   /// Points a recording at its moved file, along with any others moved beside it.
   pub fn relink(&self, id: u64, chosen: &Path) -> Result<(), LibraryError> {
     let _lock = self.lock()?;

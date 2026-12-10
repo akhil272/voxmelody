@@ -208,6 +208,15 @@ pub struct SessionSummary {
   pub updated_ms: u64,
   pub takes: usize,
   pub current: bool,
+  /// Its takes' Library recordings, so the Library can show their artwork and numbers.
+  pub recordings: Vec<FiledTake>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FiledTake {
+  pub recording: u64,
+  pub number: u32,
 }
 
 /// Pairs each take with its recording; takes whose recordings were deleted are dropped.
@@ -249,6 +258,11 @@ pub fn list_music_sessions(sessions: State<'_, MusicSessions>) -> Result<Vec<Ses
       .map(|session| SessionSummary {
         current: current.as_deref() == Some(session.id.as_str()),
         takes: session.takes.len(),
+        recordings: session
+          .takes
+          .iter()
+          .map(|take| FiledTake { recording: take.recording, number: take.number })
+          .collect(),
         id: session.id,
         name: session.name,
         updated_ms: session.updated_ms,

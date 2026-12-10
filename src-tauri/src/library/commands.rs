@@ -152,11 +152,6 @@ pub async fn rename_recording(
   Ok(())
 }
 
-#[tauri::command]
-pub async fn delete_recording(app: AppHandle, library: State<'_, Library>, id: u64) -> Result<(), LibraryError> {
-  delete(&app, &library, vec![id]).await
-}
-
 /// Deleting a project's card deletes the project and its takes too; a music take leaves its session.
 async fn delete(app: &AppHandle, library: &Library, ids: Vec<u64>) -> Result<(), LibraryError> {
   let listed = ids.clone();
@@ -219,6 +214,24 @@ pub async fn export_recording(
   Ok(true)
 }
 
+/// Copies several recordings into a folder the person picks. Returns false when they close the picker.
+#[tauri::command]
+pub async fn export_recordings(app: AppHandle, library: State<'_, Library>, ids: Vec<u64>) -> Result<bool, LibraryError> {
+  let Some(folder) = pick_folder(&app).await? else { return Ok(false) };
+  run(&library, move |library| library.export_many(&ids, &folder)).await?;
+  Ok(true)
+}
+
+/// Waits for the system folder picker. `None` when the user closes it.
+async fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>, LibraryError> {
+  let (sender, receiver) = tokio::sync::oneshot::channel();
+  app.dialog().file().pick_folder(move |folder| {
+    let _ = sender.send(folder);
+  });
+  let Ok(Some(folder)) = receiver.await else { return Ok(None) };
+  folder.into_path().map(Some).map_err(|_| LibraryError::Storage)
+}
+
 /// The path comes from the system file picker, never from the page.
 #[tauri::command]
 pub async fn relink_recording(app: AppHandle, library: State<'_, Library>, id: u64) -> Result<bool, LibraryError> {
@@ -235,12 +248,7 @@ pub async fn save_folder(library: State<'_, Library>) -> Result<SaveFolder, Libr
 /// Returns false when the user closes the folder picker. The path comes from the picker, never from the page.
 #[tauri::command]
 pub async fn change_save_folder(app: AppHandle, library: State<'_, Library>) -> Result<bool, LibraryError> {
-  let (sender, receiver) = tokio::sync::oneshot::channel();
-  app.dialog().file().pick_folder(move |folder| {
-    let _ = sender.send(folder);
-  });
-  let Ok(Some(folder)) = receiver.await else { return Ok(false) };
-  let folder = folder.into_path().map_err(|_| LibraryError::Storage)?;
+  let Some(folder) = pick_folder(&app).await? else { return Ok(false) };
   run(&library, move |library| library.set_save_folder(Some(&folder))).await?;
   Ok(true)
 }

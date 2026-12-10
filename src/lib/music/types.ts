@@ -93,6 +93,8 @@ export interface MusicSessionSummary {
   updatedMs: number;
   takes: number;
   current: boolean;
+  /** Its takes' Library recordings. */
+  recordings: { recording: number; number: number }[];
 }
 
 export interface MusicExample {
