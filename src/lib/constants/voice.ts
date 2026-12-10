@@ -30,7 +30,9 @@ export const MAX_NEW_TAKES = 3;
 /** The most sentences one new take can cover, as the app allows. */
 export const MAX_TAKE_SENTENCES = 50;
 /** How many projects Recent lists. */
-export const RECENT_PROJECTS = 10;
+export const RECENT_PROJECTS = 5;
+/** A browse list this long gets a search box. */
+export const BROWSE_SEARCH_FROM = 8;
 export const DEFAULT_SPEED = 1;
 export const SPEED = { min: 0.5, max: 1.5, step: 0.05 };
 

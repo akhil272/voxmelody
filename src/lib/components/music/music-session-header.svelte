@@ -6,11 +6,13 @@
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import SessionsDialog from "#lib/components/music/sessions-dialog.svelte";
   import MusicSleeve from "#lib/components/music/music-sleeve.svelte";
   import MenuItem from "#lib/components/shared/menu-item.svelte";
   import PageHeader from "#lib/components/shared/page-header.svelte";
   import TitleEditor from "#lib/components/shared/title-editor.svelte";
   import { AlertDialog } from "#lib/components/ui/alert-dialog/index.js";
+  import { Button } from "#lib/components/ui/button/index.js";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
   import { COPY, MAX_SESSION_NAME, RECENT_SESSIONS } from "#lib/constants.js";
   import * as api from "#lib/music/api.js";
@@ -22,11 +24,13 @@
   let renaming = $state(false);
   let deleting = $state(false);
   let open = $state(false);
-  let recent = $state<MusicSessionSummary[]>([]);
+  let all = $state(false);
+  let listed = $state<MusicSessionSummary[]>([]);
+  const recent = $derived(listed.slice(0, RECENT_SESSIONS));
 
   async function showMenu(next: boolean) {
     open = next;
-    if (next) recent = (await api.listSessions().catch(() => [])).slice(0, RECENT_SESSIONS);
+    if (next) listed = await api.listSessions().catch(() => []);
   }
 
   function run(action: () => void) {
@@ -64,7 +68,7 @@
               </button>
             {/snippet}
           </PopoverTrigger>
-          <PopoverContent class="w-80 p-1.5" align="start">
+          <PopoverContent class="max-h-(--bits-popover-content-available-height) w-80 overflow-y-auto p-1.5 [scrollbar-width:thin]" align="start">
             <div class="flex flex-col">
               <MenuItem onclick={() => run(() => void music.newSession())}>
                 <span class="flex items-center gap-2.5"><PlusIcon class="size-4 text-muted-foreground" />{copy.newSession}</span>
@@ -96,6 +100,10 @@
               {/each}
               {#if recent.length < 2}
                 <p class="px-2 py-3 text-center text-xs text-muted-foreground">{copy.none}</p>
+              {:else}
+                <div class="mt-1 border-t pt-1">
+                  <Button variant="link" size="sm" onclick={() => run(() => (all = true))}>{copy.showAll(listed.length)}</Button>
+                </div>
               {/if}
             </div>
           </PopoverContent>
@@ -114,6 +122,7 @@
     </div>
   {/snippet}
 </PageHeader>
+<SessionsDialog bind:open={all} />
 <AlertDialog
   bind:open={deleting}
   title={copy.deleteTitle(music.title)}

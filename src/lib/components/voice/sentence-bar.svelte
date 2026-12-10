@@ -5,6 +5,7 @@
   import LockIcon from "@lucide/svelte/icons/lock";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
+  import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import MenuItem from "#lib/components/shared/menu-item.svelte";
   import DeliveryForm from "#lib/components/voice/delivery-form.svelte";
   import PronunciationForm from "#lib/components/voice/pronunciation-form.svelte";
@@ -21,7 +22,7 @@
   } from "#lib/constants.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import type { OwnChange } from "#lib/projects/types.js";
-  import { cn, commonOf, contextSentences, isRespellable, sentenceNumber, sharedDelivery } from "#lib/utils.js";
+  import { activeDelivery, cn, commonOf, contextSentences, deliveryLabel, deliveryTint, isRespellable, sentenceNumber, sharedDelivery } from "#lib/utils.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import { takes } from "#lib/voice/takes.svelte.js";
   import type { VoiceChoice } from "#lib/voice/types.js";
@@ -44,6 +45,13 @@
   const cloned = $derived(!!voice.current?.cloned && chosen.every(({ own }) => !own.voice));
   /** Delivery shows only when every chosen sentence's voice is expressive. */
   const expressive = $derived(sharedDelivery(chosen) !== null);
+  /** The delivery every chosen sentence has, named on the button. */
+  const delivery = $derived.by(() => {
+    const said = chosen.map(activeDelivery);
+    return commonOf(said.map((item) => JSON.stringify(item))) ? said[0] : null;
+  });
+  /** Only some of a sentence's words are selected; delivery still changes all of it. */
+  const partial = $derived(!!text.trim() && !!chosen.at(-1) && (!text.includes(chosen[0].text) || !text.includes(chosen.at(-1)!.text)));
   /** Speed shows only when every chosen sentence's voice has a pace control. */
   const paced = $derived(chosen.every(({ speed }) => speed));
   /** Every chosen sentence's voice reads differently each time. */
@@ -134,11 +142,14 @@
       <Popover open={open === "delivery"} onOpenChange={(next) => setOpen("delivery", next)}>
         <PopoverTrigger>
           {#snippet child({ props })}
-            <Button variant="ghost" size="sm" {...props}>{COPY.voice.delivery.button}<ChevronDownIcon /></Button>
+            <Button variant="ghost" size="sm" {...props} style={delivery ? `background-color: ${deliveryTint(delivery)}` : undefined}>
+              {#if delivery}<SparklesIcon />{deliveryLabel(delivery)}{:else}{COPY.voice.delivery.button}{/if}
+              <ChevronDownIcon />
+            </Button>
           {/snippet}
         </PopoverTrigger>
         <PopoverContent class="w-96 p-4" align="start">
-          <DeliveryForm {ids} onclose={() => (open = null)} />
+          <DeliveryForm {ids} {partial} onclose={() => (open = null)} />
         </PopoverContent>
       </Popover>
     {/if}

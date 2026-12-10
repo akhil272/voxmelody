@@ -18,7 +18,7 @@
 
 <!-- Every full reading of the project, newest first: play one, or bring an earlier one back. -->
 <div class="flex flex-col gap-1">
-    {#each versions as version, index (version.id)}
+    {#each versions as version (version.id)}
       {@const playing = takes.isPlayingVersion(version)}
       <div
         class={cn(
@@ -35,7 +35,7 @@
           onclick={() => takes.playVersion(version)}
         >
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-sm font-semibold">{copy.take(versions.length - index)}</span>
+            <span class="text-sm font-semibold">{copy.take(version.id)}</span>
             <span class="truncate text-xs text-muted-foreground tabular-nums">
               {version.available ? describeChange(version.change, (model, id) => voice.voiceName(model, id)) : copy.unavailable}
             </span>

@@ -18,7 +18,7 @@ const BACKUP: &str = "music-sessions.bak";
 const TEMPORARY: &str = "music-sessions.part";
 const DAMAGED: &str = "music-sessions.damaged";
 /// Takes a session holds. The oldest take that is not kept makes room for a new one.
-pub const MAX_TAKES: usize = 10;
+pub const MAX_TAKES: usize = 5;
 pub const MAX_NAME: usize = 70;
 /// A name made from a description keeps its first few words.
 const NAME_WORDS: usize = 4;
@@ -242,8 +242,8 @@ impl MusicSessions {
     })
   }
 
-  /// Adds a finished take. Returns the recordings of the oldest takes that are not kept
-  /// and no longer fit, for deleting. Kept takes are never removed here.
+  /// Adds a finished take. When the session is full, returns the recording of the oldest take that
+  /// is not kept, for deleting: one at most, so a session from when more fitted never loses several.
   pub fn add_take(&self, id: &str, take: StoredTake) -> Result<Vec<u64>, MusicError> {
     self.edit(|index| {
       let session = index.find_mut(id)?;
@@ -252,10 +252,11 @@ impl MusicSessions {
       session.takes.push(take);
       let mut pruned = Vec::new();
       // The new take is last and never makes room for itself.
-      while session.takes.len() > MAX_TAKES {
+      if session.takes.len() > MAX_TAKES {
         let older = session.takes.len() - 1;
-        let Some(oldest) = session.takes[..older].iter().position(|take| !take.kept) else { break };
-        pruned.push(session.takes.remove(oldest).recording);
+        if let Some(oldest) = session.takes[..older].iter().position(|take| !take.kept) {
+          pruned.push(session.takes.remove(oldest).recording);
+        }
       }
       Ok(pruned)
     })
@@ -395,17 +396,21 @@ mod tests {
       assert!(sessions.add_take(&id, take(number, u64::from(number) + 100)).unwrap().is_empty());
     }
     sessions.keep(&id, 1, true).unwrap();
-    assert_eq!(sessions.add_take(&id, take(11, 111)).unwrap(), vec![102]);
+    assert_eq!(sessions.add_take(&id, take(6, 106)).unwrap(), vec![102]);
     let session = sessions.open(Some(&id)).unwrap();
     assert_eq!(session.takes.len(), MAX_TAKES);
     assert_eq!(session.takes[0].number, 1);
-    assert_eq!(session.next_take, 12);
+    assert_eq!(session.next_take, 7);
     // When every take is kept, a finished take is still added.
-    for number in 3..=11 {
+    for number in 3..=6 {
       sessions.keep(&id, number, true).unwrap();
     }
-    assert!(sessions.add_take(&id, take(12, 112)).unwrap().is_empty());
+    assert!(sessions.add_take(&id, take(7, 107)).unwrap().is_empty());
     assert_eq!(sessions.open(Some(&id)).unwrap().takes.len(), MAX_TAKES + 1);
+    // A session over the limit loses one take at a time.
+    sessions.keep(&id, 1, false).unwrap();
+    sessions.keep(&id, 3, false).unwrap();
+    assert_eq!(sessions.add_take(&id, take(8, 108)).unwrap(), vec![101]);
   }
 
   #[test]

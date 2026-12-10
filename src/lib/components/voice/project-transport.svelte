@@ -37,7 +37,7 @@
   const current = $derived(versions.findIndex(({ current }) => current));
   /** What the player holds: the take in use, and the voice reading it. */
   const title = $derived(
-    current >= 0 ? `${takeCopy.take(versions.length - current)} · ${takeCopy.whole}` : (voice.project?.title ?? ""),
+    current >= 0 ? `${takeCopy.take(versions[current].id)} · ${takeCopy.whole}` : (voice.project?.title ?? ""),
   );
   const meta = $derived(
     voice.current ? `${voice.current.voice.name} · ${COPY.voice.speedValue(voice.speed)}` : "",

@@ -24,14 +24,15 @@
   let renaming = $state(false);
   let open = $state(false);
   let starting = $state(false);
-  let recent = $state<ProjectSummary[]>([]);
+  let listed = $state<ProjectSummary[]>([]);
+  const recent = $derived(listed.slice(0, RECENT_PROJECTS));
   let all = $state(false);
   let deleting = $state<{ id: string; title: string } | null>(null);
   const title = $derived(voice.project?.title ?? copy.untitled);
 
   async function showRecent(next: boolean) {
     open = next;
-    if (next) recent = (await projects.listProjects().catch(() => [])).slice(0, RECENT_PROJECTS);
+    if (next) listed = await projects.listProjects().catch(() => []);
   }
 
   async function openProject(id: string) {
@@ -68,7 +69,7 @@
               </button>
             {/snippet}
           </PopoverTrigger>
-          <PopoverContent class="w-80 p-1.5" align="start">
+          <PopoverContent class="max-h-(--bits-popover-content-available-height) w-80 overflow-y-auto p-1.5 [scrollbar-width:thin]" align="start">
             <div class="flex flex-col">
               <MenuItem
                 onclick={() => {
@@ -116,16 +117,16 @@
               {:else}
                 <p class="px-2 py-4 text-center text-sm text-muted-foreground">{copy.none}</p>
               {/each}
-              <div class="mt-1 border-t pt-1">
+              {#if listed.length > 0}<div class="mt-1 border-t pt-1">
                 <Button
                   variant="link"
                   size="sm"
                   onclick={() => {
                     open = false;
                     all = true;
-                  }}>{copy.showAll}</Button
+                  }}>{copy.showAll(listed.length)}</Button
                 >
-              </div>
+              </div>{/if}
             </div>
           </PopoverContent>
         </Popover>
