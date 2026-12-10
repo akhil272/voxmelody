@@ -751,7 +751,7 @@ impl Project {
   pub fn retitle(&mut self) {
     if !self.named {
       let opening = opening(&self.script, &self.chapters);
-      self.title = opening.as_deref().and_then(names::title).map_or_else(|| UNTITLED.into(), |title| first_words(&title));
+      self.title = opening.as_deref().and_then(names::short).unwrap_or_else(|| UNTITLED.into());
     }
   }
 
@@ -773,7 +773,7 @@ impl Project {
   }
 
   pub fn rename(&mut self, title: &str) -> bool {
-    let Some(title) = names::title(title) else { return false };
+    let Some(title) = names::name(title) else { return false };
     self.title = title;
     self.named = true;
     self.updated_ms = now_ms();
@@ -801,7 +801,6 @@ fn settings_for(project: &Settings, own: &Own) -> Settings {
   settings
 }
 
-/// The opening words of a script, as a title.
 /// The first paragraph that is not a chapter heading, as one line; a script of headings alone gives its first.
 fn opening(script: &str, chapters: &[String]) -> Option<String> {
   let mut lines: Vec<&str> = Vec::new();
@@ -822,14 +821,6 @@ fn opening(script: &str, chapters: &[String]) -> Option<String> {
     first.get_or_insert(paragraph);
   }
   first
-}
-
-fn first_words(title: &str) -> String {
-  const WORDS: usize = 6;
-  let words: Vec<&str> = title.split_whitespace().collect();
-  let short = words.iter().take(WORDS).copied().collect::<Vec<_>>().join(" ");
-  let short = short.trim_end_matches([',', ';', ':', '.', '!', '?', '।']).to_string();
-  if words.len() > WORDS { format!("{short}…") } else { short }
 }
 
 fn reconcile(
@@ -1241,7 +1232,7 @@ mod tests {
     let mut project = projects(&tempfile::tempdir().unwrap()).create("", voice()).unwrap();
     assert_eq!(project.title, UNTITLED);
     project.update("Welcome back to the morning show, everyone. Today", voice());
-    assert_eq!(project.title, "Welcome back to the morning show…");
+    assert_eq!(project.title, "Welcome back");
     // A heading on top is passed over once it is a chapter; a book is named by its title line.
     project.update("Chapter 1
 
@@ -1249,7 +1240,7 @@ The harbour was quiet.", voice());
     assert_eq!(project.title, "Chapter 1");
     project.chapters = vec!["Chapter 1".into()];
     project.retitle();
-    assert_eq!(project.title, "The harbour was quiet");
+    assert_eq!(project.title, "The harbour");
     project.update("The Long Road
 
 Chapter 1

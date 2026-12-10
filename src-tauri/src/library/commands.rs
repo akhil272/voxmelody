@@ -38,6 +38,11 @@ async fn run<T: Send + 'static>(
   tauri::async_runtime::spawn_blocking(move || work(&library)).await.map_err(|_| LibraryError::Storage)?
 }
 
+/// Tells the page to read the library again.
+pub fn changed(app: &AppHandle) {
+  let _ = app.emit(CHANGED_EVENT, ());
+}
+
 /// A take that is ready for the library.
 pub struct Finished<'a> {
   pub kind: Kind,

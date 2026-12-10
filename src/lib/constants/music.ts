@@ -89,7 +89,7 @@ export const MUSIC_GUIDES: Record<string, MusicGuide> = {
 export const DEFAULT_GUIDE: MusicGuide = "aceStep";
 
 /** As long as Rust keeps a session's name. */
-export const MAX_SESSION_NAME = 70;
+export const MAX_SESSION_NAME = 40;
 /** Sessions listed in the session menu. */
 export const RECENT_SESSIONS = 5;
 /** How long Restore stays offered after an example replaces a description. */

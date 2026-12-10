@@ -47,6 +47,13 @@ pub fn run() {
       }
       if !assistant {
         background::setup(app.handle());
+        // Off the main thread, since it reads every project.
+        let handle = app.handle().clone();
+        std::thread::spawn(move || {
+          music::commands::shorten_names(&handle);
+          projects::commands::shorten_names(&handle);
+          library::commands::changed(&handle);
+        });
       }
       jobs::commands::setup(app.handle(), !assistant)?;
       if assistant {

@@ -44,6 +44,16 @@ fn renames_and_deletes() {
 }
 
 #[test]
+fn renames_only_made_names() {
+  let dir = tempfile::tempdir().unwrap();
+  let library = library(&dir);
+  let ids = ["Long old name", "Long old name · Take 02", "Chosen"].map(|title| add(&library, &dir, title, 10).id);
+  library.rename_made(&ids, "Long old name", "Long").unwrap();
+  let titles: Vec<_> = library.find_many(&ids).unwrap().into_iter().map(|recording| recording.title).collect();
+  assert_eq!(titles, ["Long", "Long · Take 02", "Chosen"]);
+}
+
+#[test]
 fn exports_several_without_overwriting() {
   let dir = tempfile::tempdir().unwrap();
   let library = library(&dir);

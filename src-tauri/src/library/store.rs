@@ -239,6 +239,22 @@ impl Library {
     self.save(&index)
   }
 
+  /// Renames recordings that still have the name they were given, leaving those a person renamed.
+  pub fn rename_made(&self, ids: &[u64], old: &str, new: &str) -> Result<(), LibraryError> {
+    let old = names::title(old).ok_or(LibraryError::Storage)?;
+    let _lock = self.lock()?;
+    let mut index = self.load()?;
+    let takes = format!("{old} · Take ");
+    for entry in index.entries.iter_mut().filter(|entry| ids.contains(&entry.id)) {
+      if entry.title == old {
+        entry.title = new.into();
+      } else if let Some(number) = entry.title.strip_prefix(&takes) {
+        entry.title = format!("{new} · Take {number}");
+      }
+    }
+    self.save(&index)
+  }
+
   /// Replaces a recording's audio in place, keeping its id and file name, as a project's
   /// Current render does when its sentences change. `Missing` when it is gone.
   pub fn replace(&self, id: u64, new: NewRecording) -> Result<Recording, LibraryError> {
