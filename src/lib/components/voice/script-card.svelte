@@ -6,10 +6,10 @@
   import PauseIcon from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
-  import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { tick } from "svelte";
   import MenuItem from "#lib/components/shared/menu-item.svelte";
+  import DeliveryChip from "#lib/components/voice/delivery-chip.svelte";
   import VoicePicker from "#lib/components/voice/voice-picker.svelte";
   import { Popover, PopoverContent, PopoverTrigger } from "#lib/components/ui/popover/index.js";
   import { COPY, MAX_TAKE_SENTENCES } from "#lib/constants.js";
@@ -18,10 +18,14 @@
     autosize,
     cn,
     commonOf,
+    deliveryLabel,
+    deliveryRuns,
+    deliveryTint,
     markPieces,
     patternMarks,
     ruleFor,
     sentenceState,
+    sharedDelivery,
     textOffsetAt,
     wordPattern,
     worstState,
@@ -101,7 +105,12 @@
     const project = voice.project?.voice;
     return project ? voice.voiceName(project.model, project.voice) : (voice.current?.voice.name ?? "");
   });
-  const delivery = $derived(sentences.find(({ own }) => own.delivery)?.own.delivery?.choice ?? null);
+  /** The sentences said with a delivery, and which of them a label is pointing at. */
+  const runs = $derived(deliveryRuns(sentences));
+  let pointed = $state<number[]>([]);
+  const delivered = $derived(new Map(runs.flatMap((run) => run.ids.map((id) => [`s${id}`, { id, delivery: run.delivery }]))));
+  /** Delivery is offered only when every sentence's voice can take one. */
+  const expressive = $derived(runs.length === 0 && sharedDelivery(sentences) !== null);
   const locked = $derived(sentences.length > 0 && sentences.every(({ own }) => own.locked));
   const flagged = $derived(sentences.some(({ flag }) => flag));
   const retake = $derived(
@@ -113,7 +122,7 @@
   const single = $derived(sentences.length === 1 ? sentences[0] : null);
   /** Speakers, choices and anything to act on always show above the passage. */
   const loud = $derived(
-    editing || busy || !!speaker || !!delivery || locked || flagged || (generated && status !== "current"),
+    editing || busy || !!speaker || runs.length > 0 || pointed.length > 0 || locked || flagged || (generated && status !== "current"),
   );
   const rules = $derived(words.effective);
   const pattern = $derived(wordPattern(rules));
@@ -140,6 +149,18 @@
       box?.setSelectionRange(at, at);
     });
   });
+
+  /** The wash behind a sentence said with a delivery; the sentence playing keeps its own highlight. */
+  function wash(marks: string[]) {
+    const found = delivered.get(marks.find((mark) => mark.startsWith("s")) ?? "");
+    if (!found || found.id === playing) return undefined;
+    return `background-color: ${deliveryTint(found.delivery, pointed.includes(found.id))}`;
+  }
+
+  function saidWith(marks: string[]) {
+    const found = delivered.get(marks.find((mark) => mark.startsWith("s")) ?? "");
+    return found ? COPY.voice.delivery.mark(deliveryLabel(found.delivery)) : undefined;
+  }
 
   function saidAs(marks: string[]) {
     const found = marks.find((mark) => mark.startsWith("w"));
@@ -204,6 +225,14 @@
   )}
 >
   {#if editing}
+    <div class="relative">
+      {#if runs.length > 0}
+        <!-- The same text under the box, for its washes: it must wrap exactly as the box does. -->
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 text-base leading-[1.75] wrap-break-word whitespace-pre-wrap text-transparent select-none xl:text-[1.0625rem]"
+        >{#each pieces as piece (piece.from)}<span class="rounded-sm" style={wash(piece.marks)}>{piece.text}</span>{/each}</div>
+      {/if}
     <textarea
       bind:this={box}
       use:autosize
@@ -212,7 +241,7 @@
       rows="1"
       spellcheck="true"
       aria-label={COPY.voice.script}
-      class="block w-full resize-none bg-transparent text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 outline-none select-text placeholder:text-muted-foreground"
+      class="relative block w-full resize-none bg-transparent text-base leading-[1.75] xl:text-[1.0625rem] text-foreground/90 outline-none select-text placeholder:text-muted-foreground"
       oninput={(event) => onchange(event.currentTarget.value)}
       onkeydown={key}
       onkeyup={report}
@@ -220,6 +249,7 @@
       onselect={report}
       onfocus={report}
     ></textarea>
+    </div>
   {:else}
     <!-- Clicking the text edits it where it was clicked; Enter does the same from the keyboard. -->
     <div
@@ -242,13 +272,15 @@
       <!-- No whitespace between the pieces: the text keeps its own spacing. -->
       {#if text}{#each pieces as piece (piece.from)}{@const sentence = piece.marks.find((mark) => mark.startsWith("s"))}{@const said = saidAs(piece.marks)}<span
             class={cn(
+              "rounded-sm",
               sentence && playing !== null && sentence === `s${playing}` && "bg-accent",
               sentence && outOfDate.has(sentence) && "underline decoration-warning/60 decoration-dotted underline-offset-4",
               sentence && flags.has(sentence) && "underline decoration-warning decoration-wavy underline-offset-4",
               said && "underline decoration-primary decoration-dotted decoration-2 underline-offset-4",
               piece.marks.includes("spoken") && "rounded bg-primary text-primary-foreground",
             )}
-            title={said}>{piece.text}</span
+            style={piece.marks.includes("spoken") ? undefined : wash(piece.marks)}
+            title={said ?? saidWith(piece.marks)}>{piece.text}</span
           >{/each}{:else}{placeholder}{/if}
     </div>
   {/if}
@@ -315,12 +347,18 @@
             {/if}
           </Popover>
         {/if}
-        {#if delivery}
-          <span class="flex h-6 items-center gap-1 rounded-full bg-accent px-2 text-xs font-medium text-accent-foreground">
-            <SparklesIcon class="size-3" />
-            {COPY.voice.delivery.choices[delivery] ?? delivery}
-          </span>
-        {/if}
+        {#each runs as run (run.ids[0])}
+          <DeliveryChip
+            ids={run.ids}
+            delivery={run.delivery}
+            excerpt={run.ids.length < sentences.length ? run.text : undefined}
+            onpoint={(active: boolean) => (pointed = active ? run.ids : [])}
+          />
+        {:else}
+          {#if expressive}
+            <DeliveryChip {ids} delivery={null} onpoint={(active: boolean) => (pointed = active ? ids : [])} />
+          {/if}
+        {/each}
         {#if locked}
           <span class="flex h-6 items-center gap-1 rounded-full bg-warning-muted px-2 text-xs font-medium text-warning">
             <LockIcon class="size-3" />

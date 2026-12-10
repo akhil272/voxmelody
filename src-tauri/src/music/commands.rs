@@ -343,7 +343,7 @@ mod tests {
       let song = Some(SongRequest { lyrics: "Hello there".into(), language: "en".into() });
       MusicRequest { song, ..request("Jazz", seconds, 0, "") }.is_valid()
     };
-    assert!(sing(0) && sing(240) && !sing(10) && !sing(241));
+    assert!(sing(0) && sing(240) && sing(10) && !sing(9) && !sing(241));
     assert!(!request("Jazz", 0, 0, "").is_valid());
   }
 }

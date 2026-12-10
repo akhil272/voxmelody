@@ -55,6 +55,7 @@
     </Button>
     <Segmented label={copy.useIn} value={scope} options={scopes} onchange={(next: string) => (scope = next as WordScope)} />
   </div>
+  <p class="text-xs text-muted-foreground">{copy.hearHint}</p>
   {#if preferences.advanced}<Checkbox bind:checked={matchCase} label={copy.matchCase} />{/if}
   {#if words.error}<p role="alert" class="text-sm text-destructive">{copy.error}</p>{/if}
   <div class="flex justify-end gap-2">

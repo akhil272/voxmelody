@@ -19,6 +19,8 @@ const ATTEMPTS: u32 = 2;
 const SLOW_SONG_ATTEMPTS: u32 = 1;
 /// Room to trim a silent start without shortening the track.
 const SPARE_SECONDS: u32 = 2;
+/// ACE-Step often ends short tracks early, so it composes at least this much and the rest is cut.
+const SHORTEST_COMPOSED: u32 = 20;
 const WAVEFORM_BARS: usize = 160;
 
 /// Fine control; zero or `None` keeps the model's own choice.
@@ -290,6 +292,7 @@ impl<P: Fn(f32)> Job<'_, P> {
   fn seconds(&self, attempt: u32) -> u32 {
     let seconds = self.request.seconds;
     match self.request.song {
+      None if self.request.model.runtime == MusicRuntime::AceStep => (seconds + SPARE_SECONDS).max(SHORTEST_COMPOSED),
       None => seconds + SPARE_SECONDS,
       Some(_) => seconds + seconds / 4 * (attempt - 1),
     }

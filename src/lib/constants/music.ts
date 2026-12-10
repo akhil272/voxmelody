@@ -11,7 +11,7 @@ export const MUSIC_MODES: { value: MusicMode; label: string }[] = [
 ];
 
 export const MAX_LYRICS_LENGTH = 2500;
-export const SONG_LENGTH = { min: 20, max: 240, step: 5 };
+export const SONG_LENGTH = { min: 10, max: 240, step: 5 };
 export const DEFAULT_SONG_LENGTH = 60;
 /** Zero fits a song to its lyrics. */
 export const AUTO_LENGTH = 0;
@@ -19,8 +19,8 @@ export const AUTO_LENGTH = 0;
 /** Duration choices; Custom opens a slider. Select values cannot be empty. */
 export const CUSTOM_LENGTH = "custom";
 export const FIT_LYRICS = "auto";
-export const INSTRUMENTAL_LENGTHS = [15, 30, 60, 90, 120, 180, 240];
-export const SONG_LENGTHS = [30, 60, 120, 180, 240];
+export const INSTRUMENTAL_LENGTHS = [10, 15, 30, 60, 90, 120, 180, 240];
+export const SONG_LENGTHS = [10, 15, 30, 60, 90, 120, 180, 240];
 
 export const SONG_SECTIONS: { value: SongSection; label: string }[] = [
   { value: "intro", label: COPY.music.sections.intro },
@@ -91,6 +91,6 @@ export const DEFAULT_GUIDE: MusicGuide = "aceStep";
 /** As long as Rust keeps a session's name. */
 export const MAX_SESSION_NAME = 70;
 /** Sessions listed in the session menu. */
-export const RECENT_SESSIONS = 8;
+export const RECENT_SESSIONS = 5;
 /** How long Restore stays offered after an example replaces a description. */
 export const RESTORE_MS = 8000;

@@ -24,10 +24,12 @@ const TAKES: &str = "takes";
 const LAST: &str = "last.txt";
 const VERSION: u32 = 1;
 const UNTITLED: &str = "Untitled project";
-/// Takes kept per sentence besides the one in use, kept ones and those a version uses.
-const RECENT_TAKES: usize = 10;
+/// Takes each sentence holds; those in use, kept or part of a version count towards it but always stay.
+const RECENT_TAKES: usize = 5;
+/// The newest takes always stay, so Try 3 never loses one it just made.
+const NEWEST_TAKES: usize = 3;
 /// Versions kept besides exported ones.
-const RECENT_VERSIONS: usize = 20;
+const RECENT_VERSIONS: usize = 5;
 /// Speeds closer than this are the same speed.
 const SAME_SPEED: f32 = 0.004;
 
@@ -635,8 +637,8 @@ impl Project {
     true
   }
 
-  /// Removes takes no sentence, render or version needs: beyond the newest ten of each sentence,
-  /// oldest first, except the one in use and kept ones.
+  /// Removes the oldest takes of sentences holding more than `RECENT_TAKES`, except those in use,
+  /// kept, or part of a render or version.
   pub fn tidy(&mut self) {
     let mut needed: BTreeSet<String> = self.render_keys().into_iter().collect();
     needed.extend(self.current_render.iter().flat_map(|current| current.keys.clone()));
@@ -647,7 +649,8 @@ impl Project {
       sentence.history.retain(|key| takes.contains_key(key));
       let mut recent: Vec<&String> = sentence.history.iter().filter(|key| !needed.contains(*key)).collect();
       recent.sort_by_key(|key| std::cmp::Reverse(takes.get(*key).map_or(0, |take| take.created_ms)));
-      let keep: BTreeSet<String> = recent.into_iter().take(RECENT_TAKES).cloned().collect();
+      let spare = RECENT_TAKES.saturating_sub(sentence.history.len() - recent.len()).max(NEWEST_TAKES);
+      let keep: BTreeSet<String> = recent.into_iter().take(spare).cloned().collect();
       sentence.history.retain(|key| needed.contains(key) || keep.contains(key));
     }
     let mut used = needed;
@@ -1349,15 +1352,15 @@ While the town slept.", voice());
   }
 
   #[test]
-  fn tidying_keeps_ten_recent_takes_and_those_needed() {
+  fn tidying_keeps_five_takes_and_those_needed() {
     let mut project = projects(&tempfile::tempdir().unwrap()).create("One.", voice()).unwrap();
     render(&mut project);
     let id = project.sentences[0].id;
     let keys: Vec<String> = (1..=14).map(|created| new_take(&mut project, 0, false, created)).collect();
     project.keep_take(&keys[0], true);
     project.tidy();
-    // In use, kept, and the ten newest of the rest.
-    assert_eq!(project.takes_of(id).len(), 12);
+    // In use, kept, and the newest of the rest.
+    assert_eq!(project.takes_of(id).len(), RECENT_TAKES);
     assert!(project.takes.contains_key(&keys[0]) && !project.takes.contains_key(&keys[1]));
   }
 

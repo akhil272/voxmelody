@@ -94,6 +94,11 @@
   --speaker-3: #b45309;
   --speaker-4: #be185d;
   --speaker-5: #4d7c0f;
+  /* Deliveries: a light wash behind a sentence, always named beside it. */
+  --delivery-excited: #be185d;
+  --delivery-calm: #0f766e;
+  --delivery-serious: #1d4edb;
+  --delivery-custom: #5d20e1;
 }
 
 @layer base {

@@ -57,6 +57,7 @@ export {
   voiceSections,
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
+export { groupByAge, matchesSearch, type Age, type BrowseItem } from "./utils/browse.js";
 export { formatClock, formatDate, formatMonth, formatTime } from "./utils/time.js";
 export { effectiveWords, isRespellable, ruleFor, sameWord, wordPattern, wordsIn } from "./utils/words.js";
 export { importScript, markdownToScript, textToScript } from "./utils/markdown.js";
@@ -77,7 +78,7 @@ export {
 export { formatEstimate } from "./utils/estimate.js";
 export { toVoiceError } from "./utils/voice-error.js";
 export { detectDialogue } from "./utils/dialogue.js";
-export { chosenDelivery, deliveryLabel, sharedDelivery } from "./utils/delivery.js";
+export { activeDelivery, chosenDelivery, deliveryLabel, deliveryRuns, deliveryTint, sharedDelivery, type DeliveryRun } from "./utils/delivery.js";
 export { contextSentences, newSpeakerName, nextSpeaker, speakerChoice, speakerColours } from "./utils/speakers.js";
 export { exportChoices, exportSentences, staleSentences, toExportError } from "./utils/export.js";
 export { audiobookIssues, fixAudiobook } from "./utils/audiobook.js";

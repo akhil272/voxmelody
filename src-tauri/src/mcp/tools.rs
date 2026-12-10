@@ -79,7 +79,7 @@ pub fn definitions() -> Vec<Value> {
           "description": "Short lines, with section names such as [Verse], [Chorus] and [Bridge] on their own lines"
         },
         "language": { "type": "string", "enum": LANGUAGES, "description": "Omit for any other language" },
-        "seconds": { "type": "integer", "minimum": 20, "maximum": 240, "description": "Omit to fit the lyrics" },
+        "seconds": { "type": "integer", "minimum": 10, "maximum": 240, "description": "Omit to fit the lyrics" },
         "bpm": { "type": "integer", "minimum": 30, "maximum": 300 },
         "key": { "type": "string", "description": "Such as C major or F# minor" }
       }),

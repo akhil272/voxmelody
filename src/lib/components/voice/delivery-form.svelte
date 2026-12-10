@@ -7,17 +7,25 @@
   import { Slider } from "#lib/components/ui/slider/index.js";
   import { COPY, DELIVERY_INTENSITY, MAX_DELIVERY_INSTRUCTION, NATURAL_DELIVERY } from "#lib/constants.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
-  import { chosenDelivery, sharedDelivery } from "#lib/utils.js";
+  import { activeDelivery, chosenDelivery, sharedDelivery } from "#lib/utils.js";
   import { voice } from "#lib/voice/store.svelte.js";
 
-  /** Delivery for the selected sentences; the result is a new take, and the old one stays (Phase 14). */
-  let { ids, onclose }: { ids: number[]; onclose: () => void } = $props();
+  /** Delivery for some sentences; their audio is out of date until it is updated, and the old takes stay. */
+  interface Props {
+    ids: number[];
+    /** Only some of a sentence's words are selected. */
+    partial?: boolean;
+    onclose: () => void;
+  }
+
+  let { ids, partial, onclose }: Props = $props();
 
   const copy = COPY.voice.delivery;
   const sentences = $derived(voice.project?.sentences.filter(({ id }) => ids.includes(id)) ?? []);
   const options = $derived(sharedDelivery(sentences));
   // Starts from the first sentence's own delivery.
-  const first = $derived(sentences[0]?.own.delivery);
+  const first = $derived(sentences[0] ? activeDelivery(sentences[0]) : null);
+  const delivered = $derived(sentences.some((sentence) => activeDelivery(sentence)));
   // svelte-ignore state_referenced_locally
   let choice = $state(first?.choice ?? NATURAL_DELIVERY);
   // svelte-ignore state_referenced_locally
@@ -42,6 +50,17 @@
       : ids,
   );
 
+  /** A written instruction stands in for the choice, so picking a choice clears it. */
+  function choose(next: string) {
+    choice = next;
+    instruction = "";
+  }
+
+  async function remove() {
+    onclose();
+    await voice.changeSentences(targets, { delivery: null });
+  }
+
   async function apply() {
     if (!options) return;
     onclose();
@@ -51,12 +70,18 @@
 
 {#if options}
   <div class="flex flex-col gap-4">
-    <p class="font-heading font-semibold">{copy.title}</p>
+    <div class="flex flex-col gap-1">
+      <p class="font-heading font-semibold">{copy.title}</p>
+      <p class="text-xs text-muted-foreground">{partial ? copy.partial : copy.appliesTo(targets.length)}</p>
+    </div>
+    {#if sentences.length === 1}
+      <blockquote class="line-clamp-2 border-l-2 border-primary/40 pl-3 text-sm text-muted-foreground">{sentences[0].text}</blockquote>
+    {/if}
     <Segmented
       label={copy.title}
       value={choice}
       options={options.choices.map((value) => ({ value, label: copy.choices[value] ?? value }))}
-      onchange={(next: string) => (choice = next)}
+      onchange={choose}
     />
     {#if options.intensity && choice !== NATURAL_DELIVERY}
       <Field label={copy.intensity}>
@@ -64,17 +89,16 @@
         <div class="flex justify-between text-xs text-muted-foreground"><span>{copy.subtle}</span><span>{copy.strong}</span></div>
       </Field>
     {/if}
-    {#if options.instruction && preferences.advanced}
+    {#if options.instruction && (preferences.advanced || first?.instruction)}
       <Field label={copy.instruction}>
         <Input bind:value={instruction} maxlength={MAX_DELIVERY_INSTRUCTION} placeholder={copy.instructionPlaceholder} />
       </Field>
     {/if}
     {#if speaker}
       <Checkbox bind:checked={speakerWide} label={copy.speaker(speaker.name)} />
-    {:else}
-      <p class="text-xs text-muted-foreground">{copy.appliesTo(ids.length)}</p>
     {/if}
     <div class="flex justify-end gap-2">
+      {#if delivered}<Button variant="ghost" class="mr-auto" onclick={remove}>{copy.remove}</Button>{/if}
       <Button variant="outline" onclick={onclose}>{copy.cancel}</Button>
       <Button onclick={apply}>{copy.apply}</Button>
     </div>
