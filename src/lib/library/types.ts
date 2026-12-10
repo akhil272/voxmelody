@@ -25,6 +25,14 @@ export interface Recording {
 
 export type LibraryFilter = "all" | "voice" | "music" | "mix";
 
+export type LibrarySort = "newest" | "oldest" | "title" | "longest" | "largest";
+
+/** The music session take a recording is. */
+export interface FiledTake {
+  session: string;
+  number: number;
+}
+
 export interface SaveFolder {
   path: string;
   isDefault: boolean;

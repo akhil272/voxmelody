@@ -16,10 +16,6 @@ export function renameRecording(id: number, title: string) {
   return invoke<void>("rename_recording", { id, title });
 }
 
-export function deleteRecording(id: number) {
-  return invoke<void>("delete_recording", { id });
-}
-
 export function deleteRecordings(ids: number[]) {
   return invoke<void>("delete_recordings", { ids });
 }
@@ -27,6 +23,11 @@ export function deleteRecordings(ids: number[]) {
 /** Resolves to false when the user closes the save dialog. */
 export function exportRecording(id: number, title: string) {
   return invoke<boolean>("export_recording", { id, name: `${toFileName(title)}.wav` });
+}
+
+/** Copies several recordings to a folder. Resolves to false when the user closes the folder picker. */
+export function exportRecordings(ids: number[]) {
+  return invoke<boolean>("export_recordings", { ids });
 }
 
 /** Resolves to false when the user closes the file picker. */

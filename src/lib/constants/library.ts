@@ -1,4 +1,4 @@
-import type { LibraryFilter, RecordingKind } from "#lib/library/types.js";
+import type { LibraryFilter, LibrarySort, RecordingKind } from "#lib/library/types.js";
 import { COPY } from "./copy.js";
 
 export const MAX_TITLE_LENGTH = 80;
@@ -18,3 +18,13 @@ export const FILTER_KINDS: Record<Exclude<LibraryFilter, "all">, RecordingKind[]
   music: ["music", "song"],
   mix: ["mix"],
 };
+
+export const DEFAULT_LIBRARY_SORT: LibrarySort = "newest";
+
+export const LIBRARY_SORTS: { value: LibrarySort; label: string }[] = [
+  { value: "newest", label: COPY.library.sorts.newest },
+  { value: "oldest", label: COPY.library.sorts.oldest },
+  { value: "title", label: COPY.library.sorts.title },
+  { value: "longest", label: COPY.library.sorts.longest },
+  { value: "largest", label: COPY.library.sorts.largest },
+];

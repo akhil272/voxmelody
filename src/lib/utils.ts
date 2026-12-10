@@ -12,7 +12,15 @@ export { decodeSample } from "./utils/sample.js";
 export { releaseAudioUrl, toAudioUrl, toFileUrl } from "./utils/audio.js";
 export { toLibraryError } from "./utils/library-error.js";
 export { toMixError } from "./utils/mix-error.js";
-export { filterRecordings, findRecording, recordingModel, toRecordingOptions } from "./utils/recordings.js";
+export {
+  filterRecordings,
+  findRecording,
+  recordingModel,
+  recordingsBytes,
+  searchRecordings,
+  sortRecordings,
+  toRecordingOptions,
+} from "./utils/recordings.js";
 export { toMusicError } from "./utils/music-error.js";
 export { countCharacters, toFileName } from "./utils/text.js";
 export { addSection, hasLyrics } from "./utils/lyrics.js";

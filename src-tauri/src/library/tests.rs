@@ -44,6 +44,22 @@ fn renames_and_deletes() {
 }
 
 #[test]
+fn exports_several_without_overwriting() {
+  let dir = tempfile::tempdir().unwrap();
+  let library = library(&dir);
+  let first = add(&library, &dir, "Take", 10).id;
+  let second = add(&library, &dir, "Take", 20).id;
+  let gone = add(&library, &dir, "Gone", 5).id;
+  fs::remove_file(library.open(gone).unwrap().0).unwrap();
+  let folder = dir.path().join("out");
+  // The missing one is reported, and the others are still copied.
+  assert_eq!(library.export_many(&[gone, first, second], &folder), Err(LibraryError::Missing));
+  assert_eq!(fs::metadata(folder.join("Take.wav")).unwrap().len(), 10);
+  assert_eq!(fs::metadata(folder.join("Take 2.wav")).unwrap().len(), 20);
+  assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+}
+
+#[test]
 fn relinks_moved_files_together() {
   let dir = tempfile::tempdir().unwrap();
   let library = library(&dir);
