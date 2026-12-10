@@ -1,6 +1,6 @@
 [package]
 name = "voxmelody"
-version = "1.0.0"
+version = "2.0.0"
 description = "Generate voice and music offline"
 authors = ["VoxMelody contributors"]
 license = "GPL-3.0-only"
