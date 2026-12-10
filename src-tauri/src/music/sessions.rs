@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::error::MusicError;
+use crate::library::names;
 use crate::projects::store::now_ms;
 
 const FILE: &str = "music-sessions.json";
@@ -19,12 +20,6 @@ const TEMPORARY: &str = "music-sessions.part";
 const DAMAGED: &str = "music-sessions.damaged";
 /// Takes a session holds. The oldest take that is not kept makes room for a new one.
 pub const MAX_TAKES: usize = 5;
-pub const MAX_NAME: usize = 70;
-/// A name made from a description keeps its first few words.
-const NAME_WORDS: usize = 4;
-const NAME_CHARACTERS: usize = 32;
-/// Small words a made name does not end on.
-const TRAILING: [&str; 14] = ["a", "an", "and", "the", "with", "of", "in", "on", "for", "to", "at", "by", "from", "into"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,30 +78,6 @@ impl Index {
   }
 }
 
-/// Up to four words of a description, stopping at its first comma or full stop.
-pub fn name_from(prompt: &str) -> String {
-  let phrase = prompt.split([',', '.', ';', ':', '!', '?', '\n']).next().unwrap_or("");
-  let mut words: Vec<&str> = Vec::new();
-  for word in phrase.split_whitespace().take(NAME_WORDS) {
-    let length = words.iter().map(|word| word.chars().count() + 1).sum::<usize>() + word.chars().count();
-    if length > NAME_CHARACTERS {
-      break;
-    }
-    words.push(word);
-  }
-  while words.last().is_some_and(|word| TRAILING.contains(&word.to_lowercase().as_str())) {
-    words.pop();
-  }
-  let name = words.join(" ");
-  let mut characters = name.chars();
-  characters.next().map(|first| first.to_uppercase().chain(characters).collect()).unwrap_or_default()
-}
-
-/// One line of at most `MAX_NAME` characters.
-fn clean_name(name: &str) -> String {
-  name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_NAME).collect::<String>().trim().to_string()
-}
-
 pub struct MusicSessions {
   dir: PathBuf,
   lock: Mutex<()>,
@@ -158,6 +129,21 @@ impl MusicSessions {
     })
   }
 
+  /// Shortens names made from descriptions before names were kept to a few words.
+  /// Returns each changed session's takes, with its old name and its new one.
+  pub fn shorten_names(&self) -> Result<Vec<(Vec<u64>, String, String)>, MusicError> {
+    self.edit_if(|index| {
+      let mut changed = Vec::new();
+      for session in index.sessions.iter_mut().filter(|session| !session.named) {
+        let Some(short) = names::short(&session.name).filter(|short| *short != session.name) else { continue };
+        let old = std::mem::replace(&mut session.name, short.clone());
+        changed.push((session.takes.iter().map(|take| take.recording).collect(), old, short));
+      }
+      let save = !changed.is_empty();
+      Ok((changed, save))
+    })
+  }
+
   pub fn save_draft(&self, id: &str, draft: Value) -> Result<(), MusicError> {
     self.edit(|index| {
       let session = index.find_mut(id)?;
@@ -170,10 +156,7 @@ impl MusicSessions {
   }
 
   pub fn rename(&self, id: &str, name: &str) -> Result<(), MusicError> {
-    let name = clean_name(name);
-    if name.is_empty() {
-      return Err(MusicError::Request);
-    }
+    let name = names::name(name).ok_or(MusicError::Request)?;
     self.edit(|index| {
       let session = index.find_mut(id)?;
       session.name = name;
@@ -236,7 +219,7 @@ impl MusicSessions {
       let number = session.next_take;
       session.next_take += 1;
       if !session.named && session.name.is_empty() {
-        session.name = name_from(prompt);
+        session.name = names::short(prompt).unwrap_or_default();
       }
       Ok((number, session.name.clone()))
     })
@@ -314,7 +297,7 @@ fn new_session(index: &Index, draft: Value, name: &str) -> Session {
   let created = now_ms();
   // Ids are creation times, moved on when two sessions start in the same millisecond.
   let id = (created..).find(|id| !index.sessions.iter().any(|session| session.id == id.to_string())).unwrap_or(created);
-  let name = clean_name(name);
+  let name = names::name(name).unwrap_or_default();
   Session {
     id: id.to_string(),
     named: !name.is_empty(),
@@ -351,15 +334,6 @@ mod tests {
   }
 
   #[test]
-  fn names_a_session_from_its_description() {
-    assert_eq!(name_from("Dusty electric piano, a soft kick and a wandering bass line."), "Dusty electric piano");
-    assert_eq!(name_from("slow late-night jazz with room between the notes"), "Slow late-night jazz");
-    assert_eq!(name_from("lo-fi"), "Lo-fi");
-    assert_eq!(name_from(", nothing first"), "");
-    assert!(name_from(&"a".repeat(60)).is_empty());
-  }
-
-  #[test]
   fn opens_one_session_when_there_is_none_and_remembers_the_current_one() {
     let (_dir, sessions) = store();
     let first = sessions.open(None).unwrap();
@@ -386,6 +360,24 @@ mod tests {
     sessions.rename(&id, "  Night   Drive ").unwrap();
     assert_eq!(sessions.reserve(&id, "Other").unwrap(), (3, "Night Drive".into()));
     assert_eq!(sessions.rename(&id, "   "), Err(MusicError::Request));
+  }
+
+  #[test]
+  fn shortens_old_names_but_never_chosen_ones() {
+    let (_dir, sessions) = store();
+    let long = sessions.open(None).unwrap().id;
+    let chosen = sessions.create("My very own long name", Value::Null).unwrap().id;
+    sessions.add_take(&long, take(1, 7)).unwrap();
+    sessions
+      .edit(|index| {
+        index.find_mut(&long)?.name = "Soft piano over distant rain".into();
+        Ok(())
+      })
+      .unwrap();
+    let changed = sessions.shorten_names().unwrap();
+    assert_eq!(changed, [(vec![7], "Soft piano over distant rain".into(), "Soft piano over".into())]);
+    assert_eq!(sessions.open(Some(&chosen)).unwrap().name, "My very own long name");
+    assert!(sessions.shorten_names().unwrap().is_empty());
   }
 
   #[test]

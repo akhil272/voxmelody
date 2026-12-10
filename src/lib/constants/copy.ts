@@ -517,7 +517,7 @@ export const COPY = {
       notSaved: "Changes not saved. Try again.",
       deleteTitle: (name: string) => `Delete “${name}”?`,
       deleteDescription: "Takes you haven't kept are deleted with it. Kept takes stay in your Library.",
-      variation: (name: string) => `${name} variation`,
+      variation: (name: string) => `${name.slice(0, 30).trim()} variation`,
       cancel: "Cancel",
     },
     deck: {

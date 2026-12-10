@@ -180,6 +180,22 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
   Ok(())
 }
 
+/// Shortens project names made before names were kept to a few words, with their Library cards.
+pub fn shorten_names(app: &AppHandle) {
+  let (projects, library) = (app.state::<Projects>(), app.state::<Library>());
+  for summary in projects.list() {
+    let Ok(mut project) = projects.load(&summary.id) else { continue };
+    project.retitle();
+    if project.title == summary.title {
+      continue;
+    }
+    let Ok((project, ())) = projects.change(&summary.id, Project::retitle) else { continue };
+    if let Some(current) = &project.current_render {
+      let _ = library.rename_made(&[current.library_id], &summary.title, &project.title);
+    }
+  }
+}
+
 fn check(request: &SaveRequest) -> Result<(), ProjectError> {
   let voice = &request.voice;
   let valid = crate::voice::commands::is_valid_voicing(&voice.model, voice.speed, voice.pause, voice.steps)

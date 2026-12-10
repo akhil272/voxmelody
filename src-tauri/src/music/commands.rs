@@ -75,6 +75,19 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
   Ok(())
 }
 
+/// Shortens session names made before names were kept to a few words, with their takes' Library names.
+pub fn shorten_names(app: &AppHandle) {
+  let library = app.state::<crate::library::store::Library>();
+  match app.state::<MusicSessions>().shorten_names() {
+    Ok(changed) => {
+      for (takes, old, new) in changed {
+        let _ = library.rename_made(&takes, &old, &new);
+      }
+    }
+    Err(error) => log::warn!("session names not shortened: {error:?}"),
+  }
+}
+
 /// Refuses a request before it is queued.
 pub fn check(request: &MusicRequest) -> Result<(), MusicError> {
   let pack = manifest::find(&request.model).ok_or(MusicError::Request)?;

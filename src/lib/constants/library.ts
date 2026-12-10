@@ -1,7 +1,7 @@
 import type { LibraryFilter, LibrarySort, RecordingKind } from "#lib/library/types.js";
 import { COPY } from "./copy.js";
 
-export const MAX_TITLE_LENGTH = 80;
+export const MAX_TITLE_LENGTH = 40;
 
 export const DEFAULT_LIBRARY_FILTER: LibraryFilter = "all";
 
