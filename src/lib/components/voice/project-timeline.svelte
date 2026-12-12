@@ -1,7 +1,7 @@
 <script lang="ts">
   import { COPY } from "#lib/constants.js";
   import type { Sentence, Span } from "#lib/projects/types.js";
-  import { cn, fitPeaks, formatTime } from "#lib/utils.js";
+  import { cn, fitPeaks, formatTime, loudestPeak } from "#lib/utils.js";
 
   interface Props {
     spans: Span[];
@@ -21,7 +21,7 @@
 
   const byId = $derived(new Map(sentences.map((sentence) => [sentence.id, sentence])));
   // Takes from before waveforms were kept show a flat bar.
-  const loudest = $derived(Math.max(0.01, ...sentences.flatMap(({ peaks }) => peaks)));
+  const loudest = $derived(loudestPeak(sentences.map(({ peaks }) => peaks)));
   /** A quiet line of bars for audio without a waveform, as wide as its sentence. */
   const flat = (px: number) => Array.from({ length: Math.max(1, Math.floor(px / 3)) }, () => 0.25);
   const percent = (ms: number) => (durationMs > 0 ? (ms / durationMs) * 100 : 0);

@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { COPY } from "#lib/constants.js";
-  import { cn, formatTime } from "#lib/utils.js";
+  import { cn, formatTime, loudestPeak } from "#lib/utils.js";
 
   interface Props {
     url: string;
@@ -38,7 +38,7 @@
 
   const copy = COPY.player;
   const duration = $derived(durationMs / 1000);
-  const loudest = $derived(Math.max(...peaks, 0.01));
+  const loudest = $derived(loudestPeak([peaks]));
 </script>
 
 <audio bind:this={audio} src={url} {autoplay} bind:paused bind:currentTime onloadedmetadata={carryOn}></audio>
