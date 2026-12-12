@@ -2,7 +2,7 @@
   import MicIcon from "@lucide/svelte/icons/mic";
   import SquareIcon from "@lucide/svelte/icons/square";
   import UploadIcon from "@lucide/svelte/icons/upload";
-  import AudioPlayer from "#lib/components/shared/audio-player.svelte";
+  import SampleCleanup from "#lib/components/clones/sample-cleanup.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { clones } from "#lib/clones/store.svelte.js";
   import type { CloneConsent } from "#lib/clones/types.js";
@@ -48,8 +48,4 @@
     </Button>
   {/if}
 </div>
-{#if clones.sample}
-  {#key clones.sample.url}
-    <AudioPlayer url={clones.sample.url} peaks={clones.sample.peaks} durationMs={clones.sample.durationMs} />
-  {/key}
-{/if}
+<SampleCleanup />

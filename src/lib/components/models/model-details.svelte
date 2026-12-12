@@ -3,7 +3,7 @@
   import { COPY } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
   import type { ModelInfo } from "#lib/models/types.js";
-  import { formatBytes, formatMemory, formatMonth, summariseLanguages } from "#lib/utils.js";
+  import { describeMusic, formatBytes, formatMemory, formatMonth, summariseLanguages } from "#lib/utils.js";
 
   let { model }: { model: ModelInfo } = $props();
 
@@ -15,8 +15,10 @@
       { label: copy.released, value: formatMonth(model.released) },
       { label: copy.licence, value: model.licence },
       { label: copy.size, value: pack && formatBytes(pack.totalBytes) },
+      { label: copy.creates, value: describeMusic(model) },
       { label: copy.languages, value: summariseLanguages(model.languages) },
       { label: copy.memory, value: formatMemory(model.recommendedMemory) },
+      { label: copy.runsOnLabel, value: copy.runsOn[model.runsOn] },
       { label: copy.parameters, value: model.parameters },
       { label: copy.precision, value: model.precision },
     ].filter(({ value }) => value),

@@ -16,6 +16,12 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
+/** A labelled run of destinations in the sidebar; Home has no label. */
+export interface NavGroup {
+  label: string | null;
+  items: NavItem[];
+}
+
 export const ROUTES = {
   home: "/",
   voice: "/voice",
@@ -28,15 +34,27 @@ export const ROUTES = {
   about: "/about",
 } as const;
 
-export const MAIN_NAV: NavItem[] = [
-  { href: ROUTES.home, label: COPY.nav.home, icon: HouseIcon },
-  { href: ROUTES.voice, label: COPY.nav.voice, icon: MicIcon },
-  { href: ROUTES.voices, label: COPY.nav.voices, icon: AudioLinesIcon },
-  { href: ROUTES.music, label: COPY.nav.music, icon: MusicIcon },
-  { href: ROUTES.mix, label: COPY.nav.mix, icon: BlendIcon },
-  { href: ROUTES.library, label: COPY.nav.library, icon: FolderIcon },
-  { href: ROUTES.models, label: COPY.nav.models, icon: BoxIcon },
-  { href: ROUTES.settings, label: COPY.nav.settings, icon: SettingsIcon },
+export const MAIN_NAV: NavGroup[] = [
+  { label: null, items: [{ href: ROUTES.home, label: COPY.nav.home, icon: HouseIcon }] },
+  {
+    label: COPY.navGroups.create,
+    items: [
+      { href: ROUTES.voice, label: COPY.nav.voice, icon: MicIcon },
+      { href: ROUTES.music, label: COPY.nav.music, icon: MusicIcon },
+      { href: ROUTES.mix, label: COPY.nav.mix, icon: BlendIcon },
+    ],
+  },
+  {
+    label: COPY.navGroups.collection,
+    items: [
+      { href: ROUTES.library, label: COPY.nav.library, icon: FolderIcon },
+      { href: ROUTES.voices, label: COPY.nav.voices, icon: AudioLinesIcon },
+      { href: ROUTES.models, label: COPY.nav.models, icon: BoxIcon },
+    ],
+  },
 ];
 
-export const FOOTER_NAV: NavItem[] = [{ href: ROUTES.about, label: COPY.nav.about, icon: InfoIcon }];
+export const FOOTER_NAV: NavItem[] = [
+  { href: ROUTES.settings, label: COPY.nav.settings, icon: SettingsIcon },
+  { href: ROUTES.about, label: COPY.nav.about, icon: InfoIcon },
+];

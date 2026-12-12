@@ -42,6 +42,15 @@ struct Entry {
   created_ms: u64,
   #[serde(default)]
   cloned: bool,
+  /// Contains a voice designed from a description.
+  #[serde(default)]
+  designed: bool,
+  /// The model that made it; absent for mixes and for recordings from before 1.1.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  model: Option<String>,
+  /// The voice project whose Current render this is.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  project: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -62,8 +71,18 @@ pub struct Recording {
   pub created_ms: u64,
   /// True when it contains a cloned voice.
   pub cloned: bool,
+  /// True when it contains a voice designed from a description.
+  pub designed: bool,
   /// False when the file was moved or deleted outside the app.
   pub available: bool,
+  /// The model that made it, when known.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub model: Option<String>,
+  /// The voice project it belongs to, for a Current render.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub project: Option<String>,
+  /// The file's size on disk.
+  pub bytes: u64,
 }
 
 pub struct NewRecording<'a> {
@@ -73,6 +92,9 @@ pub struct NewRecording<'a> {
   pub duration_ms: u64,
   pub peaks: Vec<f32>,
   pub cloned: bool,
+  pub designed: bool,
+  pub model: Option<String>,
+  pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -145,6 +167,13 @@ impl Library {
     Ok(self.load()?.entries.iter().rev().map(|entry| self.recording(entry)).collect())
   }
 
+  /// These recordings, in the order asked; ids that are gone are left out.
+  pub fn find_many(&self, ids: &[u64]) -> Result<Vec<Recording>, LibraryError> {
+    let _lock = self.lock()?;
+    let index = self.load()?;
+    Ok(ids.iter().filter_map(|id| index.entries.iter().find(|entry| entry.id == *id)).map(|entry| self.recording(entry)).collect())
+  }
+
   /// Moves a finished take into the library.
   pub fn add(&self, new: NewRecording) -> Result<Recording, LibraryError> {
     let title = names::title(new.title).unwrap_or_else(|| "VoxMelody".into());
@@ -161,6 +190,9 @@ impl Library {
       peaks: new.peaks,
       created_ms: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64),
       cloned: new.cloned,
+      designed: new.designed,
+      model: new.model,
+      project: new.project,
     };
     index.next_id = entry.id + 1;
     index.entries.push(entry.clone());
@@ -182,9 +214,12 @@ impl Library {
     self.open_where(id, |entry| entry.kind == kind)
   }
 
-  pub fn is_cloned(&self, id: u64) -> Result<bool, LibraryError> {
+  /// Whether a recording contains a cloned voice and a designed one.
+  pub fn voice_marks(&self, id: u64) -> Result<(bool, bool), LibraryError> {
     let _lock = self.lock()?;
-    Ok(find(&self.load()?, id)?.cloned)
+    let index = self.load()?;
+    let entry = find(&index, id)?;
+    Ok((entry.cloned, entry.designed))
   }
 
   fn open_where(&self, id: u64, accepts: impl Fn(&Entry) -> bool) -> Result<(PathBuf, String), LibraryError> {
@@ -204,15 +239,88 @@ impl Library {
     self.save(&index)
   }
 
-  /// Deletes the recording and its file. A missing file is not an error.
-  pub fn delete(&self, id: u64) -> Result<(), LibraryError> {
+  /// Renames recordings that still have the name they were given, leaving those a person renamed.
+  pub fn rename_made(&self, ids: &[u64], old: &str, new: &str) -> Result<(), LibraryError> {
+    let old = names::title(old).ok_or(LibraryError::Storage)?;
     let _lock = self.lock()?;
     let mut index = self.load()?;
-    if let Some(path) = self.locate(find(&index, id)?) {
-      fs::remove_file(path)?;
+    let takes = format!("{old} · Take ");
+    for entry in index.entries.iter_mut().filter(|entry| ids.contains(&entry.id)) {
+      if entry.title == old {
+        entry.title = new.into();
+      } else if let Some(number) = entry.title.strip_prefix(&takes) {
+        entry.title = format!("{new} · Take {number}");
+      }
     }
-    index.entries.retain(|entry| entry.id != id);
     self.save(&index)
+  }
+
+  /// Replaces a recording's audio in place, keeping its id and file name, as a project's
+  /// Current render does when its sentences change. `Missing` when it is gone.
+  pub fn replace(&self, id: u64, new: NewRecording) -> Result<Recording, LibraryError> {
+    let title = names::title(new.title).unwrap_or_else(|| "VoxMelody".into());
+    let _lock = self.lock()?;
+    let mut index = self.load()?;
+    let path = self.locate(find(&index, id)?).ok_or(LibraryError::Missing)?;
+    let temporary = path.with_extension("part");
+    // A copy cut short, as on a full disk, leaves nothing beside the recordings.
+    if let Err(error) = fs::copy(new.source, &temporary).and_then(|_| fs::rename(&temporary, &path)) {
+      let _ = fs::remove_file(&temporary);
+      return Err(error.into());
+    }
+    let entry = find_mut(&mut index, id)?;
+    entry.path = path;
+    entry.fingerprint = Fingerprint::of(&entry.path)?;
+    entry.title = title;
+    entry.duration_ms = new.duration_ms;
+    entry.peaks = new.peaks;
+    entry.cloned = new.cloned;
+    entry.designed = new.designed;
+    entry.model = new.model;
+    entry.project = new.project;
+    entry.created_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |age| age.as_millis() as u64);
+    let recording = self.recording(entry);
+    self.save(&index)?;
+    let _ = fs::remove_file(new.source);
+    Ok(recording)
+  }
+
+  /// The projects of these recordings, for deleting them together.
+  pub fn projects_of(&self, ids: &[u64]) -> Result<Vec<String>, LibraryError> {
+    let _lock = self.lock()?;
+    let index = self.load()?;
+    Ok(index.entries.iter().filter(|entry| ids.contains(&entry.id)).filter_map(|entry| entry.project.clone()).collect())
+  }
+
+  /// Deletes several recordings and their files in one go. Each file that cannot be
+  /// deleted keeps its entry, and the first such error is returned after the rest are gone.
+  pub fn delete_many(&self, ids: &[u64]) -> Result<(), LibraryError> {
+    let _lock = self.lock()?;
+    let mut index = self.load()?;
+    let mut failed = None;
+    let mut deleted = Vec::new();
+    for entry in index.entries.iter().filter(|entry| ids.contains(&entry.id)) {
+      match self.locate(entry).map(fs::remove_file) {
+        Some(Err(error)) => failed = failed.or(Some(error)),
+        _ => deleted.push(entry.id),
+      }
+    }
+    index.entries.retain(|entry| !deleted.contains(&entry.id));
+    self.save(&index)?;
+    failed.map_or(Ok(()), |error| Err(error.into()))
+  }
+
+  /// Copies recordings into `folder` under their titles, never over a file already there.
+  /// One that cannot be copied is skipped, and the first such error is returned after the rest are done.
+  pub fn export_many(&self, ids: &[u64], folder: &Path) -> Result<(), LibraryError> {
+    let mut failed = None;
+    for id in ids {
+      let copied = self.open(*id).and_then(|(path, title)| Ok(store_in(folder, &path, &title)?));
+      if let Err(error) = copied {
+        failed = failed.or(Some(error));
+      }
+    }
+    failed.map_or(Ok(()), Err)
   }
 
   /// Points a recording at its moved file, along with any others moved beside it.
@@ -243,7 +351,11 @@ impl Library {
       peaks: entry.peaks.clone(),
       created_ms: entry.created_ms,
       cloned: entry.cloned,
+      designed: entry.designed,
       available: self.is_available(entry),
+      model: entry.model.clone(),
+      project: entry.project.clone(),
+      bytes: entry.fingerprint.bytes(),
     }
   }
 

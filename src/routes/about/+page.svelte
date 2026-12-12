@@ -27,6 +27,7 @@
     <p class="text-sm text-muted-foreground">
       {copy.licence}{#if version}&ensp;·&ensp;{copy.version(version)}{/if}
     </p>
+    <p class="max-w-xl text-xs text-pretty text-muted-foreground">{copy.responsibility}</p>
   </section>
 
   <section class="grid gap-4 sm:grid-cols-3">

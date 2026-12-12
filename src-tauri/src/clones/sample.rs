@@ -8,6 +8,8 @@ pub const RATE: u32 = 24_000;
 /// Longer recordings are cut here.
 const MAX_SECONDS: f32 = 15.0;
 const MIN_SECONDS: f32 = 5.0;
+/// A designed voice speaks one line, which is clean speech and enough to copy from.
+const MIN_DESIGNED_SECONDS: f32 = 2.0;
 const WINDOW_SECONDS: f32 = 0.02;
 const EDGE_SECONDS: f32 = 0.1;
 /// Quiet long enough to be a gap between phrases.
@@ -21,6 +23,9 @@ const MIN_LEVEL: f32 = -45.0;
 /// Below the loudest moment, where speech has ended.
 const SILENCE_DROP: f32 = -35.0;
 const TARGET_LEVEL: f32 = -20.0;
+/// Between the loud parts of speech and the quiet between words. Clean recordings measured about
+/// 62 dB; hiss, voices or hum in the room 15 to 17 dB, and room echo 36 dB.
+const CLEAN_RANGE: f32 = 40.0;
 const PEAK_LIMIT: f32 = -1.0;
 
 fn level(samples: &[f32]) -> f32 {
@@ -37,6 +42,15 @@ pub fn decode(data: &[u8]) -> Result<Vec<f32>, CloneError> {
 
 /// Trims silence, limits the length and sets an even level.
 pub fn prepare(samples: &[f32]) -> Result<Vec<f32>, CloneError> {
+  prepare_with(samples, MIN_SECONDS)
+}
+
+/// The same for a designed voice's line, which may be shorter.
+pub fn prepare_short(samples: &[f32]) -> Result<Vec<f32>, CloneError> {
+  prepare_with(samples, MIN_DESIGNED_SECONDS)
+}
+
+fn prepare_with(samples: &[f32], min_seconds: f32) -> Result<Vec<f32>, CloneError> {
   let window = frames(WINDOW_SECONDS, RATE);
   let levels: Vec<f32> = samples.chunks(window).map(level).collect();
   let loudest = peak(&levels);
@@ -47,10 +61,10 @@ pub fn prepare(samples: &[f32]) -> Result<Vec<f32>, CloneError> {
   let (Some(first), Some(last)) = (levels.iter().position(heard), levels.iter().rposition(heard)) else {
     return Err(CloneError::TooQuiet);
   };
-  if (last + 1 - first) * window < frames(MIN_SECONDS, RATE) {
+  if (last + 1 - first) * window < frames(min_seconds, RATE) {
     return Err(CloneError::TooShort);
   }
-  let last = finish(&levels, first, last, heard);
+  let last = finish(&levels, first, last, min_seconds, heard);
   let edge = frames(EDGE_SECONDS, RATE);
   let start = (first * window).saturating_sub(edge);
   let end = ((last + 1) * window + edge).min(samples.len());
@@ -66,8 +80,20 @@ pub fn prepare(samples: &[f32]) -> Result<Vec<f32>, CloneError> {
   Ok(prepared)
 }
 
+/// True when noise or room echo fills the pauses enough that Clean up is worth offering.
+pub fn is_noisy(samples: &[f32]) -> bool {
+  let mut levels: Vec<f32> = samples.chunks(frames(WINDOW_SECONDS, RATE)).map(level).collect();
+  if levels.len() < 2 {
+    return false;
+  }
+  levels.sort_by(f32::total_cmp);
+  let at = |share: f32| levels[((levels.len() - 1) as f32 * share) as usize];
+  let (quiet, loud) = (at(0.1).max(f32::MIN_POSITIVE), at(0.95));
+  20.0 * (loud / quiet).log10() < CLEAN_RANGE
+}
+
 /// The last window to keep. Speech that is cut off ends at its last pause instead.
-fn finish(levels: &[f32], first: usize, last: usize, heard: impl Fn(&f32) -> bool) -> usize {
+fn finish(levels: &[f32], first: usize, last: usize, min_seconds: f32, heard: impl Fn(&f32) -> bool) -> usize {
   let windows = |seconds: f32| (seconds / WINDOW_SECONDS).round() as usize;
   let limit = first + windows(MAX_SECONDS) - 1;
   if last <= limit && last + 1 < levels.len() {
@@ -75,7 +101,7 @@ fn finish(levels: &[f32], first: usize, last: usize, heard: impl Fn(&f32) -> boo
   }
   let last = last.min(limit);
   let pause = windows(PAUSE_SECONDS);
-  let earliest = first + windows(MIN_SECONDS);
+  let earliest = first + windows(min_seconds);
   let is_pause = |end: &usize| heard(&levels[*end]) && !levels[end + 1..=end + pause].iter().any(&heard);
   (earliest..last.saturating_sub(pause)).rev().find(is_pause).unwrap_or(last)
 }
@@ -109,6 +135,8 @@ mod tests {
     let length = seconds(&prepare(&tone(60.0, 0.5)).unwrap());
     assert!((15.7..16.0).contains(&length), "{length}");
     assert_eq!(prepare(&tone(4.0, 0.5)), Err(CloneError::TooShort));
+    assert!(prepare_short(&tone(4.0, 0.5)).is_ok());
+    assert_eq!(prepare_short(&tone(1.0, 0.5)), Err(CloneError::TooShort));
     assert_eq!(prepare(&[tone(1.0, 0.5), vec![0.0; frames(9.0, RATE)]].concat()), Err(CloneError::TooShort));
   }
 
@@ -136,6 +164,16 @@ mod tests {
     let mut samples = tone(8.0, 0.02);
     samples[100_000] = 1.0;
     assert!(peak(&prepare(&samples).unwrap()) <= from_db(PEAK_LIMIT) + 0.001);
+  }
+
+  #[test]
+  fn hears_noise_in_the_pauses() {
+    let gap = vec![0.0; frames(0.5, RATE)];
+    let clean = [tone(2.0, 0.5), gap.clone(), tone(2.0, 0.5), gap].concat();
+    assert!(!is_noisy(&clean));
+    let hiss: Vec<f32> = clean.iter().enumerate().map(|(index, sample)| sample + ((index * 7919) % 200) as f32 * 0.0002 - 0.02).collect();
+    assert!(is_noisy(&hiss));
+    assert!(!is_noisy(&[]));
   }
 
   #[test]

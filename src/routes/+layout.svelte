@@ -1,11 +1,14 @@
 <script lang="ts">
   import "./layout.css";
+  import { isTauri } from "@tauri-apps/api/core";
+  import { setBackgroundCopy } from "#lib/background/api.js";
+  import CloseDialog from "#lib/components/layout/close-dialog.svelte";
   import Sidebar from "#lib/components/layout/sidebar.svelte";
   import TitleBar from "#lib/components/layout/title-bar.svelte";
   import { onMount } from "svelte";
   import { voice } from "#lib/voice/store.svelte.js";
   import { library } from "#lib/library/store.svelte.js";
-  import { music } from "#lib/music/store.svelte.js";
+  import { jobs } from "#lib/jobs/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { models } from "#lib/models/store.svelte.js";
   import type { LayoutProps } from "./$types";
@@ -13,11 +16,12 @@
   let { children }: LayoutProps = $props();
 
   onMount(() => {
-    void preferences.init();
+    // The studio opens the last project, which sets the model, once preferences are read.
+    void preferences.init().then(() => voice.init());
     void models.init();
     void library.init();
-    void music.init();
-    void voice.init();
+    void jobs.init();
+    if (isTauri()) void setBackgroundCopy();
   });
 </script>
 
@@ -28,3 +32,4 @@
     <main class="min-w-0 flex-1 overflow-y-auto">{@render children()}</main>
   </div>
 </div>
+<CloseDialog />

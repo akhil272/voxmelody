@@ -1,63 +1,83 @@
 <script lang="ts">
+  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
+  import AdvancedSection from "#lib/components/shared/advanced-section.svelte";
   import Field from "#lib/components/shared/field.svelte";
-  import OptionSelect from "#lib/components/shared/option-select.svelte";
   import ModelField from "#lib/components/shared/model-field.svelte";
-  import VoiceActions from "#lib/components/voice/voice-actions.svelte";
+  import SpeakersPanel from "#lib/components/voice/speakers-panel.svelte";
   import VoiceAdvanced from "#lib/components/voice/voice-advanced.svelte";
+  import VoiceNarrator from "#lib/components/voice/voice-narrator.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { Slider } from "#lib/components/ui/slider/index.js";
-  import { COPY, ROUTES, SPEED } from "#lib/constants.js";
+  import { COPY, PAUSE, ROUTES, SPEED } from "#lib/constants.js";
   import { models } from "#lib/models/store.svelte.js";
-  import { preferences } from "#lib/preferences/store.svelte.js";
-  import { toLanguageOptions } from "#lib/utils.js";
+  import { countOwnVoices, wordsIn } from "#lib/utils.js";
+  import { inspector } from "#lib/voice/inspector.svelte.js";
+  import { listening } from "#lib/voice/listening.svelte.js";
+  import { speakers } from "#lib/voice/speakers.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
+  import { words } from "#lib/voice/words.svelte.js";
 
   const copy = COPY.voice;
-  const busy = $derived(voice.activity !== "idle");
-  const cloning = $derived(!!models.cloning && models.selected("voice")?.id === models.cloning.id);
-  const languages = $derived(toLanguageOptions(voice.available));
-  const voices = $derived(
-    voice.available
-      .filter((option) => option.language === voice.voice?.language)
-      .map(({ id, name }) => ({ value: id, label: name })),
+  const panel = copy.panel;
+  const busy = $derived(voice.previewing);
+  const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
+  /** Models without a pace control show no speed (D029); Pocket TTS keeps a recording's own pace. */
+  const paced = $derived(
+    models.selected("voice")?.voice?.family !== "pocket" && models.selected("voice")?.voice?.speed !== false,
   );
+  /** Words in this script that are said another way. */
+  const respelled = $derived(wordsIn(voice.script, words.effective).length);
+  const checking = $derived(listening.installed || listening.flagged.length > 0);
 </script>
 
-<Card class="max-h-full w-72 shrink-0 gap-5 self-start">
-  <div class="-mx-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-4 [scrollbar-width:thin]">
-    <ModelField kind="voice" disabled={busy} />
-    {#if voices.length > 0}
-      <!-- With one language there is nothing to choose. -->
-      {#if languages.length > 1}
-        <Field label={copy.language}>
-          <OptionSelect
-            label={copy.language}
-            value={voice.voice?.language ?? ""}
-            options={languages}
-            disabled={busy}
-            onchange={(language: string) => voice.setLanguage(language)}
-          />
+<!-- Narration: the voice and its pace; everything else waits under Advanced controls. It scrolls inside, never under the player. -->
+<Card class="max-h-full min-h-0 w-72 shrink-0 gap-0 self-start p-0">
+  <header class="flex items-center justify-between gap-2 border-b px-4 py-3">
+    <h2 class="font-heading text-lg font-semibold">{panel.narration}</h2>
+    <Button variant="ghost" size="sm" class="text-muted-foreground" href={ROUTES.models}>
+      {panel.models}
+      <ArrowUpRightIcon />
+    </Button>
+  </header>
+  <div class="flex min-h-0 flex-col gap-5 overflow-y-auto p-4 [scrollbar-width:thin]">
+    {#if speakers.list.length > 1}
+      <SpeakersPanel />
+    {:else if voice.choices.length > 0}
+      <VoiceNarrator disabled={busy} />
+    {/if}
+    {#if ownVoices > 0}
+      <!-- The project's voice reaches sentences without their own. -->
+      <p class="-mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        {copy.ownVoices(ownVoices)}
+        <Button variant="link" size="inline" onclick={() => voice.resetOwnVoices()}>{copy.reset}</Button>
+      </p>
+    {/if}
+    {#if paced}
+      <Field label={panel.speed} hint={copy.speedValue(voice.speed)}>
+        <Slider bind:value={voice.speed} {...SPEED} label={panel.speed} disabled={busy} />
+      </Field>
+    {/if}
+    <!-- The gaps between sentences and paragraphs, for every model; changing them only joins the audio again. -->
+    <Field label={copy.pauses} hint={copy.pauseValue(voice.pause)}>
+      <Slider bind:value={voice.pause} {...PAUSE} label={copy.pauses} disabled={busy} />
+    </Field>
+    {#if voice.current?.cloned}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
+    <AdvancedSection label={panel.advanced}>
+      <ModelField kind="voice" disabled={busy} />
+      <VoiceAdvanced />
+      <Field label={panel.pronunciation}>
+        <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "words")}>
+          {respelled > 0 ? panel.editPronunciation(respelled) : panel.addPronunciation}
+        </Button>
+      </Field>
+      {#if checking}
+        <Field label={panel.check}>
+          <Button variant="outline" size="sm" class="w-full" onclick={() => (inspector.review = "check")}>
+            {listening.flagged.length > 0 ? panel.review(listening.flagged.length) : panel.reviewAll}
+          </Button>
         </Field>
       {/if}
-      <Field label={copy.voice}>
-        <OptionSelect
-          label={copy.voice}
-          value={voice.voice?.id ?? ""}
-          options={voices}
-          disabled={busy}
-          onchange={(id: string) => voice.setVoice(id)}
-        />
-      </Field>
-    {/if}
-    {#if cloning}<Button variant="outline" href={ROUTES.voices}>{copy.manageVoices}</Button>{/if}
-    <!-- Cloned voices keep their own pace. -->
-    {#if !cloning}
-      <Field label={copy.speed} hint={copy.speedValue(voice.speed)}>
-        <Slider bind:value={voice.speed} {...SPEED} label={copy.speed} disabled={busy} />
-      </Field>
-    {/if}
-    {#if preferences.advanced}<VoiceAdvanced />{/if}
+    </AdvancedSection>
   </div>
-  <VoiceActions />
 </Card>

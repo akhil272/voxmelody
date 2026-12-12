@@ -7,6 +7,12 @@ const CLONE_ERRORS: readonly string[] = [
   "microphone",
   "consent",
   "name",
+  "description",
+  "realPerson",
+  "line",
+  "notInstalled",
+  "cancelled",
+  "engine",
   "missing",
   "storage",
 ];

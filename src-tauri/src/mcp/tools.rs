@@ -1,11 +1,12 @@
-//! What an assistant can do. Cloned voices are left out on purpose, so speech
-//! in a person's voice is only ever made by someone using the app.
+//! What an assistant can do. Voices from My Voices, cloned or designed, are left out on purpose,
+//! so speech in a person's voice is only ever made by someone using the app.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
+use crate::jobs::Submission;
 use crate::library::store::{Library, Recording};
 use crate::mix::commands::MixRequest;
 use crate::models::manager::{ModelManager, PackState};
@@ -27,17 +28,23 @@ const MAX_RECORDINGS: usize = 50;
 
 pub fn definitions() -> Vec<Value> {
   let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
+    // Lists only read; the rest add a recording to the library. Nothing leaves the computer.
+    let reads = name == VOICES || name == RECORDINGS;
     json!({
       "name": name,
       "description": description,
-      "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false }
+      "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false },
+      "annotations": { "readOnlyHint": reads, "destructiveHint": false, "idempotentHint": reads, "openWorldHint": false }
     })
   };
   vec![
     tool(
       VOICES,
-      "Lists the voices that are ready to use.",
-      json!({ "language": { "type": "string", "description": "Only this language, such as en-us or fr" } }),
+      "Lists the voices that are ready to use. Filter by language or model to keep the list short.",
+      json!({
+        "language": { "type": "string", "description": "Only this language, such as en, en-us or fr" },
+        "model": { "type": "string", "description": "Only this model's voices" }
+      }),
       &[],
     ),
     tool(
@@ -46,7 +53,7 @@ pub fn definitions() -> Vec<Value> {
       json!({
         "text": { "type": "string", "maxLength": 10_000 },
         "voice": { "type": "string", "description": "A voice id from list_voices; omit for the default" },
-        "model": { "type": "string", "description": "The model of that voice; omit for the default" },
+        "model": { "type": "string", "description": "The model of that voice; omit to use the voice's own model" },
         "speed": { "type": "number", "minimum": 0.5, "maximum": 1.5, "default": 1 }
       }),
       &["text"],
@@ -72,7 +79,7 @@ pub fn definitions() -> Vec<Value> {
           "description": "Short lines, with section names such as [Verse], [Chorus] and [Bridge] on their own lines"
         },
         "language": { "type": "string", "enum": LANGUAGES, "description": "Omit for any other language" },
-        "seconds": { "type": "integer", "minimum": 20, "maximum": 240, "description": "Omit to fit the lyrics" },
+        "seconds": { "type": "integer", "minimum": 10, "maximum": 240, "description": "Omit to fit the lyrics" },
         "bpm": { "type": "integer", "minimum": 30, "maximum": 300 },
         "key": { "type": "string", "description": "Such as C major or F# minor" }
       }),
@@ -86,7 +93,13 @@ pub fn definitions() -> Vec<Value> {
         "music": { "type": "integer", "description": "Recording id of kind music" },
         "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
         "intro": { "type": "number", "minimum": 0, "maximum": 10, "default": 2 },
-        "outro": { "type": "number", "minimum": 1, "maximum": 10, "default": 3 }
+        "outro": { "type": "number", "minimum": 1, "maximum": 10, "default": 3 },
+        "duck": { "type": "boolean", "default": true, "description": "Lowers the music while the voice speaks" },
+        "lift": {
+          "type": "string", "enum": ["subtle", "balanced", "strong"], "default": "balanced",
+          "description": "How much the music rises in pauses"
+        },
+        "fit": { "type": "boolean", "default": true, "description": "Repeats short music to the end" }
       }),
       &["voice", "music"],
     ),
@@ -103,6 +116,7 @@ fn explain(code: impl Serialize) -> String {
   let code = serde_json::to_value(code).ok().and_then(|value| value.as_str().map(String::from)).unwrap_or_default();
   let reason = match code.as_str() {
     "notInstalled" => "Download a model in VoxMelody first.",
+    "licence" => "Accept this model's licence conditions in VoxMelody first.",
     "noSpeech" => "The text has nothing to speak.",
     "tooLong" => "The text is too long.",
     "missing" => "The recording was not found, or is of another kind.",
@@ -115,20 +129,28 @@ fn explain(code: impl Serialize) -> String {
 }
 
 /// Fills in what the assistant left out. Only documented arguments count, and
-/// their values are checked by the same commands the app uses.
-fn arguments<T: DeserializeOwned>(tool: &str, mut defaults: Value, given: Value) -> Result<T, String> {
+/// their values are checked by the same commands the app uses. Returns the request for `T`.
+fn arguments<T: DeserializeOwned>(tool: &str, mut defaults: Value, given: Value) -> Result<Value, String> {
   let documented = definitions().into_iter().find(|definition| definition["name"] == tool).unwrap_or_default();
   let is_documented = |name: &str| documented["inputSchema"]["properties"].get(name).is_some();
   if let (Some(values), Value::Object(given)) = (defaults.as_object_mut(), given) {
     values.extend(given.into_iter().filter(|(name, value)| is_documented(name) && !value.is_null()));
   }
-  serde_json::from_value(defaults).map_err(|error| format!("Check the arguments: {error}"))
+  serde_json::from_value::<T>(defaults.clone()).map_err(|error| format!("Check the arguments: {error}"))?;
+  Ok(defaults)
+}
+
+/// Runs through the same queue as the app's studios.
+async fn render(app: &AppHandle, submission: Submission, request: Value) -> Result<Take, String> {
+  crate::jobs::commands::render(app, submission, request).await.map_err(explain)
 }
 
 async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
   let models = app.state::<ModelManager>();
   let mut packs = Vec::new();
-  for pack in manifest::packs().iter().filter(|pack| pack.kind == kind && !voices::can_clone(pack)) {
+  // Speech models need voices of their own: voices from My Voices are never offered here (D037).
+  let usable = |pack: &&Pack| pack.kind == kind && (kind != PackKind::Voice || !voices::of(pack).is_empty());
+  for pack in manifest::packs().iter().filter(usable) {
     if models.status(pack).await.state == PackState::Installed {
       packs.push(pack);
     }
@@ -136,9 +158,9 @@ async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
   packs
 }
 
-/// The model chosen in the app, or the first that is ready.
-async fn preferred(app: &AppHandle, kind: PackKind) -> Result<&'static Pack, String> {
-  let packs = installed(app, kind).await;
+/// The model chosen in the app, or the first that is ready, among those that fit.
+async fn preferred(app: &AppHandle, kind: PackKind, fits: impl Fn(&Pack) -> bool) -> Result<&'static Pack, String> {
+  let packs: Vec<_> = installed(app, kind).await.into_iter().filter(|pack| fits(pack)).collect();
   let chosen = preferences::model(app, kind);
   let pack = packs.iter().find(|pack| pack.id == chosen).or(packs.first());
   pack.copied().ok_or_else(|| explain("notInstalled"))
@@ -149,25 +171,37 @@ fn saved(app: &AppHandle, take: Take) -> Result<Value, String> {
   Ok(json!({ "id": take.id, "title": title, "durationMs": take.duration_ms, "path": path }))
 }
 
+/// Whether a voice speaks `asked`: "en" matches every English voice, "en-gb" only British ones.
+fn speaks(voice: &str, asked: &str) -> bool {
+  let (voice, asked) = (voice.to_lowercase(), asked.to_lowercase().replace('_', "-"));
+  voice == asked || (!asked.contains('-') && voice.split('-').next() == Some(asked.as_str()))
+}
+
 async fn list_voices(app: &AppHandle, given: &Value) -> Vec<voices::Voice> {
-  let language = given["language"].as_str();
-  let packs = installed(app, PackKind::Voice).await;
-  let all = packs.into_iter().flat_map(|pack| voices::of(pack));
-  all.filter(|voice| language.is_none_or(|language| voice.language == language)).collect()
+  let (language, model) = (given["language"].as_str(), given["model"].as_str());
+  let packs = installed(app, PackKind::Voice).await.into_iter().filter(|pack| model.is_none_or(|model| pack.id == model));
+  let all = packs.flat_map(|pack| voices::of(pack));
+  all.filter(|voice| language.is_none_or(|language| speaks(&voice.language, language))).collect()
 }
 
 async fn speech(app: &AppHandle, given: Value) -> Result<Value, String> {
-  let model = match given["model"].as_str().map(manifest::find) {
-    Some(model) => model.filter(|model| !voices::can_clone(model)).ok_or_else(|| explain("request"))?,
-    None => preferred(app, PackKind::Voice).await?,
+  let asked = given["voice"].as_str().filter(|voice| !voice.is_empty());
+  let model = match (given["model"].as_str().map(manifest::find), asked) {
+    (Some(model), _) => model.filter(|model| !voices::of(model).is_empty()).ok_or_else(|| explain("request"))?,
+    // A voice without its model: the app's chosen model if it has that voice, else the one that does.
+    (None, Some(voice)) => preferred(app, PackKind::Voice, |pack| voices::find(pack, voice).is_some()).await?,
+    (None, None) => preferred(app, PackKind::Voice, |_| true).await?,
   };
   let voice = voices::of(model).first().map(|voice| voice.id.clone()).unwrap_or_default();
   let defaults = json!({
     "text": "", "model": model.id, "voice": voice, "speed": 1, "preview": false, "pause": 1, "threads": 0, "steps": 0
   });
-  let request: SpeechRequest = arguments(SPEECH, defaults, given)?;
-  let take = crate::voice::commands::speak(app.clone(), app.state(), app.state(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let request = arguments::<SpeechRequest>(SPEECH, defaults, given)?;
+  // Only the model's own voices: a voice from My Voices is refused like any unknown voice.
+  if voices::find(model, request["voice"].as_str().unwrap_or_default()).is_none() {
+    return Err(explain("request"));
+  }
+  saved(app, render(app, Submission::Speech, request).await?)
 }
 
 async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, String> {
@@ -177,20 +211,21 @@ async fn music(app: &AppHandle, tool: &str, mut given: Value) -> Result<Value, S
     seconds = 0;
     song = json!({ "lyrics": given["lyrics"].take(), "language": given["language"].as_str().unwrap_or_default() });
   }
-  let model = preferred(app, PackKind::Music).await?;
+  let is_song = tool == SONG;
+  let fits = |pack: &Pack| pack.music.as_ref().is_some_and(|music| if is_song { music.song } else { music.instrumental });
+  let model = preferred(app, PackKind::Music, fits).await?;
   let defaults = json!({
     "model": model.id, "prompt": "", "seconds": seconds, "song": song, "bpm": 0, "key": "",
     "options": { "seed": null, "steps": 0, "guidance": 0, "creativity": 0, "cpuOnly": false }
   });
-  let request: MusicRequest = arguments(tool, defaults, given)?;
-  let take = crate::music::commands::compose(app.clone(), app.state(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let request = arguments::<MusicRequest>(tool, defaults, given)?;
+  saved(app, render(app, Submission::Music, request).await?)
 }
 
 async fn mix(app: &AppHandle, given: Value) -> Result<Value, String> {
-  let request: MixRequest = arguments(MIX, json!({ "volume": 0.5, "intro": 2, "outro": 3 }), given)?;
-  let take = crate::mix::commands::create_mix(app.clone(), app.state(), app.state(), request);
-  saved(app, take.await.map_err(explain)?)
+  let defaults = json!({ "volume": 0.5, "intro": 2, "outro": 3, "duck": true, "lift": "balanced", "fit": true });
+  let request = arguments::<MixRequest>(MIX, defaults, given)?;
+  saved(app, render(app, Submission::Mix, request).await?)
 }
 
 fn recordings(app: &AppHandle) -> Result<Value, String> {
@@ -233,8 +268,24 @@ mod tests {
     let defaults = json!({
       "text": "", "model": "m", "voice": "v", "speed": 1, "preview": false, "pause": 1, "threads": 0, "steps": 0
     });
-    let request: SpeechRequest = arguments(SPEECH, defaults, given).unwrap();
+    let request = arguments::<SpeechRequest>(SPEECH, defaults, given).unwrap();
+    let request: SpeechRequest = serde_json::from_value(request).unwrap();
     assert!(!request.preview && request.text == "Hi");
+  }
+
+  #[test]
+  fn matches_languages_by_family_or_region() {
+    assert!(speaks("en-us", "en") && speaks("en-gb", "EN") && speaks("en-gb", "en_gb"));
+    assert!(!speaks("en-gb", "en-us") && !speaks("fr", "en") && !speaks("en-us", "e"));
+  }
+
+  #[test]
+  fn list_tools_are_marked_read_only() {
+    for definition in definitions() {
+      let reads = definition["annotations"]["readOnlyHint"].as_bool().unwrap();
+      assert_eq!(reads, [VOICES, RECORDINGS].contains(&definition["name"].as_str().unwrap()));
+      assert_eq!(definition["annotations"]["openWorldHint"], false);
+    }
   }
 
   #[test]

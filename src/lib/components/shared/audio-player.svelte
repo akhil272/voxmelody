@@ -1,9 +1,10 @@
 <script lang="ts">
   import PauseIcon from "@lucide/svelte/icons/pause";
   import PlayIcon from "@lucide/svelte/icons/play";
+  import { untrack } from "svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { COPY } from "#lib/constants.js";
-  import { cn, formatTime } from "#lib/utils.js";
+  import { cn, formatTime, loudestPeak } from "#lib/utils.js";
 
   interface Props {
     url: string;
@@ -17,13 +18,30 @@
 
   let paused = $state(true);
   let currentTime = $state(0);
+  let audio = $state<HTMLAudioElement>();
+  /** Where a new version of the same sound carries on, such as a mix preview after a change. */
+  let resume: { time: number; playing: boolean } | null = null;
+
+  $effect.pre(() => {
+    void url;
+    untrack(() => {
+      if (audio?.currentSrc) resume = { time: audio.currentTime, playing: !audio.paused };
+    });
+  });
+
+  function carryOn() {
+    if (!audio || !resume) return;
+    audio.currentTime = Math.min(resume.time, audio.duration || 0);
+    if (resume.playing) void audio.play();
+    resume = null;
+  }
 
   const copy = COPY.player;
   const duration = $derived(durationMs / 1000);
-  const loudest = $derived(Math.max(...peaks, 0.01));
+  const loudest = $derived(loudestPeak([peaks]));
 </script>
 
-<audio src={url} {autoplay} bind:paused bind:currentTime></audio>
+<audio bind:this={audio} src={url} {autoplay} bind:paused bind:currentTime onloadedmetadata={carryOn}></audio>
 
 <div class="flex items-center gap-4">
   <Button

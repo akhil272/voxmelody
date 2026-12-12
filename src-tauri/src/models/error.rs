@@ -11,6 +11,8 @@ pub enum ModelError {
   Storage,
   LocationMissing,
   Paused,
+  /// The model's licence conditions have not been accepted.
+  Licence,
 }
 
 impl From<std::io::Error> for ModelError {

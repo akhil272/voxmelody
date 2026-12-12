@@ -1,19 +1,35 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { preferences } from "#lib/preferences/store.svelte.js";
-import { toModelError } from "#lib/utils.js";
+import { byRecordedLanguages, groupFamilies, pickVariant, toModelError } from "#lib/utils.js";
 import * as api from "./api.js";
-import type { LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
+import type { Graphics, LocationStatus, ModelError, ModelInfo, ModelKind, PackStatus, SystemInfo } from "./types.js";
 
 class ModelStore {
   catalog = $state<ModelInfo[]>([]);
   packs = $state<Partial<Record<string, PackStatus>>>({});
   system = $state<SystemInfo | null>(null);
-  graphics = $state<string | null>(null);
+  graphics = $state<Graphics | null>(null);
   location = $state<LocationStatus | null>(null);
   locationError = $state<ModelError | null>(null);
+  /** Models whose licence conditions were accepted. */
+  accepted = $state<string[]>([]);
 
-  /** The model that speaks in cloned voices. */
-  cloning = $derived(this.catalog.find((model) => model.voice?.family === "pocket"));
+  /** The model My Voices uses: an installed one that speaks them, else the one to get. */
+  cloning = $derived(
+    byRecordedLanguages(this.catalog.filter((model) => this.isInstalled(model.id)))[0] ??
+      byRecordedLanguages(this.catalog.filter((model) => !model.conditions))[0],
+  );
+
+  /** The models that design voices and clean up recordings, for My Voices. */
+  designer = $derived(this.catalog.find((model) => !!model.design));
+  cleaner = $derived(this.catalog.find((model) => !!model.cleanup));
+
+  /** Every language a voice from My Voices can speak with the installed models. */
+  recordedLanguages = $derived([
+    ...new Set(
+      this.catalog.filter((model) => this.isInstalled(model.id)).flatMap((model) => model.voice?.recordedLanguages ?? []),
+    ),
+  ]);
 
   async init() {
     if (!isTauri()) return;
@@ -22,6 +38,7 @@ class ModelStore {
     await api.onLocation((status) => (this.location = status));
     this.location = await api.getLocation();
     this.catalog = await api.listModels();
+    this.accepted = await api.acceptedLicences();
     await this.#refreshPacks();
     await this.refreshSystem();
   }
@@ -34,18 +51,37 @@ class ModelStore {
     return this.packs[id]?.state === "installed";
   }
 
-  installed(kind: ModelKind) {
-    return this.catalog.filter((model) => model.kind === kind && this.isInstalled(model.id));
+  /** Installed models of a kind, optionally only those that fit. */
+  installed(kind: ModelKind, fits: (model: ModelInfo) => boolean = () => true) {
+    return this.catalog.filter((model) => model.kind === kind && this.isInstalled(model.id) && fits(model));
+  }
+
+  /** The sizes of a model's family, or the model alone. */
+  variants(model: ModelInfo) {
+    if (!model.family) return [model];
+    return groupFamilies(this.catalog.filter((other) => other.family === model.family))[0] ?? [model];
+  }
+
+  /** The chosen size of a family among `variants`, or the first. */
+  chosenVariant(variants: ModelInfo[]) {
+    const family = variants[0]?.family;
+    return pickVariant(variants, family ? preferences.variant(family) : undefined);
+  }
+
+  /** Installed models of a kind with one entry per family: its chosen size when installed. */
+  installedFamilies(kind: ModelKind, fits?: (model: ModelInfo) => boolean) {
+    return groupFamilies(this.installed(kind, fits)).map((sizes) => this.chosenVariant(sizes));
   }
 
   /** The first model of a kind is the recommended one. */
+  /** The first model of a kind; never one with licence conditions. */
   recommended(kind: ModelKind) {
-    return this.catalog.find((model) => model.kind === kind);
+    return this.catalog.find((model) => model.kind === kind && !model.conditions);
   }
 
-  /** The model that generates, if any is installed. */
-  selected(kind: ModelKind) {
-    const installed = this.installed(kind);
+  /** The model that generates, if any that fits is installed. */
+  selected(kind: ModelKind, fits?: (model: ModelInfo) => boolean) {
+    const installed = this.installed(kind, fits);
     return installed.find((model) => model.id === preferences.model(kind)) ?? installed[0];
   }
 
@@ -65,11 +101,27 @@ class ModelStore {
   }
 
   async loadGraphics() {
-    if (isTauri()) this.graphics = await api.getGraphicsName();
+    if (isTauri()) this.graphics = await api.getGraphics();
   }
 
   download(id: string) {
     return this.#run(id, api.downloadPack);
+  }
+
+  /** Accepts a model's licence conditions, then downloads it. */
+  async accept(id: string, version: string) {
+    await api.acceptLicence(id, version);
+    this.accepted = await api.acceptedLicences();
+  }
+
+  async acceptAndDownload(id: string, version: string) {
+    await this.accept(id, version);
+    return this.download(id);
+  }
+
+  /** An installed model whose conditions still need accepting before it is used. */
+  needsAcceptance(model: ModelInfo) {
+    return !!model.conditions && !this.accepted.includes(model.id);
   }
 
   pause(id: string) {

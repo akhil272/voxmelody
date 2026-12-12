@@ -1,9 +1,11 @@
 //! What a song needs beyond an instrumental.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const MAX_CHARACTERS: usize = 2_500;
-pub const SECONDS: std::ops::RangeInclusive<u32> = 20..=240;
+pub const SECONDS: std::ops::RangeInclusive<u32> = 10..=240;
+/// Shortest length chosen for lyrics; shorter ones are sung less clearly.
+const SHORTEST_FIT: u32 = 20;
 /// Room for an opening and an ending.
 const EXTRA_SECONDS: f32 = 14.0;
 const LINE_SECONDS: f32 = 4.0;
@@ -11,7 +13,7 @@ const CHARACTER_SECONDS: f32 = 0.15;
 /// Languages whose words were recognised in test songs.
 pub const LANGUAGES: [&str; 9] = ["en", "de", "es", "fr", "it", "ko", "pl", "pt", "tr"];
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct SongRequest {
   pub lyrics: String,
   /// Empty lets the model tell.
@@ -34,7 +36,7 @@ impl SongRequest {
   pub fn seconds(&self) -> u32 {
     let line = |line: &str| (line.chars().count() as f32 * CHARACTER_SECONDS).max(LINE_SECONDS);
     let total = EXTRA_SECONDS + sung(&self.lyrics).map(line).sum::<f32>();
-    (total as u32).clamp(*SECONDS.start(), *SECONDS.end())
+    (total as u32).clamp(SHORTEST_FIT, *SECONDS.end())
   }
 }
 
@@ -60,7 +62,7 @@ mod tests {
 
   #[test]
   fn fits_the_length_to_the_lyrics() {
-    assert_eq!(song("Hello", "").seconds(), *SECONDS.start());
+    assert_eq!(song("Hello", "").seconds(), SHORTEST_FIT);
     assert_eq!(song(&"Little boats are coming home\n".repeat(14), "").seconds(), 72);
     assert_eq!(song(&"A line\n".repeat(200), "").seconds(), *SECONDS.end());
   }

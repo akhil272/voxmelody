@@ -9,6 +9,17 @@ pub enum CloneError {
   Audio,
   Consent,
   Name,
+  /// A designed voice needs a description.
+  Description,
+  /// A description that names a real person.
+  RealPerson,
+  /// A designed voice needs a line to speak.
+  Line,
+  /// The model this needs is not installed.
+  NotInstalled,
+  /// Stopped before it finished.
+  Cancelled,
+  Engine,
   Missing,
   Storage,
 }

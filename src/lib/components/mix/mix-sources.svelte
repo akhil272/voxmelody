@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MixPreview from "#lib/components/mix/mix-preview.svelte";
   import Field from "#lib/components/shared/field.svelte";
   import OptionSelect from "#lib/components/shared/option-select.svelte";
   import { Card } from "#lib/components/ui/card/index.js";
@@ -32,4 +33,5 @@
       onchange={(id: string) => (mix.musicId = Number(id))}
     />
   </Field>
+  <MixPreview />
 </Card>
