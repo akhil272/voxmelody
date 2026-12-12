@@ -35,6 +35,18 @@ export function waveformHeights(count: number) {
   });
 }
 
+/**
+ * The loudest peak across all groups, never below `floor`.
+ * A loop, because spreading a long book's peaks into Math.max exceeds the argument limit.
+ */
+export function loudestPeak(groups: readonly (readonly number[])[], floor = 0.01): number {
+  let loudest = floor;
+  for (const peaks of groups) {
+    for (const peak of peaks) if (peak > loudest) loudest = peak;
+  }
+  return loudest;
+}
+
 /** Pixels each waveform bar needs, its gap included. */
 const BAR_PIXELS = 3;
 
@@ -57,7 +69,9 @@ export function fitPeaks(peaks: number[], pixels: number): number[] {
     });
   }
   const size = peaks.length / count;
-  return Array.from({ length: count }, (_, index) =>
-    Math.max(...peaks.slice(Math.floor(index * size), Math.max(Math.floor((index + 1) * size), Math.floor(index * size) + 1))),
-  );
+  return Array.from({ length: count }, (_, index) => {
+    const start = Math.floor(index * size);
+    const end = Math.max(Math.floor((index + 1) * size), start + 1);
+    return loudestPeak([peaks.slice(start, end)], -Infinity);
+  });
 }

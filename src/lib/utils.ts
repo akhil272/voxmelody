@@ -102,7 +102,7 @@ export {
 export { isMacPlatform } from "./utils/platform.js";
 export { isActiveRoute } from "./utils/routes.js";
 export { isActiveJob, isDoneJob, jobsProgress, mergeJob, moveBefore, trimJobs } from "./utils/jobs.js";
-export { fitPeaks, waveBand, waveformHeights, wavePath } from "./utils/wave.js";
+export { fitPeaks, loudestPeak, waveBand, waveformHeights, wavePath } from "./utils/wave.js";
 export type { WithElementRef, WithoutChild, WithoutChildren, WithoutChildrenOrChild } from "./utils/types.js";
 export {
   blockSentences,
