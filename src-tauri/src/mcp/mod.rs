@@ -1,4 +1,4 @@
-//! Lets an assistant such as Claude Code use the app over stdin and stdout.
+//! Lets an assistant such as Claude Code or Codex use the app over stdin and stdout.
 //! Started with `voxmelody mcp`; opens no window and no network connection.
 
 pub mod commands;

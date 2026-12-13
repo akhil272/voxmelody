@@ -1135,8 +1135,10 @@ export const COPY = {
   },
   assistant: {
     title: "Connections",
-    name: "Claude Code",
-    description: "Create voice and music from Claude Code.",
+    clients: {
+      claude: { name: "Claude Code", description: "Create voice and music from Claude Code." },
+      codex: { name: "Codex", description: "Create voice and music from Codex." },
+    },
     copy: "Copy Command",
   },
   location: {
