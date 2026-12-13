@@ -32,7 +32,7 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | LAME 4.0 (MP3 encoder), through mp3lame-sys and mp3lame-encoder | LGPL-2.0-or-later (bindings LGPL-3.0) | https://lame.sourceforge.io, https://github.com/DoumanAsh/mp3lame-sys, https://github.com/DoumanAsh/mp3lame-encoder |
 | flacenc (FLAC encoder) | Apache-2.0 | https://github.com/yotarok/flacenc-rs |
 | Lucide | ISC | https://github.com/lucide-icons/lucide |
-| Inter, Space Grotesk | OFL-1.1 | https://github.com/rsms/inter, https://github.com/floriankarsten/space-grotesk |
+| Manrope, Sora | OFL-1.1 | https://github.com/sharanda/manrope, https://github.com/sora-xor/sora-font |
 | Simple Icons (X and LinkedIn marks) | CC0-1.0 | https://github.com/simple-icons/simple-icons |
 
 The voice engine (`voxmelody-voice`) statically links sherpa-onnx with eSpeak NG. Its complete source is in `engines/voice` and at the links above.
