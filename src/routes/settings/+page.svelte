@@ -22,7 +22,8 @@
     <WordsCard />
   </PageSection>
   <PageSection title={COPY.assistant.title}>
-    <AssistantCard />
+    <AssistantCard client="claude" />
+    <AssistantCard client="codex" />
   </PageSection>
   <PageSection title={COPY.system.title}>
     <SystemCard />
