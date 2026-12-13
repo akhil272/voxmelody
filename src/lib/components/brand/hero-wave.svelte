@@ -1,6 +1,4 @@
 <script lang="ts">
-  import MicIcon from "@lucide/svelte/icons/mic";
-  import MusicIcon from "@lucide/svelte/icons/music";
   import { waveBand, wavePath } from "#lib/utils.js";
 
   const WAVE_LINES = 14;
@@ -29,14 +27,4 @@
       fill-opacity="0.14"
     />
   </svg>
-  <span
-    class="absolute top-[18%] left-[48%] grid size-13 place-items-center rounded-full bg-card/90 text-primary shadow-md"
-  >
-    <MusicIcon class="size-6" />
-  </span>
-  <span
-    class="absolute top-[40%] left-[66%] grid size-17 place-items-center rounded-full bg-card/90 text-secondary shadow-md"
-  >
-    <MicIcon class="size-8" />
-  </span>
 </div>

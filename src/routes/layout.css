@@ -3,20 +3,20 @@
 @import "shadcn-svelte/tailwind.css";
 
 @font-face {
-  font-family: "Inter Variable";
-  font-weight: 100 900;
-  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Manrope Variable";
+  font-weight: 200 800;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2-variations");
 }
 
 @font-face {
-  font-family: "Space Grotesk Variable";
-  font-weight: 300 700;
-  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Sora Variable";
+  font-weight: 100 800;
+  src: url("@fontsource-variable/sora/files/sora-latin-wght-normal.woff2") format("woff2-variations");
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
-  --font-heading: "Space Grotesk Variable", sans-serif;
+  --font-sans: "Manrope Variable", sans-serif;
+  --font-heading: "Sora Variable", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
