@@ -25,7 +25,7 @@ Download links are on [builtbyakhil.com](https://builtbyakhil.com). Models downl
 
 ## Privacy
 
-VoxMelody only goes online when you download a model. Your scripts, lyrics, voices and recordings never leave your computer.
+VoxMelody only goes online when you download a model. Your scripts, lyrics, voices and recordings never leave your computer. See the [privacy policy](PRIVACY.md).
 
 ## Develop
 

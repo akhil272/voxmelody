@@ -1,6 +1,6 @@
 [package]
 name = "voxmelody"
-version = "2.0.0"
+version = "2.1.0"
 description = "Generate voice and music offline"
 authors = ["VoxMelody contributors"]
 license = "GPL-3.0-only"
@@ -53,6 +53,9 @@ opt-level = 3
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Data_Xml_Dom",
+  "UI_Notifications",
+  "Win32_Storage_Packaging_Appx",
   "Win32_Media_MediaFoundation",
   "Win32_System_Com",
   "Win32_Foundation",

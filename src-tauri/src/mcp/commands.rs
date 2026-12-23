@@ -21,7 +21,7 @@ fn command_for(client: Client, program: &str) -> String {
 
 #[tauri::command]
 pub fn assistant_command(client: Client) -> Option<String> {
-  let program = std::env::current_exe().ok()?;
+  let program = crate::package::program()?;
   Some(command_for(client, &program.display().to_string()))
 }
 

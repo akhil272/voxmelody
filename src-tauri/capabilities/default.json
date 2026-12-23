@@ -13,6 +13,9 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://buymeacoffee.com/builtbyakhil" },
+        { "url": "https://builtbyakhil.com/work" },
+        { "url": "https://github.com/akhil272/voxmelody/blob/main/PRIVACY.md" },
+        { "url": "mailto:akhilms272@gmail.com*" },
         { "url": "https://www.instagram.com/builtby.akhil" },
         { "url": "https://x.com/builtbyakhil" },
         { "url": "https://www.linkedin.com/in/akhil272/" }
