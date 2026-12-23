@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import CoffeeIcon from "@lucide/svelte/icons/coffee";
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
@@ -8,7 +9,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import { Card } from "#lib/components/ui/card/index.js";
   import { COPY } from "#lib/constants.js";
-  import { ABOUT_PHOTO, SOCIAL_LINKS, SUPPORT_URL } from "#lib/constants/links.js";
+  import { ABOUT_PHOTO, MORE_TOOLS_URL, PRIVACY_URL, REPORT_URL, SOCIAL_LINKS, SUPPORT_URL } from "#lib/constants/links.js";
   import { openExternal } from "#lib/utils/links.js";
 
   const copy = COPY.about;
@@ -38,6 +39,17 @@
       </Card>
     {/each}
   </section>
+
+  <Card class="gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h2 class="font-semibold">{copy.safety.title}</h2>
+      <p class="text-sm text-pretty text-muted-foreground">{copy.safety.text}</p>
+    </div>
+    <div class="flex shrink-0 gap-2">
+      <Button variant="outline" onclick={() => openExternal(PRIVACY_URL)}>{copy.safety.privacy}</Button>
+      <Button variant="outline" onclick={() => openExternal(REPORT_URL)}>{copy.safety.report}</Button>
+    </div>
+  </Card>
 
   <section class="grid items-center gap-8 border-t pt-10 md:grid-cols-[minmax(0,1fr)_14rem]">
     <div class="flex flex-col gap-4">
@@ -80,6 +92,17 @@
       {/each}
     </div>
   </section>
+
+  <Card class="gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h2 class="font-semibold">{copy.more.title}</h2>
+      <p class="text-sm text-pretty text-muted-foreground">{copy.more.text}</p>
+    </div>
+    <Button variant="outline" class="shrink-0" onclick={() => openExternal(MORE_TOOLS_URL)}>
+      {copy.more.action}
+      <ArrowUpRightIcon />
+    </Button>
+  </Card>
 
   <footer class="flex flex-col gap-3 border-t pt-8">
     <p class="text-sm font-medium">{copy.follow}</p>

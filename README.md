@@ -12,7 +12,7 @@ VoxMelody is a free desktop app that turns text into natural speech and descript
 - **Mix**: put a voice over music with automatic ducking, intro and outro, mastered to streaming loudness.
 - **Library**: every recording is saved as a WAV file in a folder you choose, with tabs for voice, music and mixes.
 - **Models**: download only the models you want, keep them on any drive, and see each model's licence first.
-- **Claude Code connection**: generate speech, music and mixes from Claude Code, still on your computer.
+- **Claude Code and Codex connection**: generate speech, music and mixes from Claude Code or Codex, still on your computer.
 
 ## Download
 
@@ -25,7 +25,7 @@ Download links are on [builtbyakhil.com](https://builtbyakhil.com). Models downl
 
 ## Privacy
 
-VoxMelody only goes online when you download a model. Your scripts, lyrics, voices and recordings never leave your computer.
+VoxMelody only goes online when you download a model. Your scripts, lyrics, voices and recordings never leave your computer. See the [privacy policy](PRIVACY.md).
 
 ## Develop
 

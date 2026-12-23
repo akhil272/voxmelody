@@ -1135,8 +1135,10 @@ export const COPY = {
   },
   assistant: {
     title: "Connections",
-    name: "Claude Code",
-    description: "Create voice and music from Claude Code.",
+    clients: {
+      claude: { name: "Claude Code", description: "Create voice and music from Claude Code." },
+      codex: { name: "Codex", description: "Create voice and music from Codex." },
+    },
     copy: "Copy Command",
   },
   location: {
@@ -1202,6 +1204,17 @@ export const COPY = {
         "I learn most by doing. A lot of mistakes happen while building these tools, but every bug and unexpected challenge teaches me something I wouldn't have learned otherwise.",
         "If you have an idea you want to build, don't hold back. Start building it. You'll learn as you go, and by the time you're done, you'll have something more valuable than the idea you started with: experience.",
       ],
+    },
+    safety: {
+      title: "AI-generated content",
+      text: "Voice and music here are made by AI. Tell me if a model creates something harmful or inappropriate.",
+      report: "Report Content",
+      privacy: "Privacy Policy",
+    },
+    more: {
+      title: "More offline tools",
+      text: "See the other small apps I've built to run on your own device.",
+      action: "Explore Tools",
     },
     follow: "Follow me",
     followOn: (network: string) => `Follow Akhil on ${network}`,
