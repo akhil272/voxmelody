@@ -1205,6 +1205,17 @@ export const COPY = {
         "If you have an idea you want to build, don't hold back. Start building it. You'll learn as you go, and by the time you're done, you'll have something more valuable than the idea you started with: experience.",
       ],
     },
+    safety: {
+      title: "AI-generated content",
+      text: "Voice and music here are made by AI. Tell me if a model creates something harmful or inappropriate.",
+      report: "Report Content",
+      privacy: "Privacy Policy",
+    },
+    more: {
+      title: "More offline tools",
+      text: "See the other small apps I've built to run on your own device.",
+      action: "Explore Tools",
+    },
     follow: "Follow me",
     followOn: (network: string) => `Follow Akhil on ${network}`,
   },

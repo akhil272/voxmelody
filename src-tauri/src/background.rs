@@ -126,9 +126,22 @@ fn changed(app: &AppHandle, job: &Job) {
   });
   let Some(notice) = notice else { return };
   refresh(app);
-  if let Some((title, body)) = notice.filter(|_| !is_seen(app))
-    && let Err(error) = app.notification().builder().title(title).body(body).show()
-  {
+  if let Some((title, body)) = notice.filter(|_| !is_seen(app)) {
+    notify(app, &title, &body);
+  }
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+  #[cfg(windows)]
+  match crate::package::notify(title, body) {
+    Ok(false) => {}
+    Ok(true) => return,
+    Err(error) => {
+      log::warn!("notification not shown: {error}");
+      return;
+    }
+  }
+  if let Err(error) = app.notification().builder().title(title).body(body).show() {
     log::warn!("notification not shown: {error}");
   }
 }

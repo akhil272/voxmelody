@@ -10,6 +10,7 @@ mod load;
 mod mcp;
 mod projects;
 mod mix;
+mod package;
 mod models;
 mod music;
 mod power;
