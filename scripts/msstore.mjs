@@ -84,6 +84,8 @@ writeFileSync(join(staging, "AppxManifest.xml"), manifest);
 // The resource index lets Windows pick the right logo size.
 const priConfig = join(out, "priconfig.xml");
 run(makepri, ["createconfig", "/cf", priConfig, "/dq", "en-US", "/pv", "10.0.0", "/o"], { stdio: "ignore" });
+// Keep every size in one index: the default splits them for a bundle, where a single package can't find them.
+writeFileSync(priConfig, readFileSync(priConfig, "utf8").replace(/<packaging>.*?<\/packaging>/s, ""));
 run(makepri, ["new", "/pr", staging, "/cf", priConfig, "/of", join(staging, "resources.pri"), "/o"], { stdio: "ignore" });
 rmSync(priConfig);
 

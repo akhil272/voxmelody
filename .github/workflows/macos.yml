@@ -31,11 +31,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Not engines/voice: a partly restored cache there loses the downloaded sherpa-onnx libraries.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            src-tauri
-            engines/voice
+          workspaces: src-tauri
 
       - name: Cache music engine build
         uses: actions/cache@v4
