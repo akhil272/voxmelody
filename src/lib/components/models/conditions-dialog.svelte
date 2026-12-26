@@ -8,8 +8,8 @@
   import { openExternal } from "#lib/utils/links.js";
 
   /**
-   * Nothing downloads or speaks until the conditions are accepted; Rust checks the acceptance too
-   * (D059, D091). `installed` accepts without downloading, for a model installed before they were shown.
+   * Nothing downloads or speaks until the conditions are accepted; Rust checks the acceptance
+   * as well. `installed` accepts without downloading, for a model installed before they were shown.
    */
   let { model, open = $bindable(), installed = false }: { model: ModelInfo; open: boolean; installed?: boolean } = $props();
 

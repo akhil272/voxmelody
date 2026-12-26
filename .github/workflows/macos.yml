@@ -1,5 +1,4 @@
 # Builds an unsigned macOS disk image for Apple silicon.
-# A local release script downloads them and publishes them with the Windows installer.
 name: macOS
 
 on:

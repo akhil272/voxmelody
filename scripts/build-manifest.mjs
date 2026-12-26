@@ -105,7 +105,7 @@ const ZONOS3_VOICES = [
   "English/Willow_en-asrm_F_1",
   "English/Morgana_en-witch_F_1",
   "English/Sakura_en-anime_F_1",
-  // Indian languages, approved by the owner by ear (2026-12-06).
+  // Indian languages, each approved by listening.
   "Hindi/Ananya_hi_F_1",
   "Hindi/Arjun_hi_M_1",
   "Telugu/Sravya_te_F_1",
@@ -156,7 +156,7 @@ const PACKS = [
     languages: SUPERTONIC_LANGUAGES,
     // Two runs differ by 113 cents median pitch, so another take is worth hearing.
     voice: { family: "supertonic", file: "", variesEachTake: true },
-    // OpenRAIL-M asks that its use restrictions reach every user as enforceable terms (D091).
+    // OpenRAIL-M asks that its use restrictions reach every user as enforceable terms.
     conditions: {
       licence: "OpenRAIL-M",
       version: "3cadd1ee6394adea1bd021217a0e650ede09a323",
@@ -212,9 +212,9 @@ const PACKS = [
     precision: "8-bit",
     languages: ["en-us"],
     // Two runs differ by 203 cents and up to 0.25 s in length.
-    // Speaks the voices made in My Voices (D034).
+    // Speaks the voices made in My Voices.
     voice: { family: "pocket", file: "", variesEachTake: true, recordedLanguages: ["en-us"] },
-    // Kyutai gates the model behind its prohibited uses; the app shows them instead (D091).
+    // Kyutai gates the model behind its prohibited uses; the app shows them instead.
     conditions: {
       licence: "CC-BY-4.0 and Kyutai's prohibited uses",
       version: "64d365c78d353ddeadadf12dd2a2baaeeb7ae602",
@@ -248,11 +248,10 @@ const PACKS = [
     page: "Zyphra/ZONOS3-Mini",
     parameters: "800M",
     precision: "4-bit",
-    // Indian languages are listed once a native listener has checked each (D061); all ten were
-    // approved on 2026-12-06.
+    // Indian languages are listed once a native listener has checked each.
     languages: ["en-gb", "en-us", "hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "ur"],
-    // Speaks the voices made in My Voices too, in the languages the Phase 21 spike checked; Hindi
-    // waits for a native listener.
+    // Speaks the voices made in My Voices too, in the languages tested so far;
+    // Hindi waits for a native listener.
     voice: {
       family: "zonos3",
       file: "gguf/backbone-ptq.gguf",
@@ -332,7 +331,7 @@ const PACKS = [
     },
   },
   {
-    // The listening check (Phase 19): Qwen3 ASR hears each take, and the forced aligner times
+    // The listening check: Qwen3 ASR hears each take, and the forced aligner times
     // the words it heard. Both Apache-2.0; about 3 s of processor time per short sentence.
     id: "listening",
     kind: "tool",
@@ -358,7 +357,7 @@ const PACKS = [
     },
   },
   {
-    // Design a voice (Phase 21): Qwen3-TTS VoiceDesign speaks a line in a voice described in words.
+    // Design a voice: Qwen3-TTS VoiceDesign speaks a line in a voice described in words.
     // In the spike it followed four descriptions, read every line right, and took about 7 s a line
     // on the test PC's graphics card.
     id: "voice-design",
@@ -383,7 +382,7 @@ const PACKS = [
     },
   },
   {
-    // Clean up (Phase 21): Inworld Voice Isolator takes noise and room echo out of a recording made
+    // Clean up: Inworld Voice Isolator takes noise and room echo out of a recording made
     // for My Voices. It beat MossFormer2 SE in the spike and runs on the processor.
     id: "voice-cleanup",
     kind: "tool",

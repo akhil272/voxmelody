@@ -54,7 +54,7 @@ fn expand(word: &str, ends_line: bool) -> String {
 }
 
 /// "$49.99" as "49 dollars 99" and "$6" as "6 dollars": models read the sign as "dollar" before
-/// the number and the cents as a decimal, as the listening check heard (Phase 19).
+/// the number and the cents as a decimal, as the listening check heard.
 pub fn spell_prices(text: &str) -> String {
   text.split(' ').map(|word| spell_price(word).unwrap_or_else(|| word.into())).collect::<Vec<_>>().join(" ")
 }

@@ -48,7 +48,7 @@ pub struct Preferences {
   pub retry_misread: bool,
   /// The listening check was offered in Voice Studio once, or got.
   listening_offered: bool,
-  /// Licences with conditions the person accepted, by model (D059). Only Rust changes these.
+  /// Licences with conditions the person accepted, by model. Only Rust changes these.
   accepted_licences: Vec<Acceptance>,
 }
 

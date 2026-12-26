@@ -87,7 +87,7 @@ pub struct DeliveryOptions {
   pub instruction: bool,
 }
 
-/// A licence with conditions that must be accepted before the model downloads (D059).
+/// A licence with conditions that must be accepted before the model downloads.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conditions {

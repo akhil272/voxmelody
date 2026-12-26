@@ -148,7 +148,7 @@ async fn render(app: &AppHandle, submission: Submission, request: Value) -> Resu
 async fn installed(app: &AppHandle, kind: PackKind) -> Vec<&'static Pack> {
   let models = app.state::<ModelManager>();
   let mut packs = Vec::new();
-  // Speech models need voices of their own: voices from My Voices are never offered here (D037).
+  // Speech models need voices of their own: voices from My Voices are never offered here.
   let usable = |pack: &&Pack| pack.kind == kind && (kind != PackKind::Voice || !voices::of(pack).is_empty());
   for pack in manifest::packs().iter().filter(usable) {
     if models.status(pack).await.state == PackState::Installed {

@@ -1,4 +1,4 @@
-//! Voices made from a written description (Phase 21). Each request speaks the sample line in a new
+//! Voices made from a written description. Each request speaks the sample line in a new
 //! version of the described voice; the person keeps one, which is saved like a recording, so every
 //! model that speaks My Voices can use it.
 

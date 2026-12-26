@@ -1,5 +1,5 @@
 //! The listening check: hears each take back, flags sentences that may not match the script, and
-//! times each word (Phase 19). Results are stored with the take, so each is computed once.
+//! times each word. Results are stored with the take, so each is computed once.
 
 pub mod commands;
 pub mod compare;

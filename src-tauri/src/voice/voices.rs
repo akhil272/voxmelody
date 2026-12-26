@@ -112,7 +112,7 @@ const SUPERTONIC: [(i32, &str); 10] = [
 
 /// ZONOS3-Mini's preset voices, the default first: speaker embedding file in the pack's voice
 /// folder, id, name and language. Gender comes from the `_F_` or `_M_` in the file name.
-/// Indian languages are listed in the voices the owner approved by ear (D061, D091): the Hindi voice
+/// Indian languages are listed in the voices that passed a listening check: the Hindi voice
 /// Ananya speaks all of them except Telugu, which has its own; Arjun and Chaitanya speak their own.
 const ZONOS3: [(&str, &str, &str, &str); 22] = [
   ("English/Imogen_en-British_F_1", "imogen", "Imogen", "en-gb"),
