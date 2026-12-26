@@ -20,3 +20,4 @@ src-tauri/binaries/
 # Local-only notes
 /docs/
 /CLAUDE.md
+/.claude/

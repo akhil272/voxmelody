@@ -1,5 +1,5 @@
 //! M4B audiobooks: AAC from the system's own encoder (Media Foundation on Windows, `afconvert`
-//! on macOS), nothing bundled, then chapter marks written into the file (Phase 20).
+//! on macOS), nothing bundled, then chapter marks written into the file.
 
 use std::path::Path;
 

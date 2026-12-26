@@ -1,5 +1,5 @@
 //! Reads DOCX and EPUB books into a script: paragraphs, with each heading on its own paragraph
-//! and kept as a chapter (Phase 20). Text only; images, notes and tables of contents are left out.
+//! and kept as a chapter. Text only; images, notes and tables of contents are left out.
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};

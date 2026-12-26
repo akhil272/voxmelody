@@ -1,5 +1,5 @@
 //! Preparing files for audiobook platforms when the person chooses Fix: 44.1 kHz, and room tone
-//! at the start and end of each file and under the silent gaps, never digital silence (Phase 20).
+//! at the start and end of each file and under the silent gaps, never digital silence.
 
 use crate::audio::{CHANNELS, from_db, resample};
 

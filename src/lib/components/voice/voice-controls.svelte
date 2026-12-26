@@ -22,7 +22,7 @@
   const panel = copy.panel;
   const busy = $derived(voice.previewing);
   const ownVoices = $derived(countOwnVoices(voice.project?.sentences ?? []));
-  /** Models without a pace control show no speed (D029); Pocket TTS keeps a recording's own pace. */
+  /** Models without a pace control show no speed; Pocket TTS keeps a recording's own pace. */
   const paced = $derived(
     models.selected("voice")?.voice?.family !== "pocket" && models.selected("voice")?.voice?.speed !== false,
   );

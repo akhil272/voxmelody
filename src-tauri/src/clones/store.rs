@@ -32,7 +32,7 @@ pub enum Consent {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Origin {
-  /// A recording of a person, with their consent (D035).
+  /// A recording of a person, with their consent.
   #[default]
   Cloned,
   /// Made from a written description; it is no real person's voice.

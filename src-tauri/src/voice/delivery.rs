@@ -1,5 +1,5 @@
 //! How a sentence is said, for expressive voices. The same few words for every model; each maps
-//! them to its own input. Only choices a model offers are kept (D029).
+//! them to its own input. Only choices a model offers are kept.
 
 use serde::{Deserialize, Serialize};
 
