@@ -84,7 +84,8 @@ async fn download_file(
   }
 
   let mut last_error = ModelError::Network;
-  for source in &pack.sources {
+  let sources = file.source.as_ref().map_or(pack.sources.as_slice(), std::slice::from_ref);
+  for source in sources {
     for attempt in 0..ATTEMPTS_PER_SOURCE {
       if attempt > 0 {
         tokio::select! {

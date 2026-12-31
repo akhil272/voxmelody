@@ -88,6 +88,7 @@
     </div>
   {/if}
 
+  {#if copy.notes[id]}<p class="text-sm text-muted-foreground">{copy.notes[id]}</p>{/if}
   {#if detailed}<ModelDetails {model} />{/if}
   {#if pack && started}
     <Progress value={toPercent(pack.downloadedBytes, pack.totalBytes)} label={model.name} tone={ui.tone} />

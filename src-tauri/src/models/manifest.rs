@@ -7,6 +7,9 @@ pub struct ModelFile {
   pub path: String,
   pub size: u64,
   pub sha256: String,
+  /// Where this file downloads from, when not from the pack's own sources.
+  #[serde(default)]
+  pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -23,7 +23,7 @@ export interface PackStatus {
 }
 
 export interface VoiceModel {
-  family: "kokoro" | "kitten" | "supertonic" | "pocket" | "zonos3" | "qwen3_tts" | "index_tts2";
+  family: "kokoro" | "kitten" | "supertonic" | "pocket" | "zonos3" | "qwen3_tts" | "index_tts2" | "gradium_phonon" | "ming3_tts";
   /** Graphics memory it uses on the card; zero for a model that stays on the processor. */
   graphicsMemory?: number;
   /** False for models whose pace cannot be set. */

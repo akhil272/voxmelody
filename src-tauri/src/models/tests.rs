@@ -93,8 +93,22 @@ fn pack(body: &[u8], sources: &[&Server]) -> &'static Pack {
       path: "nested/file.bin".into(),
       size: body.len() as u64,
       sha256: hex::encode(Sha256::digest(body)),
+      source: None,
     }],
   }))
+}
+
+#[tokio::test]
+async fn a_file_with_its_own_source_downloads_from_it() {
+  let body = body();
+  let own = serve(body.clone(), Mode::Good);
+  let dir = tempfile::tempdir().unwrap();
+  let mut file = pack(&body, &[]).files[0].clone();
+  file.source = Some(own.base.clone());
+  let info = PackInfo { id: "test".into(), ..Default::default() };
+  let pack = Pack { info, sources: Vec::new(), files: vec![file] };
+  run(dir.path(), &pack).await.unwrap();
+  assert_eq!(std::fs::read(target(dir.path())).unwrap(), body);
 }
 
 fn manager(root: &Path, listener: StatusListener) -> ModelManager {
@@ -217,7 +231,7 @@ fn refuses_when_disk_is_too_small() {
   let pack: &'static Pack = Box::leak(Box::new(Pack {
     info: PackInfo { id: "huge".into(), ..Default::default() },
     sources: vec!["http://127.0.0.1:1/".into()],
-    files: vec![ModelFile { path: "a".into(), size: u64::MAX / 4, sha256: "0".repeat(64) }],
+    files: vec![ModelFile { path: "a".into(), size: u64::MAX / 4, sha256: "0".repeat(64), source: None }],
   }));
   let manager = manager(dir.path(), Arc::new(|_| {}));
   assert_eq!(async_runtime::block_on(manager.start(pack)), Err(ModelError::DiskFull));
@@ -261,7 +275,7 @@ fn changes_location_and_restores_default() {
 #[test]
 fn shares_files_between_packs() {
   let dir = tempfile::tempdir().unwrap();
-  let file = |path: &str, sha256: &str| ModelFile { path: path.into(), size: 4, sha256: sha256.into() };
+  let file = |path: &str, sha256: &str| ModelFile { path: path.into(), size: 4, sha256: sha256.into(), source: None };
   let pack = |id: &str, files| Pack { info: PackInfo { id: id.into(), ..Default::default() }, sources: vec![], files };
   let packs =
     [pack("one", vec![file("a", "x"), file("b", "y")]), pack("two", vec![file("sub/c", "x"), file("d", "z")])];
