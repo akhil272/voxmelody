@@ -43,6 +43,8 @@ static const char * FAMILY_HEARTMULA = "heartmula";
 static const char * FAMILY_ZONOS3    = "zonos3";
 static const char * FAMILY_QWEN3_TTS = "qwen3_tts";
 static const char * FAMILY_INDEX_TTS2 = "index_tts2";
+static const char * FAMILY_PHONON   = "gradium_phonon";
+static const char * FAMILY_MING3    = "ming3_tts";
 static const char * FAMILY_QWEN3_ASR = "qwen3_asr";
 static const char * FAMILY_MOSSFORMER2 = "mossformer2";
 static const char * FAMILY_VOICE_ISOLATOR = "voice_isolator";
@@ -367,7 +369,8 @@ static std::vector<float> read_floats(const fs::path & path) {
 
 // One sentence. ZONOS3 speaks in a preset voice's embedding or the voice of a reference recording;
 // Qwen3-TTS in a built-in voice with an optional instruction; IndexTTS2 in the voice of a reference
-// recording, with an optional emotion.
+// recording, with an optional emotion; Phonon in a preset voice's embedding; Ming in a built-in voice
+// or the voice of a reference recording.
 static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     const auto text = [root](const char * key) {
         const char * value = yyjson_get_str(yyjson_obj_get(root, key));
@@ -379,12 +382,15 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     const std::string voice     = text("voice");
     const std::string output    = text("output");
     const std::string reference = text("reference");
+    const std::string language  = text("language");
     const fs::path    models    = fs::u8path(text("models"));
     const bool        zonos     = family == FAMILY_ZONOS3;
     const bool        qwen      = family == FAMILY_QWEN3_TTS;
     const bool        index     = family == FAMILY_INDEX_TTS2;
-    if ((!zonos && !qwen && !index) || file.empty() || script.empty() || output.empty() ||
-        (zonos && voice.empty() == reference.empty()) || (index && reference.empty())) {
+    const bool        phonon    = family == FAMILY_PHONON;
+    const bool        ming      = family == FAMILY_MING3;
+    if ((!zonos && !qwen && !index && !phonon && !ming) || file.empty() || script.empty() || output.empty() ||
+        ((zonos || ming) && voice.empty() == reference.empty()) || (index && reference.empty()) || (phonon && voice.empty())) {
         return fail("request");
     }
     if (!use_cache(models / "cache")) {
@@ -402,7 +408,7 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     if (error || !fs::exists(fs::u8path(file), error)) {
         return fail("model");
     }
-    if ((!voice.empty() && zonos && !fs::exists(fs::u8path(voice), error)) ||
+    if ((!voice.empty() && (zonos || phonon) && !fs::exists(fs::u8path(voice), error)) ||
         (!reference.empty() && !fs::exists(fs::u8path(reference), error))) {
         return fail("voice");
     }
@@ -413,7 +419,9 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
     std::string gpu_name;
     const bool  cpu_only = zonos || yyjson_get_bool(yyjson_obj_get(root, "cpuOnly"));
     const int   gpu      = cpu_only ? -1 : find_gpu((size_t) yyjson_get_uint(yyjson_obj_get(root, "graphicsMemory")), &gpu_name);
-    const std::string key = family + "|" + file + "|" + std::to_string(gpu) + "|" + std::to_string(threads);
+    const bool        copies = index || (ming && !reference.empty());
+    const char *      task   = copies ? "clon" : "tts";
+    const std::string key    = family + "|" + file + "|" + task + "|" + std::to_string(gpu) + "|" + std::to_string(threads);
 
     if (!loaded || loaded->key != key) {
         loaded.reset();
@@ -435,7 +443,6 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
             // Releases each stage's graphics memory once it is done, so it fits a 6 GB card.
             audiocpp_options_set(handles.options, "index_tts2.mem_saver", "true");
         }
-        const char * task = index ? "clon" : "tts";
         if (audiocpp_session_create(handles.model, task, "offline", &backend, handles.options, &handles.session) != AUDIOCPP_OK) {
             loaded.reset();
             return fail_runtime("engine");
@@ -470,6 +477,16 @@ static int speak_one(yyjson_val * root, std::optional<Speaker> & loaded) {
         if (rate > 0) {
             const std::string bytes = std::to_string(rate);
             audiocpp_request_set_option(handles.request, "speaking_rate_bps", bytes.c_str());
+        }
+    } else if (phonon) {
+        audiocpp_request_set_option(handles.request, "voice_embedding_file", voice.c_str());
+    } else if (ming) {
+        audiocpp_request_set_option(handles.request, "language", language.c_str());
+        if (reference.empty()) {
+            audiocpp_request_set_option(handles.request, "template_name", "ip");
+            audiocpp_request_set_option(handles.request, "voice_id", voice.c_str());
+        } else if (language != "en" && language != "zh") {
+            audiocpp_request_set_option(handles.request, "template_name", "multilingual");
         }
     } else if (qwen && voice.empty()) {
         // VoiceDesign: the description is the voice.

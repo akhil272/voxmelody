@@ -152,16 +152,87 @@ const QWEN3: [(&str, &str, &str, &str); 9] = [
   ("Sohee", "Sohee", "ko", FEMALE),
 ];
 
-/// The name a Qwen3-TTS voice is asked for by.
-pub fn built_in(speaker: i32) -> Option<String> {
-  let (id, _, _, _) = QWEN3.get(usize::try_from(speaker).ok()?)?;
-  Some((*id).to_string())
-}
+/// Phonon's English voices, the default first and its character voices last: embedding file, id,
+/// name, language and gender. Characters take both from the card's description, where it says.
+const PHONON: [(&str, &str, &str, &str, Option<&str>); 42] = [
+  ("NbpkqMVS3CJeq2j8", "zoey", "Zoey", "en-us", Some(FEMALE)),
+  ("NIWIOv5vTi5eRMj8", "juniper", "Juniper", "en-us", Some(FEMALE)),
+  ("vjFyp2BcCyTlUmYb", "everly", "Everly", "en-us", Some(FEMALE)),
+  ("4SZHfMpw-p46Ywgs", "harper", "Harper", "en-us", Some(FEMALE)),
+  ("bXwrkHhURL1VFJdG", "hadley", "Hadley", "en-us", Some(FEMALE)),
+  ("nGzMHMPAWGaJFHOo", "delia", "Delia", "en-us", Some(FEMALE)),
+  ("LMDIYE0Oa377Qh6Z", "easton", "Easton", "en-us", Some(MALE)),
+  ("40QrMVgAxFiUnP9f", "micah", "Micah", "en-us", Some(MALE)),
+  ("0zLApsZfVLLNaEGl", "trevor", "Trevor", "en-us", Some(MALE)),
+  ("_6Aslh2DxfmnRLmP", "russell", "Russell", "en-us", Some(MALE)),
+  ("qIxlZ7Ei8KvWlyQH", "preston", "Preston", "en-us", Some(MALE)),
+  ("d9XCyhjo4JhkHF1d", "miles", "Miles", "en-us", Some(MALE)),
+  ("6MFfc37kq0sBjBjy", "sterling", "Sterling", "en-us", Some(MALE)),
+  ("Bla6SbVMczYnOhfK", "marlowe", "Marlowe", "en-us", Some(FEMALE)),
+  ("D6COLz20Hw7uh3UK", "brooklyn", "Brooklyn", "en-us", Some(FEMALE)),
+  ("6PWnV0Nq4wu7RVBT", "maeve", "Maeve", "en-gb", Some(FEMALE)),
+  ("GgfEkEJtxZR7gnpy", "freya", "Freya", "en-gb", Some(FEMALE)),
+  ("uem82D50GRv2Dwma", "pippa", "Pippa", "en-gb", Some(FEMALE)),
+  ("y9bQqIDnyxwqK01t", "elodie-rose", "Elodie-Rose", "en-gb", Some(FEMALE)),
+  ("gDT1nz7Ie36ZhL-C", "imogen", "Imogen", "en-gb", Some(FEMALE)),
+  ("m9MxpY6IUGXtWp76", "lottie", "Lottie", "en-gb", Some(FEMALE)),
+  ("X6NceqF285Gr04gb", "alfie", "Alfie", "en-gb", Some(MALE)),
+  ("YyKcxPG7iIgS3jsK", "hugh", "Hugh", "en-gb", Some(MALE)),
+  ("zUCxzrOrugTSis03", "edwin", "Edwin", "en-gb", Some(MALE)),
+  ("JOW0vchyswkQUMDS", "spencer", "Spencer", "en-gb", Some(MALE)),
+  ("dME3IWyZBvmh1n1q", "toby", "Toby", "en-gb", Some(MALE)),
+  ("Zn7g6NxLqXlJb7Qi", "teddy", "Teddy", "en-gb", Some(MALE)),
+  ("gfP44RlHwr2kEwk7", "bryony", "Bryony", "en-gb", Some(FEMALE)),
+  ("CF0NgaMwHMMrHZn0", "reuben", "Reuben", "en-gb", Some(MALE)),
+  ("4rdlkbxRv4m3UQTW", "tilly", "Tilly", "en-gb", Some(FEMALE)),
+  ("xPDpsV3F592srkjA", "captain-silas-blackwater", "Captain Silas Blackwater", "en-gb", Some(MALE)),
+  ("nOykTmcH9ydsGGIc", "morwenna-of-the-deep", "Morwenna of the Deep", "en-us", Some(FEMALE)),
+  ("lX3LavMNdlIbgEHH", "old-mortlake", "Old Mortlake", "en-gb", None),
+  ("dGyGDKo2osj7h3s7", "azgorath", "Azgorath", "en-us", None),
+  ("cXoIXJ2llS8S0WOW", "fennick-the-young-elf", "Fennick the Young Elf", "en-us", Some(MALE)),
+  ("GXaSqMEmOg12OIYb", "the-thing-under-the-stairs", "The Thing Under the Stairs", "en-us", None),
+  ("xO8xQo3BrB8FuI6J", "vyrmathrax-the-ancient", "Vyrmathrax the Ancient", "en-us", None),
+  ("cYtsRSxV5q9IMehn", "grub-the-ogre", "Grub the Ogre", "en-us", Some(MALE)),
+  ("gSgG5Tor0GPEnqzC", "master-aldric", "Master Aldric", "en-gb", Some(MALE)),
+  ("NIWoEurJHMJjyUTe", "the-snow-queen", "The Snow Queen", "en-us", Some(FEMALE)),
+  ("y2eiKxtQo2B67deU", "sir-bramwell", "Sir Bramwell", "en-gb", Some(MALE)),
+  ("QXNr0SvkukLB4wPq", "fairy-godmother", "Fairy Godmother", "en-us", Some(FEMALE)),
+];
+/// Where Phonon's character voices start; their accents are part of the act, so none is shown.
+const PHONON_CHARACTERS: i32 = 30;
 
-/// The speaker embedding of a ZONOS3 voice, relative to the pack folder.
-pub fn embedding(speaker: i32) -> Option<String> {
-  let (file, _, _, _) = ZONOS3.get(usize::try_from(speaker).ok()?)?;
-  Some(format!("gguf/voices/{file}.embedding.npy"))
+/// Ming's original voices, the default first: the name the model knows, id, name, language, gender.
+/// Its imitations of existing characters and actors are left out.
+const MING: [(&str, &str, &str, &str, &str); 16] = [
+  ("US_Emma", "us-emma", "Emma", "en-us", FEMALE),
+  ("US_James", "us-james", "James", "en-us", MALE),
+  ("UK_George", "uk-george", "George", "en-gb", MALE),
+  ("UK_Charlotte", "uk-charlotte", "Charlotte", "en-gb", FEMALE),
+  ("灵小柔", "ling-xiaorou", "Ling Xiaorou", "zh", FEMALE),
+  ("灵楷", "ling-kai", "Ling Kai", "zh", MALE),
+  ("灵小雅", "ling-xiaoya", "Ling Xiaoya", "zh", FEMALE),
+  ("灵小安", "ling-xiaoan", "Ling Xiao'an", "zh", FEMALE),
+  ("灵朵儿", "ling-duoer", "Ling Duo'er", "zh", FEMALE),
+  ("灵小锋", "ling-xiaofeng", "Ling Xiaofeng", "zh", MALE),
+  ("灵小川", "ling-xiaochuan", "Ling Xiaochuan", "zh", MALE),
+  ("灵小月", "ling-xiaoyue", "Ling Xiaoyue", "zh", FEMALE),
+  ("灵小棠", "ling-xiaotang", "Ling Xiaotang", "zh", FEMALE),
+  ("灵朗", "ling-lang", "Ling Lang", "zh", MALE),
+  ("灵旭", "ling-xu", "Ling Xu", "zh", MALE),
+  ("灵宇", "ling-yu", "Ling Yu", "zh", MALE),
+];
+
+/// What the audio engine is asked for to speak in a preset voice: a speaker embedding relative to
+/// the pack folder, or a built-in voice's name.
+pub fn preset(family: &str, speaker: i32) -> Option<String> {
+  let index = usize::try_from(speaker).ok()?;
+  match family {
+    "zonos3" => ZONOS3.get(index).map(|(file, ..)| format!("gguf/voices/{file}.embedding.npy")),
+    "gradium_phonon" => PHONON.get(index).map(|(file, ..)| format!("voices/{file}.safetensors")),
+    "qwen3_tts" => QWEN3.get(index).map(|(id, ..)| (*id).to_string()),
+    "ming3_tts" => MING.get(index).map(|(id, ..)| (*id).to_string()),
+    _ => None,
+  }
 }
 
 /// The voices of one model, the default first. Models for cloning have none of their own.
@@ -206,6 +277,21 @@ pub fn of(model: &PackInfo) -> Vec<Voice> {
     Some("qwen3_tts") => (0..)
       .zip(&QWEN3)
       .map(|(number, (id, name, language, gender))| voice(id.to_lowercase(), name, language, gender, number))
+      .collect(),
+    Some("gradium_phonon") => (0..)
+      .zip(&PHONON)
+      .map(|(number, (_, id, name, language, gender))| {
+        let mut preset = voice((*id).to_string(), name, language, FEMALE, number);
+        preset.gender = *gender;
+        if number >= PHONON_CHARACTERS {
+          preset.accent = None;
+        }
+        preset
+      })
+      .collect(),
+    Some("ming3_tts") => (0..)
+      .zip(&MING)
+      .map(|(number, (_, id, name, language, gender))| voice((*id).to_string(), name, language, gender, number))
       .collect(),
     _ => Vec::new(),
   }
@@ -253,10 +339,10 @@ mod tests {
   fn zonos3_voices_are_in_the_pack() {
     let pack = manifest::find("zonos3-mini").unwrap();
     for voice in of(pack) {
-      let file = embedding(voice.speaker).unwrap();
+      let file = preset("zonos3", voice.speaker).unwrap();
       assert!(pack.files.iter().any(|entry| entry.path == file), "{file}");
     }
-    assert!(embedding(-1).is_none() && embedding(ZONOS3.len() as i32).is_none());
+    assert!(preset("zonos3", -1).is_none() && preset("zonos3", ZONOS3.len() as i32).is_none());
     // Every voice has its own id, and the approved Indian languages are all there.
     let voices = of(pack);
     let ids: std::collections::HashSet<&str> = voices.iter().map(|voice| voice.id.as_str()).collect();
@@ -264,6 +350,17 @@ mod tests {
     for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "ur"] {
       assert!(voices.iter().any(|voice| voice.language == language), "{language}");
       assert!(pack.languages.iter().any(|listed| listed == language), "{language}");
+    }
+  }
+
+  #[test]
+  fn phonon_voices_are_in_the_pack() {
+    let pack = manifest::find("phonon-31m").unwrap();
+    for voice in of(pack) {
+      let file = preset("gradium_phonon", voice.speaker).unwrap();
+      assert!(pack.files.iter().any(|entry| entry.path == file), "{file}");
+      // Characters come last and name no accent.
+      assert_eq!(voice.accent.is_none(), voice.speaker >= PHONON_CHARACTERS, "{}", voice.id);
     }
   }
 

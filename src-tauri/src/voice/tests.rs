@@ -110,7 +110,7 @@ async fn speaks_with_zonos3() {
   let engine = VoiceEngine::new(PathBuf::new(), engine.into());
   let (dir, pack) = (tempfile::tempdir().unwrap(), PathBuf::from(pack));
   let output = dir.path().join("é.wav");
-  let voice = crate::voice::voices::embedding(0).unwrap();
+  let voice = crate::voice::voices::preset("zonos3", 0).unwrap();
   let request = Request {
     family: "zonos3",
     model: "gguf/backbone-ptq.gguf",
@@ -152,4 +152,51 @@ async fn speaks_with_qwen3_and_a_delivery() {
   }
   // The second sentence reuses the loaded model.
   assert!(seconds[1] < seconds[0], "{seconds:?}");
+}
+
+/// Set VOXMELODY_TEST_AUDIO_ENGINE, and VOXMELODY_TEST_PHONON or VOXMELODY_TEST_MING (folders laid out
+/// as the packs), to speak in two voices of each model, and in a recording with Ming.
+#[tokio::test]
+async fn speaks_with_phonon_and_ming() {
+  let Some(engine) = std::env::var_os("VOXMELODY_TEST_AUDIO_ENGINE") else { return };
+  let engine = VoiceEngine::new(PathBuf::new(), engine.into());
+  let dir = tempfile::tempdir().unwrap();
+  for (variable, id) in [("VOXMELODY_TEST_PHONON", "phonon-31m"), ("VOXMELODY_TEST_MING", "ming3-tts")] {
+    let Some(pack) = std::env::var_os(variable).map(PathBuf::from) else { continue };
+    let voice = crate::models::manifest::find(id).unwrap().voice.as_ref().unwrap();
+    let mut spoken = Vec::new();
+    for speaker in [0, 2] {
+      let output = dir.path().join(format!("{id}-{speaker}.wav"));
+      let preset = crate::voice::voices::preset(&voice.family, speaker);
+      let request = Request {
+        family: &voice.family,
+        model: &voice.file,
+        embedding: preset.as_deref(),
+        graphics_memory: voice.graphics_memory,
+        ..request("The meeting is on November 25th, 2026, at 7:45 AM.", &output)
+      };
+      let speech = engine.speak(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
+      assert!((3000..12_000).contains(&speech.duration_ms), "{id}: {}", speech.duration_ms);
+      spoken.push(output);
+    }
+    // The second voice is a different one, though the model stayed loaded.
+    assert_ne!(speech_bytes(&spoken[0]), speech_bytes(&spoken[1]), "{id}");
+    if !voice.recorded_languages.is_empty() {
+      let output = dir.path().join("recorded.wav");
+      let request = Request {
+        family: &voice.family,
+        model: &voice.file,
+        language: "de",
+        reference: Some(&spoken[0]),
+        graphics_memory: voice.graphics_memory,
+        ..request("Guten Morgen, der Zug nach Berlin fährt gleich ab.", &output)
+      };
+      let speech = engine.speak(async { Ok(pack.clone()) }, &request, plan(), |_| {}).await.unwrap();
+      assert!(speech.duration_ms > 1500, "{id}: {}", speech.duration_ms);
+    }
+  }
+}
+
+fn speech_bytes(path: &Path) -> Vec<u8> {
+  std::fs::read(path).unwrap()
 }

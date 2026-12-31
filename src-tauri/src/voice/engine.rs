@@ -12,7 +12,7 @@ use crate::audio::{CHANNELS, wav};
 use crate::load::{Plan, Priority};
 
 /// Families that run in the audio engine rather than the voice engine.
-const AUDIO_CPP_FAMILIES: [&str; 3] = ["zonos3", "qwen3_tts", "index_tts2"];
+const AUDIO_CPP_FAMILIES: [&str; 5] = ["zonos3", "qwen3_tts", "index_tts2", "gradium_phonon", "ming3_tts"];
 /// The family whose pace the audio engine can set.
 const ZONOS3: &str = "zonos3";
 /// ZONOS3's own pace, measured at about 17.6 UTF-8 bytes per second of speech.
@@ -67,6 +67,8 @@ struct AudioCppRequest<'a> {
   family: &'a str,
   file: &'a str,
   text: &'a str,
+  /// The language without its region, such as "en".
+  language: &'a str,
   voice: &'a str,
   /// Zero keeps the model's own pace.
   speaking_rate: f32,
@@ -325,7 +327,8 @@ impl VoiceEngine {
       op: "speak",
       family: request.family,
       file: request.model,
-      text: request.text,
+      text: &super::spell::prepare(request.family, request.language, request.text),
+      language: request.language.split('-').next().unwrap_or_default(),
       voice,
       speaking_rate: if request.family == ZONOS3 { speaking_rate(request.speed) } else { 0.0 },
       threads: request.threads,

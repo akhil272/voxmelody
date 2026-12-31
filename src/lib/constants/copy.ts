@@ -64,6 +64,8 @@ export const COPY = {
       "zonos3-mini": "Natural English voices, and your own voices in five languages.",
       "qwen3-tts": "Expressive voices you can ask to sound excited, calm or serious.",
       indextts2: "Your own voices, said with the feeling you choose.",
+      "phonon-31m": "Small, fast English voices, from everyday narrators to fantasy characters.",
+      "ming3-tts": "Expressive English and Chinese voices that laugh or sigh when you type [Laughter] or [Sigh].",
       listening: "Finds sentences that may not match your script, and times each word.",
       "voice-design": "Creates new voices from a description.",
       "voice-cleanup": "Removes noise and room echo from voice recordings.",
@@ -71,6 +73,11 @@ export const COPY = {
       "ace-step-turbo-hq": "Richer detail with more memory.",
       "ace-step-sft": "Closer to your description, but slower.",
       "ace-step-xl": "The fullest sound for powerful graphics cards.",
+    } as Record<string, string>,
+    /** What to watch for, on the cards of models with a known weakness. */
+    notes: {
+      "phonon-31m": "Can misread unusual names. Add them to Pronunciation to fix them.",
+      "ming3-tts": "Can skip words in lines with a full date and time. Listen to those before you publish.",
     } as Record<string, string>,
     recommended: "Recommended",
     restricted: "Use restrictions apply. Review the licence before you publish.",

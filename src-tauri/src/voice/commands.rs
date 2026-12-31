@@ -163,13 +163,8 @@ pub async fn synthesize(
   let locate = async {
     models.installed(&model.id, PackKind::Voice).await.map(|(dir, _)| dir).ok_or(VoiceError::NotInstalled)
   };
-  // A preset's embedding file for ZONOS3, a built-in voice's name for Qwen3-TTS; a voice from My
-  // Voices has its recording instead.
-  let embedding = match engine_model.family.as_str() {
-    _ if reference.is_some() => None,
-    "qwen3_tts" => voices::built_in(voice.speaker),
-    _ => voices::embedding(voice.speaker),
-  };
+  // A voice from My Voices has its recording instead.
+  let embedding = if reference.is_some() { None } else { voices::preset(&engine_model.family, voice.speaker) };
   let expression = voicing.delivery.map(|delivery| delivery.expression(&engine_model.family));
   let request = Request {
     family: &engine_model.family,

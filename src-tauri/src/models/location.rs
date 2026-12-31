@@ -205,7 +205,7 @@ mod tests {
       info: PackInfo { id: "voice".into(), ..Default::default() },
       sources: vec![],
       files: ["a.bin", "sub/b.bin", "c.bin"]
-        .map(|path| ModelFile { path: path.into(), size: 4, sha256: String::new() })
+        .map(|path| ModelFile { path: path.into(), size: 4, sha256: String::new(), source: None })
         .into(),
     }]
   }

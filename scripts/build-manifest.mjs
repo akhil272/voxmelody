@@ -112,6 +112,52 @@ const ZONOS3_VOICES = [
   "Telugu/Chaitanya_te_M_1",
 ];
 
+// Phonon's English voices, each an embedding in its own repository; the last 12 are characters.
+const PHONON_VOICES = [
+  "NbpkqMVS3CJeq2j8",
+  "NIWIOv5vTi5eRMj8",
+  "vjFyp2BcCyTlUmYb",
+  "4SZHfMpw-p46Ywgs",
+  "bXwrkHhURL1VFJdG",
+  "nGzMHMPAWGaJFHOo",
+  "LMDIYE0Oa377Qh6Z",
+  "40QrMVgAxFiUnP9f",
+  "0zLApsZfVLLNaEGl",
+  "_6Aslh2DxfmnRLmP",
+  "qIxlZ7Ei8KvWlyQH",
+  "d9XCyhjo4JhkHF1d",
+  "6MFfc37kq0sBjBjy",
+  "Bla6SbVMczYnOhfK",
+  "D6COLz20Hw7uh3UK",
+  "6PWnV0Nq4wu7RVBT",
+  "GgfEkEJtxZR7gnpy",
+  "uem82D50GRv2Dwma",
+  "y9bQqIDnyxwqK01t",
+  "gDT1nz7Ie36ZhL-C",
+  "m9MxpY6IUGXtWp76",
+  "X6NceqF285Gr04gb",
+  "YyKcxPG7iIgS3jsK",
+  "zUCxzrOrugTSis03",
+  "JOW0vchyswkQUMDS",
+  "dME3IWyZBvmh1n1q",
+  "Zn7g6NxLqXlJb7Qi",
+  "gfP44RlHwr2kEwk7",
+  "CF0NgaMwHMMrHZn0",
+  "4rdlkbxRv4m3UQTW",
+  "xPDpsV3F592srkjA",
+  "nOykTmcH9ydsGGIc",
+  "lX3LavMNdlIbgEHH",
+  "dGyGDKo2osj7h3s7",
+  "cXoIXJ2llS8S0WOW",
+  "GXaSqMEmOg12OIYb",
+  "xO8xQo3BrB8FuI6J",
+  "cYtsRSxV5q9IMehn",
+  "gSgG5Tor0GPEnqzC",
+  "NIWoEurJHMJjyUTe",
+  "y2eiKxtQo2B67deU",
+  "QXNr0SvkukLB4wPq",
+];
+
 const SMALL_LM = "acestep-5Hz-lm-0.6B-Q8_0.gguf";
 const MEDIUM_LM = "acestep-5Hz-lm-1.7B-Q8_0.gguf";
 
@@ -331,6 +377,62 @@ const PACKS = [
     },
   },
   {
+    id: "phonon-31m",
+    kind: "voice",
+    name: "Phonon 31M",
+    author: "Gradium",
+    released: "2026-10-21",
+    ...APACHE,
+    // 150 s of speech took 31 s on the test PC's processor.
+    processorSeconds: 0.21,
+    page: "gradium/phonon-31m-en",
+    parameters: "31M",
+    precision: "8-bit",
+    languages: ["en-us", "en-gb"],
+    repo: "gradium/phonon-31m-en-audiocpp",
+    commit: "55e1eabdb970e2bc5e8e5578f80798f0487ea5fa",
+    recommendedMemory: 2 * GIB,
+    files: ["phonon-31m-en-q8_0.gguf"],
+    extras: [
+      { repo: "gradium/phonon-31m-en", commit: "a924866d9e6e2ad91fc3c797d3ef28587f021026", files: ["LICENSE"] },
+      {
+        repo: "gradium/phonon-voices",
+        commit: "6eb682034a8b7ddf8b0cc14664975b93f1bcb403",
+        files: PHONON_VOICES.map((voice) => `voices/${voice}.safetensors`),
+      },
+    ],
+    // Takes with other seeds were nearly the same, so another take is not offered.
+    voice: { family: "gradium_phonon", file: "phonon-31m-en-q8_0.gguf", speed: false },
+  },
+  {
+    id: "ming3-tts",
+    kind: "voice",
+    name: "Ming 3.0 TTS",
+    author: "inclusionAI",
+    released: "2026-10-19",
+    licence: "MIT",
+    restricted: false,
+    // 0.85 s per second of speech on a 6 GB card and 1.8 s on the processor.
+    runsOn: "either",
+    processorSeconds: 1.8,
+    page: "inclusionAI/Ming-3.0-tts-0.5B",
+    parameters: "0.5B",
+    precision: "8-bit",
+    languages: ["en-us", "en-gb", "zh"],
+    repo: "audio-cpp/Ming-3.0-TTS-0.5B-GGUF",
+    commit: "2eb8d37c7f10672e69c8aa33091baa04c461b66c",
+    recommendedMemory: 8 * GIB,
+    files: ["LICENSE", "ming-3.0-tts-0.5b-q8_0.gguf"],
+    voice: {
+      family: "ming3_tts",
+      file: "ming-3.0-tts-0.5b-q8_0.gguf",
+      variesEachTake: true,
+      graphicsMemory: 2 * GIB,
+      speed: false,
+      recordedLanguages: ["en-us", "en-gb", "es", "fr", "de"],
+    },
+  },
+  {
     // The listening check: Qwen3 ASR hears each take, and the forced aligner times
     // the words it heard. Both Apache-2.0; about 3 s of processor time per short sentence.
     id: "listening",
@@ -508,7 +610,7 @@ async function describeFile(base, entry) {
 }
 
 const packs = [];
-for (const { repo, commit, page, files: paths, ...info } of PACKS) {
+async function describeFiles({ repo, commit, files: paths }) {
   const base = `${HOST}/${repo}/resolve/${commit}/`;
   const tree = await listTree({ repo, commit });
   const files = [];
@@ -516,6 +618,16 @@ for (const { repo, commit, page, files: paths, ...info } of PACKS) {
     const entry = tree.get(path);
     if (!entry) throw new Error(`Missing ${path} in ${repo}`);
     files.push(await describeFile(base, entry));
+  }
+  return { base, files };
+}
+
+// `extras` are files kept in other repositories; each names its own source.
+for (const { repo, commit, page, files: paths, extras = [], ...info } of PACKS) {
+  const { base, files } = await describeFiles({ repo, commit, files: paths });
+  for (const extra of extras) {
+    const { base: source, files: more } = await describeFiles(extra);
+    files.push(...more.map((file) => ({ ...file, source })));
   }
   // Where a model runs: "processor", "either" (graphics card or processor) or "graphics" (recommended).
   const runsOn = info.runsOn ?? "processor";

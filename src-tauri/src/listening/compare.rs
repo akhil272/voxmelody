@@ -22,7 +22,9 @@ const TENS: [&str; 10] = ["", "", "twenty", "thirty", "forty", "fifty", "sixty",
 const ORDINALS: [(&str, u64); 7] =
   [("first", 1), ("second", 2), ("third", 3), ("fifth", 5), ("eighth", 8), ("ninth", 9), ("twelfth", 12)];
 /// Words that only shape how a number or price is read.
-const FILLER: [&str; 6] = ["a", "the", "o", "oh", "cents", "cent"];
+const FILLER: [&str; 8] = ["a", "the", "o", "oh", "cents", "cent", "pence", "penny"];
+/// Sounds Ming makes where a script has them in brackets; they are not words to hear.
+const SOUNDS: [&str; 4] = ["[laughter]", "[sigh]", "[cough]", "[breathing]"];
 /// British spellings, compared as American ones.
 const SPELLINGS: [(&str, &str); 10] = [
   ("harbour", "harbor"),
@@ -36,7 +38,7 @@ const SPELLINGS: [(&str, &str); 10] = [
   ("travelled", "traveled"),
   ("realise", "realize"),
 ];
-const SHORT: [(&str, &str); 8] = [
+const SHORT: [(&str, &str); 10] = [
   ("dr", "doctor"),
   ("mr", "mister"),
   ("mrs", "missus"),
@@ -45,6 +47,8 @@ const SHORT: [(&str, &str); 8] = [
   ("ok", "okay"),
   ("percent", "%"),
   ("dollar", "dollars"),
+  ("pound", "pounds"),
+  ("euro", "euros"),
 ];
 /// Two words this alike count as the same, so a recogniser's spelling of a name is not a misreading.
 const ALIKE: f64 = 0.8;
@@ -126,7 +130,7 @@ fn numbers(tokens: Vec<String>) -> Vec<String> {
       out.push((total + part + value).to_string());
       (total, part, active, last) = (0, 0, false, Last::None);
     } else if word == "and"
-      && (active || out.last().is_some_and(|last| last == "dollars"))
+      && (active || out.last().is_some_and(|last| ["dollars", "pounds", "euros"].contains(&last.as_str())))
       && starts_number(list.peek())
     {
       // "one hundred and fifty", "forty-nine dollars and ninety-nine cents".
@@ -140,6 +144,15 @@ fn numbers(tokens: Vec<String>) -> Vec<String> {
   out
 }
 
+fn currency(sign: char) -> Option<&'static str> {
+  match sign {
+    '$' => Some("dollars"),
+    '£' => Some("pounds"),
+    '€' => Some("euros"),
+    _ => None,
+  }
+}
+
 /// Splits text into lowercase words, digits, and "%", with prices, ordinals and grouped digits made plain.
 fn tokens(text: &str) -> Vec<String> {
   let text: String = text.to_lowercase().replace(['’', '‘'], "'").chars().filter_map(indic).collect();
@@ -149,11 +162,11 @@ fn tokens(text: &str) -> Vec<String> {
   let mut index = 0;
   while index < chars.len() {
     let c = chars[index];
-    if c == '$' && chars.get(index + 1).is_some_and(char::is_ascii_digit) {
+    if let Some(currency) = currency(c).filter(|_| chars.get(index + 1).is_some_and(char::is_ascii_digit)) {
       // "$49.99" says "49 dollars 99".
       let (whole, next) = digits(&chars, index + 1);
       out.push(whole);
-      out.push("dollars".into());
+      out.push(currency.into());
       index = next;
       if chars.get(index) == Some(&'.') && chars.get(index + 1).is_some_and(char::is_ascii_digit) {
         let (cents, next) = digits(&chars, index + 1);
@@ -288,7 +301,8 @@ fn alike(a: &str, b: &str) -> bool {
 
 /// The places where the heard words differ from the script's, ignoring spelling, spacing and how numbers are written.
 pub fn differences(script: &str, heard: &str) -> Vec<Difference> {
-  let (a, b) = (words(script), words(heard));
+  let script = SOUNDS.iter().fold(script.to_lowercase(), |text, sound| text.replace(sound, " "));
+  let (a, b) = (words(&script), words(heard));
   let mut found = Vec::new();
   for (left, right) in changes(&a, &b) {
     // "fisher man" and "fisherman"; "20 26" and "2026".
@@ -361,6 +375,8 @@ mod tests {
     assert!(same("The final score was three to two.", "The final score was 3-2."));
     assert!(same("It arrives on November 25th.", "It arrives on November 25."));
     assert!(same("We left at 7:45 AM.", "We left at seven forty five AM."));
+    assert!(same("The room was €120, down from £150.50.", "The room was one hundred and twenty euros, down from £150 and fifty pence."));
+    assert!(same("That was close. [Laughter] Try again.", "That was close. Try again."));
   }
 
   #[test]
