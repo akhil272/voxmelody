@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Record a sample of your voice to create a voice.</string>
+  <string>Record your voice to create a voice or write down what you say.</string>
 </dict>
 </plist>

@@ -11,6 +11,7 @@
   import { jobs } from "#lib/jobs/store.svelte.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
   import { models } from "#lib/models/store.svelte.js";
+  import { transcribe } from "#lib/transcribe/store.svelte.js";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
@@ -21,6 +22,7 @@
     void models.init();
     void library.init();
     void jobs.init();
+    void transcribe.init();
     if (isTauri()) void setBackgroundCopy();
   });
 </script>

@@ -13,6 +13,7 @@ import { loadTake } from "#lib/takes/api.js";
 import type { Clip } from "#lib/takes/types.js";
 import {
   closestVoice,
+  sharesLanguage,
   countCharacters,
   modelName,
   projectStatus,
@@ -463,6 +464,13 @@ class VoiceStore {
     this.choice = voice;
     preferences.useVoice(key);
     this.clearError();
+  }
+
+  /** Moves to an installed voice that speaks a language, when the chosen one does not. */
+  matchLanguage(language: string) {
+    if (!language || (this.voice && sharesLanguage(this.voice, language))) return;
+    const match = this.choices.find(({ voice }) => sharesLanguage(voice, language));
+    if (match) this.choose(match);
   }
 
   /** Plays a voice's sample, or stops it when it is already playing. */

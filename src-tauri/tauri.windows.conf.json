@@ -1,5 +1,5 @@
 {
   "bundle": {
-    "resources": { "binaries/music/*.dll": "./", "binaries/audio/*": "audio/" }
+    "resources": { "binaries/music/*.dll": "./", "binaries/audio/*": "audio/", "binaries/whisper/*": "whisper/" }
   }
 }

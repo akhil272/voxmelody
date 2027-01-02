@@ -1,6 +1,6 @@
 import type { Take } from "#lib/takes/types.js";
 
-export type JobKind = "preview" | "voice" | "music" | "song" | "mix";
+export type JobKind = "preview" | "voice" | "music" | "song" | "mix" | "transcript";
 export type JobLane = "processor" | "graphics";
 export type JobState = "waiting" | "running" | "finished" | "failed" | "cancelled" | "stopped";
 

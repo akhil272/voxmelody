@@ -31,6 +31,8 @@ pub struct Preferences {
   advanced: bool,
   voice_model: String,
   music_model: String,
+  /// How recordings are written down, as chosen last.
+  transcribe: crate::transcribe::store::Settings,
   favourites: Vec<String>,
   pub close_action: CloseAction,
   /// Keeps the system from sleeping while a job runs.
@@ -102,6 +104,7 @@ pub fn model(app: &AppHandle, kind: PackKind) -> String {
   match kind {
     PackKind::Voice => preferences.voice_model,
     PackKind::Music => preferences.music_model,
+    PackKind::Transcribe => preferences.transcribe.model,
     PackKind::Tool => String::new(),
   }
 }

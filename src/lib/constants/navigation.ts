@@ -2,6 +2,7 @@ import type { LucideIcon } from "@lucide/svelte";
 import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
 import BlendIcon from "@lucide/svelte/icons/blend";
 import BoxIcon from "@lucide/svelte/icons/box";
+import CaptionsIcon from "@lucide/svelte/icons/captions";
 import FolderIcon from "@lucide/svelte/icons/folder";
 import HouseIcon from "@lucide/svelte/icons/house";
 import InfoIcon from "@lucide/svelte/icons/info";
@@ -27,6 +28,7 @@ export const ROUTES = {
   voice: "/voice",
   voices: "/voices",
   music: "/music",
+  transcribe: "/transcribe",
   mix: "/mix",
   library: "/library",
   models: "/models",
@@ -41,6 +43,7 @@ export const MAIN_NAV: NavGroup[] = [
     items: [
       { href: ROUTES.voice, label: COPY.nav.voice, icon: MicIcon },
       { href: ROUTES.music, label: COPY.nav.music, icon: MusicIcon },
+      { href: ROUTES.transcribe, label: COPY.nav.transcribe, icon: CaptionsIcon },
       { href: ROUTES.mix, label: COPY.nav.mix, icon: BlendIcon },
     ],
   },

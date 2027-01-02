@@ -155,12 +155,21 @@ fn one_block(text: &str) -> String {
 }
 
 pub fn write(format: CaptionFormat, cues: &[Cue]) -> String {
+  write_with(format, cues, one_block)
+}
+
+/// Keeps the line breaks inside a cue, for text that was already wrapped.
+pub fn write_lines(format: CaptionFormat, cues: &[Cue]) -> String {
+  write_with(format, cues, |text| text.lines().map(one_block).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n"))
+}
+
+fn write_with(format: CaptionFormat, cues: &[Cue], tidy: impl Fn(&str) -> String) -> String {
   let mut out = String::new();
   if format == CaptionFormat::Vtt {
     out.push_str("WEBVTT\n\n");
   }
   for (index, cue) in cues.iter().enumerate() {
-    let text = one_block(&cue.text);
+    let text = tidy(&cue.text);
     match format {
       CaptionFormat::Srt => {
         let line = cue.speaker.as_ref().map_or(text.clone(), |speaker| format!("{}: {text}", speaker.to_uppercase()));

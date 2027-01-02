@@ -2,6 +2,8 @@
   import { AlertDialog } from "#lib/components/ui/alert-dialog/index.js";
   import ConditionsDialog from "#lib/components/models/conditions-dialog.svelte";
   import ModelDetails from "#lib/components/models/model-details.svelte";
+  import Field from "#lib/components/shared/field.svelte";
+  import OptionSelect from "#lib/components/shared/option-select.svelte";
   import FavouriteButton from "#lib/components/models/favourite-button.svelte";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
@@ -12,7 +14,19 @@
   import { models } from "#lib/models/store.svelte.js";
   import type { ModelInfo } from "#lib/models/types.js";
   import { preferences } from "#lib/preferences/store.svelte.js";
-  import { cn, describeFit, familyKey, formatBytes, pickVariant, toPercent } from "#lib/utils.js";
+  import {
+    cn,
+    describeFit,
+    formatBytes,
+    familyKey,
+    isSameModel,
+    languagesBeside,
+    packFor,
+    packLanguages,
+    pickVariant,
+    suggestedLanguage,
+    toPercent,
+  } from "#lib/utils.js";
 
   /** `entry` is a model, or any size of a family, which then shows all its sizes. */
   let { model: entry, detailed = false }: { model: ModelInfo; detailed?: boolean } = $props();
@@ -21,15 +35,23 @@
   /** The licence conditions shown before a model that has them downloads. */
   let accepting = $state(false);
   let picked = $state<string | null>(null);
+  /** The language picked here, in a family of language packs. */
+  let spoken = $state<string | null>(null);
 
   const copy = COPY.models;
   const variants = $derived(models.variants(entry));
   const family = $derived(entry.family ? copy.families[entry.family] : undefined);
+  /** Packs that differ in language, not size. */
+  const languages = $derived(entry.kind === "transcribe" && variants.length > 1);
   // The size picked here, else the family's chosen or first installed size, else the first.
+  // Languages start with the one being downloaded, and with this computer's before the first.
   const model: ModelInfo = $derived.by(() => {
     const chosen = entry.family ? preferences.variant(entry.family) : undefined;
     const installed = variants.find(({ id }) => models.isInstalled(id))?.id;
-    return pickVariant(variants, picked ?? chosen ?? installed);
+    if (!languages) return pickVariant(variants, picked ?? chosen ?? installed);
+    const coming = variants.find(({ id }) => ["downloading", "paused"].includes(models.packs[id]?.state ?? ""))?.id;
+    const named = packFor(variants, spoken ?? (coming ? "" : preferences.transcribe.language))?.id;
+    return pickVariant(variants, named ?? coming ?? installed ?? packFor(variants, suggestedLanguage(variants))?.id);
   });
   const sizes = $derived(
     variants.map(({ id, variant }) => {
@@ -37,10 +59,15 @@
       return { value: id, label: models.isInstalled(id) ? copy.installedSize(label) : label };
     }),
   );
+  const language = $derived(
+    [spoken, preferences.transcribe.language].find((code) => code && model.languages.includes(code)) ??
+      suggestedLanguage([model]),
+  );
+  const beside = $derived(languages ? languagesBeside(model, language) : []);
   const favouriteAliases = $derived(variants.length > 1 ? variants.map(({ id }) => id) : []);
   const id = $derived(model.id);
   const ui = $derived(PACK_UI[model.kind]);
-  const recommended = $derived(models.recommended(model.kind)?.id === id);
+  const recommended = $derived(isSameModel(models.recommended(model.kind), model));
   const Icon = $derived(ui.icon);
   const pack = $derived(models.packs[id]);
   const started = $derived(pack?.state === "downloading" || pack?.state === "paused");
@@ -51,6 +78,20 @@
   // A model this computer cannot run is never downloaded; one already here still works.
   const blocked = $derived(report?.fit === "memory" && pack?.state === "available");
   const fitId = $derived(`fit-${id}`);
+
+  function download() {
+    // The first language someone gets is the one they transcribe.
+    if (languages && !preferences.transcribe.language) preferences.setTranscribe({ language });
+    void models.download(id);
+  }
+
+  function pick(size: string) {
+    picked = size;
+    // An installed size becomes the family's size, here and in the studios.
+    if (models.isInstalled(size) && model.family) {
+      preferences.setVariant(model.kind, model.family, size, isSameModel(models.selected(model.kind), model));
+    }
+  }
 </script>
 
 <Card class="text-left">
@@ -69,20 +110,23 @@
     {#if detailed}<FavouriteButton id={familyKey(model)} aliases={favouriteAliases} />{/if}
   </div>
 
-  {#if variants.length > 1}
+  {#if languages}
+    <Field label={copy.languagePack}>
+      <OptionSelect
+        label={copy.languagePack}
+        value={language}
+        options={packLanguages(variants, (id) => models.isInstalled(id), copy.installedSize)}
+        onchange={(value: string) => (spoken = value)}
+      />
+      {#if beside.length > 0}<p class="text-xs text-muted-foreground">{copy.alsoIncludes(beside.join(", "))}</p>{/if}
+    </Field>
+  {:else if variants.length > 1}
     <div class="flex flex-wrap items-center gap-3">
       <Segmented
         label={copy.sizeChoice}
         value={id}
         options={sizes}
-        onchange={(size: string) => {
-          picked = size;
-          // An installed size becomes the family's size, here and in the studios.
-          if (models.isInstalled(size) && model.family) {
-            const follow = models.selected(model.kind)?.family === model.family;
-            preferences.setVariant(model.kind, model.family, size, follow);
-          }
-        }}
+        onchange={pick}
       />
       <p class="text-sm text-muted-foreground">{copy.descriptions[id]}</p>
     </div>
@@ -133,7 +177,7 @@
           variant={ui.button}
           disabled={!pack || moving || blocked}
           aria-describedby={blocked ? fitId : undefined}
-          onclick={() => (model.conditions && pack?.state === "available" ? (accepting = true) : models.download(id))}
+          onclick={() => (model.conditions && pack?.state === "available" ? (accepting = true) : download())}
         >
           {pack?.error ? copy.retry : pack?.state === "paused" ? copy.resume : copy.download}
         </Button>

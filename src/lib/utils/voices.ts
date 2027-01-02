@@ -28,8 +28,10 @@ export function closestVoice(voices: Voice[], choice: Voice | null): Voice | und
   );
 }
 
+const LANGUAGE_NAMES = new Intl.DisplayNames(["en"], { type: "language", languageDisplay: "standard" });
+
 export function languageLabel(language: string) {
-  return LANGUAGE_LABELS[language] ?? language;
+  return LANGUAGE_LABELS[language.toLowerCase()] ?? LANGUAGE_NAMES.of(language) ?? language;
 }
 
 /** Each language once, by name. */
@@ -107,6 +109,11 @@ export function isReviewed(language: string) {
 /** A voice speaks a language: a preset its own, a voice from My Voices each its model can. */
 export function speaksLanguage(voice: Voice, language: string) {
   return language === ALL_LANGUAGES || (voice.languages ?? [voice.language]).includes(language);
+}
+
+/** A voice speaks a language in any of its regions or scripts: "pt-br" for "pt", "zh" for "zh-Hans". */
+export function sharesLanguage(voice: Voice, language: string) {
+  return (voice.languages ?? [voice.language]).some((code) => baseLanguage(code) === baseLanguage(language));
 }
 
 /**

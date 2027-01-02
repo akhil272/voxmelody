@@ -32,7 +32,7 @@
       : status === "paused"
         ? copy.pill.paused(jobs.waiting.length)
         : status === "running"
-          ? copy.pill.running(percent, jobs.active.length)
+          ? copy.pill.running(percent, jobs.active.length, jobs.active.every(({ kind }) => kind === "transcript"))
           : status === "waiting"
             ? copy.pill.waiting(jobs.waiting.length)
             : copy.title,

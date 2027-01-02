@@ -6,6 +6,7 @@
   import { COPY, ROUTES } from "#lib/constants.js";
   import { jobs } from "#lib/jobs/store.svelte.js";
   import { library } from "#lib/library/store.svelte.js";
+  import { transcribe } from "#lib/transcribe/store.svelte.js";
   import { voice } from "#lib/voice/store.svelte.js";
   import type { Job } from "#lib/jobs/types.js";
   import { formatTime, toPercent } from "#lib/utils.js";
@@ -37,9 +38,13 @@
     return copy.states[job.state];
   });
 
-  /** A project's render opens the project; anything else opens the Library. */
+  /** A project's render opens the project and a transcript its text; anything else opens the Library. */
   async function open() {
     onopen();
+    if (job.kind === "transcript" && job.result) {
+      await transcribe.open(String(job.result.id));
+      return goto(ROUTES.transcribe);
+    }
     const project = library.recordings.find(({ id }) => id === job.result?.id)?.project;
     if (!project) return goto(ROUTES.library);
     await voice.openProject(project);

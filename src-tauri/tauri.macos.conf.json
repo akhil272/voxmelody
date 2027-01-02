@@ -15,7 +15,13 @@
     ]
   },
   "bundle": {
-    "externalBin": ["binaries/voxmelody-voice", "binaries/voxmelody-music", "binaries/voxmelody-audio"],
+    "externalBin": [
+      "binaries/voxmelody-voice",
+      "binaries/voxmelody-music",
+      "binaries/voxmelody-transcribe",
+      "binaries/voxmelody-audio",
+      "binaries/voxmelody-whisper"
+    ],
     "macOS": {
       "minimumSystemVersion": "13.0",
       "signingIdentity": "-",

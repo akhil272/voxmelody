@@ -8,6 +8,9 @@ export { familyKey, groupFamilies, modelLabel, modelName, pickVariant } from "./
 export { toModelError } from "./utils/model-error.js";
 export { toCloneError } from "./utils/clone-error.js";
 export { Recorder } from "./utils/recorder.js";
+export { followEnd } from "./utils/follow.js";
+export { Microphone } from "./utils/microphone.js";
+export { isOnEdge, placeCaret, readCaret, syncText } from "./utils/caret.js";
 export { decodeSample } from "./utils/sample.js";
 export { releaseAudioUrl, toAudioUrl, toFileUrl } from "./utils/audio.js";
 export { toLibraryError } from "./utils/library-error.js";
@@ -55,6 +58,7 @@ export {
   closestVoice,
   describeVoice,
   languageLabel,
+  sharesLanguage,
   projectStatus,
   sampleText,
   isReviewed,
@@ -65,6 +69,21 @@ export {
   voiceSections,
 } from "./utils/voices.js";
 export type { VoiceFilter, VoiceSection } from "./utils/voices.js";
+export {
+  addTranscript,
+  isSameModel,
+  isSubtitle,
+  languagesBeside,
+  lineAt,
+  packFor,
+  packLanguages,
+  parseTerms,
+  spokenLanguages,
+  suggestedLanguage,
+  toTranscribeError,
+  transcriptItem,
+  transcriptName,
+} from "./utils/transcribe.js";
 export { groupByAge, matchesSearch, type Age, type BrowseItem } from "./utils/browse.js";
 export { formatClock, formatDate, formatMonth, formatTime } from "./utils/time.js";
 export { effectiveWords, isRespellable, ruleFor, sameWord, wordPattern, wordsIn } from "./utils/words.js";

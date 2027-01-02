@@ -12,6 +12,8 @@ use super::manager::{LocationStatus, ModelManager, PackStatus};
 use super::manifest::{self, Pack, PackInfo, PackKind};
 use crate::listening::listener::Listener;
 use crate::music::engine::MusicEngine;
+use crate::transcribe::engine::TranscribeEngine;
+use crate::transcribe::live::Live;
 use crate::voice::engine::VoiceEngine;
 
 const STATUS_EVENT: &str = "models://status";
@@ -119,24 +121,23 @@ pub async fn pause_pack(manager: State<'_, ModelManager>, id: String) -> Result<
 }
 
 #[tauri::command]
-pub async fn remove_pack(
-  manager: State<'_, ModelManager>,
-  voice: State<'_, VoiceEngine>,
-  music: State<'_, MusicEngine>,
-  samples: State<'_, crate::voice::samples::Samples>,
-  listener: State<'_, Listener>,
-  id: String,
-) -> Result<(), ModelError> {
+pub async fn remove_pack(app: AppHandle, manager: State<'_, ModelManager>, id: String) -> Result<(), ModelError> {
   let pack = find(&id)?;
-  // Removing one model never interrupts the other studio.
+  let (voice, music) = (app.state::<VoiceEngine>(), app.state::<MusicEngine>());
+  let (listener, transcribe) = (app.state::<Listener>(), app.state::<TranscribeEngine>());
+  // Removing one model never interrupts the other studios.
   let _suspended = match pack.kind {
-    PackKind::Music => (None, Some(music.suspend().await), None),
-    PackKind::Tool if pack.listening.is_some() => (None, None, Some(listener.suspend().await)),
+    PackKind::Music => (None, Some(music.suspend().await), None, None),
+    PackKind::Tool if pack.listening.is_some() => (None, None, Some(listener.suspend().await), None),
+    PackKind::Transcribe => {
+      app.state::<Live>().release().await;
+      (None, None, None, Some(transcribe.suspend().await))
+    }
     // Voice design and clean-up run in the voice engine's audio process.
-    PackKind::Voice | PackKind::Tool => (Some(voice.suspend().await), None, None),
+    PackKind::Voice | PackKind::Tool => (Some(voice.suspend().await), None, None, None),
   };
   manager.remove(pack).await?;
-  samples.forget_model(&pack.id);
+  app.state::<crate::voice::samples::Samples>().forget_model(&pack.id);
   Ok(())
 }
 
@@ -153,6 +154,8 @@ pub async fn change_models_location(
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
   listener: State<'_, Listener>,
+  transcribe: State<'_, TranscribeEngine>,
+  live: State<'_, Live>,
 ) -> Result<(), ModelError> {
   let (sender, receiver) = tokio::sync::oneshot::channel();
   app.dialog().file().pick_folder(move |folder| {
@@ -160,7 +163,8 @@ pub async fn change_models_location(
   });
   let Ok(Some(folder)) = receiver.await else { return Ok(()) };
   let path = folder.into_path().map_err(|_| ModelError::Storage)?;
-  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await);
+  live.release().await;
+  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await, transcribe.suspend().await);
   manager.change_location(&path).await
 }
 
@@ -170,8 +174,11 @@ pub async fn restore_models_location(
   voice: State<'_, VoiceEngine>,
   music: State<'_, MusicEngine>,
   listener: State<'_, Listener>,
+  transcribe: State<'_, TranscribeEngine>,
+  live: State<'_, Live>,
 ) -> Result<(), ModelError> {
-  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await);
+  live.release().await;
+  let _suspended = (voice.suspend().await, music.suspend().await, listener.suspend().await, transcribe.suspend().await);
   manager.restore_location().await
 }
 

@@ -158,6 +158,99 @@ const PHONON_VOICES = [
   "QXNr0SvkukLB4wPq",
 ];
 
+// TinyASR's language packs: the file and the languages it is used for. A language that several
+// files know belongs to the one that hears it best.
+const TINY_ASR_PACKS = {
+  en: ["en", "en"],
+  ru: ["en-ru-uk", "ru uk"],
+  es: ["en-es-it-pt", "es it pt"],
+  fr: ["fr-de", "fr de"],
+  hi: ["hi-mr-ur", "hi hi-Deva mr mr-Deva ur"],
+  zh: ["zh", "zh-Hans zh-Hant"],
+  ja: ["ja", "ja ja-Hira ja-Kana"],
+  ko: ["ko", "ko"],
+  ar: ["ar", "ar ar-EG ar-Levantine ar-Gulf ar-IQ ar-MA ar-DZ ar-TN ar-LY ar-SD ar-YE ar-MR"],
+  nl: ["nl-sv-no-da-is-af", "nl sv no-Bokmål no-Nynorsk da is af"],
+  pl: ["pl-cs-sk", "pl cs sk"],
+  id: ["id-ms", "id ms"],
+  tr: ["tr-az", "tr az"],
+  vi: ["vi", "vi"],
+  th: ["th-lo", "th lo"],
+  ta: ["ta-te-kn-ml", "ta te kn ml"],
+  bn: ["bn", "bn"],
+  gu: ["gu-bn-pa-si-or-as", "gu pa si or as"],
+  ro: ["ro-sq", "ro sq"],
+  el: ["el", "el"],
+  hu: ["hu-fi-et", "hu fi et"],
+  bg: ["bg-sr-hr-bs-sl-mk", "bg sr sr-Latn hr bs sl mk"],
+  lt: ["lt-lv", "lt lv"],
+  be: ["be", "be"],
+  he: ["he", "he"],
+  fa: ["fa", "fa"],
+  ku: ["ku", "ku-Kurmanji ku-Sorani"],
+  yue: ["yue", "yue"],
+  my: ["my", "my"],
+  km: ["en-km", "km"],
+  am: ["am", "am"],
+  ka: ["ka-hy", "ka hy"],
+  kk: ["kk-ky", "kk ky"],
+  uz: ["uz", "uz-Latn uz-Cyrl uz-Latin-Russian"],
+  tg: ["tg", "tg"],
+  tk: ["tk", "tk"],
+  mn: ["mn", "mn"],
+  tt: ["tt-ba", "tt ba"],
+};
+
+// The same in every pack; installed once, other packs link to them.
+const TINY_ASR_HELPERS = {
+  vad: "models/silero_vad.onnx.gz",
+  detector: "models/tinylid.bin.gz",
+  paragraphs: "models/tinypar.tpar.gz",
+};
+
+const tinyAsr = ([id, [file, languages]], order) => ({
+  id: `tinyasr-${id}`,
+  kind: "transcribe",
+  family: "tinyasr",
+  variant: id,
+  variantOrder: order,
+  name: "TinyASR",
+  author: "Telegram Messenger",
+  released: "2026-12-17",
+  ...APACHE,
+  page: "TelegramMessenger/TinyASR",
+  parameters: "",
+  precision: "4-bit",
+  languages: languages.split(" "),
+  repo: "TelegramMessenger/TinyASR",
+  commit: "c9188f4fb1fc75333a4e3141d91e841c4d7965c9",
+  recommendedMemory: 4 * GIB,
+  files: ["LICENSE", ...Object.values(TINY_ASR_HELPERS), `models/${file}.tzf.gz`],
+  transcribe: {
+    runtime: "tinyAsr",
+    file: `models/${file}.tzf.gz`,
+    ...TINY_ASR_HELPERS,
+    live: true,
+  },
+});
+
+// Whisper's own language codes, most spoken first.
+const WHISPER_LANGUAGES =
+  "en es fr de hi zh ja ko pt ru it ar nl pl tr uk id vi th sv cs ro hu el da fi no he fa ur bn ta te mr gu kn ml pa ne si ms tl sk sl hr sr bs bg mk sq lt lv et be ca gl eu cy is af sw am ka hy az kk uz tg tk mn tt ba my km lo yue jw su mg ha yo ln sn so mt lb oc br nn fo haw mi la sa bo sd ps as yi ht";
+
+const whisper = ({ file, vad = "ggml-silero-v6.2.0.bin", graphicsMemory, ...details }) => ({
+  kind: "transcribe",
+  author: "OpenAI",
+  precision: "5-bit",
+  languages: WHISPER_LANGUAGES.split(" "),
+  repo: "ggerganov/whisper.cpp",
+  commit: "5359861c739e955e79d9a303bcbc70fb988958b1",
+  files: [file],
+  extras: [{ repo: "ggml-org/whisper-vad", commit: "9ffd54a1e1ee413ddf265af9913beaf518d1639b", files: [vad] }],
+  ...details,
+  transcribe: { runtime: "whisper", file, vad, graphicsMemory },
+});
+
 const SMALL_LM = "acestep-5Hz-lm-0.6B-Q8_0.gguf";
 const MEDIUM_LM = "acestep-5Hz-lm-1.7B-Q8_0.gguf";
 
@@ -432,6 +525,32 @@ const PACKS = [
       recordedLanguages: ["en-us", "en-gb", "es", "fr", "de"],
     },
   },
+  ...Object.entries(TINY_ASR_PACKS).map(tinyAsr),
+  whisper({
+    id: "whisper-turbo",
+    name: "Whisper Large v3 Turbo",
+    released: "2024-10-01",
+    licence: "MIT",
+    restricted: false,
+    runsOn: "graphics",
+    page: "openai/whisper-large-v3-turbo",
+    parameters: "809M",
+    recommendedMemory: 8 * GIB,
+    file: "ggml-large-v3-turbo-q5_0.bin",
+    graphicsMemory: 1.5 * GIB,
+  }),
+  whisper({
+    id: "whisper-small",
+    name: "Whisper Small",
+    released: "2022-09-21",
+    ...APACHE,
+    runsOn: "either",
+    page: "openai/whisper-small",
+    parameters: "244M",
+    recommendedMemory: 4 * GIB,
+    file: "ggml-small-q5_1.bin",
+    graphicsMemory: 1 * GIB,
+  }),
   {
     // The listening check: Qwen3 ASR hears each take, and the forced aligner times
     // the words it heard. Both Apache-2.0; about 3 s of processor time per short sentence.

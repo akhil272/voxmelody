@@ -4,6 +4,7 @@
   import HeroWave from "#lib/components/brand/hero-wave.svelte";
   import Wordmark from "#lib/components/brand/wordmark.svelte";
   import MusicCard from "#lib/components/home/music-card.svelte";
+  import TranscribeCard from "#lib/components/home/transcribe-card.svelte";
   import VoiceCard from "#lib/components/home/voice-card.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { COPY, ROUTES } from "#lib/constants.js";
@@ -31,6 +32,7 @@
     <VoiceCard />
     <MusicCard />
   </div>
+  <TranscribeCard />
 
   <aside class="flex items-center justify-between rounded-lg border bg-muted px-4 py-2.5 text-xs">
     <span class="flex items-center gap-2.5">

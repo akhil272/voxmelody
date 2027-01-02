@@ -1,3 +1,5 @@
+import type { TranscribeSettings } from "#lib/transcribe/types.js";
+
 export type CloseAction = "ask" | "background" | "quit";
 export type LoadSetting = "auto" | "light" | "balanced" | "full";
 
@@ -5,6 +7,8 @@ export interface Preferences {
   advanced: boolean;
   voiceModel: string;
   musicModel: string;
+  /** How recordings are written down, as chosen last. */
+  transcribe: TranscribeSettings;
   favourites: string[];
   closeAction: CloseAction;
   keepAwake: boolean;

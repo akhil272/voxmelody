@@ -33,7 +33,7 @@
   {/if}
   <div class="flex gap-2">
     {#if models.installedFamilies("voice").length > 1}
-      <div class="w-44 shrink-0"><ModelSelect kind="voice" /></div>
+      <div class="w-44 min-w-0"><ModelSelect kind="voice" /></div>
     {/if}
     {#if previewing}
       <Button variant="outline" onclick={() => voice.cancelPreview()}>{COPY.voice.cancel}</Button>

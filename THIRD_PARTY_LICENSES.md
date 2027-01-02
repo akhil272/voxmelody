@@ -22,6 +22,14 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 | LZ4 | BSD-2-Clause | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/lz4 |
 | utf8proc | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/utf8proc |
 | llama.cpp tokenizer code, as bundled with audio.cpp | MIT | https://github.com/0xShug0/audio.cpp/tree/04a37f2e80ff2dbcdd84cc67848a970bd02a73e0/external/llama_tokenizer |
+| whisper.cpp 1.9.6 | MIT | https://github.com/ggml-org/whisper.cpp/tree/96ec4d9823e9d0211944172da35f9f29134af990 |
+| ggml, as bundled with whisper.cpp | MIT | https://github.com/ggml-org/whisper.cpp/tree/96ec4d9823e9d0211944172da35f9f29134af990/ggml |
+| tinyasr | Apache-2.0 | https://github.com/dkaraush/tinyasr/tree/17d480f8b9fba8cce6e46d91e4c66a339df0e00a |
+| flate2, miniz_oxide, crc32fast, serde, serde_json | MIT or Apache-2.0 | https://github.com/rust-lang/flate2-rs, https://github.com/Frommi/miniz_oxide, https://github.com/srijs/rust-crc32fast, https://github.com/serde-rs/serde, https://github.com/serde-rs/json |
+| simd-adler32 | MIT | https://github.com/mcountryman/simd-adler32 |
+| zlib-rs | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
+| Symphonia 0.6.1 (reads audio and video files), unchanged | MPL-2.0 | https://github.com/pdeljanov/Symphonia |
+| opus-decoder 0.1.1, based on libopus | MIT or Apache-2.0 (libopus BSD-3-Clause) | https://github.com/TadeuszWolfGang/Rusopus, https://gitlab.xiph.org/xiph/opus |
 | Microsoft OpenMP runtime (`vcomp140.dll`, Windows) | Microsoft Visual C++ redistributable | https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files |
 | Tauri | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
 | Tauri tray icon support (tray-icon, muda) | MIT or Apache-2.0 | https://github.com/tauri-apps/tray-icon, https://github.com/tauri-apps/muda |
@@ -38,6 +46,8 @@ VoxMelody is licensed under GPL-3.0; see `LICENSE`. Source: https://github.com/a
 The voice engine (`voxmelody-voice`) statically links sherpa-onnx with eSpeak NG. Its complete source is in `engines/voice` and at the links above.
 
 The audio engine (`voxmelody-audio`) is built from `engines/audio` and the audio.cpp source above, without eSpeak NG.
+
+The transcription engines are built from `engines/transcribe` (`voxmelody-transcribe`, with the tinyasr source in `vendor`) and `engines/whisper` (`voxmelody-whisper`) and the sources above.
 
 ## Downloaded by the user
 
@@ -62,3 +72,7 @@ The audio engine (`voxmelody-audio`) is built from `engines/audio` and the audio
 | ACE-Step 1.5 SFT and XL Turbo | MIT | https://huggingface.co/ACE-Step |
 | Magenta RealTime 2 (Base and Small), by Google DeepMind, converted to GGUF by audio.cpp | CC-BY-4.0 | https://huggingface.co/google/magenta-realtime-2, https://huggingface.co/audio-cpp/Magenta-RealTime-2-GGUF |
 | HeartMuLa-oss-3B and HeartCodec-oss, converted to GGUF by audio.cpp | Apache-2.0 | https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B, https://huggingface.co/HeartMuLa/HeartCodec-oss-20260123, https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/main/HeartMuLa-GGUF |
+| TinyASR language packs, language detector and paragraph model, by Telegram Messenger | Apache-2.0 (licence installed with the model) | https://huggingface.co/TelegramMessenger/TinyASR/tree/c9188f4fb1fc75333a4e3141d91e841c4d7965c9 |
+| Whisper Large v3 Turbo, by OpenAI, converted to ggml by whisper.cpp | MIT | https://huggingface.co/openai/whisper-large-v3-turbo, https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1 |
+| Whisper Small, by OpenAI, converted to ggml by whisper.cpp | Apache-2.0 | https://huggingface.co/openai/whisper-small, https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1 |
+| Silero VAD 6.2 (finds speech; included with TinyASR and Whisper), by Silero Team | MIT | https://github.com/snakers4/silero-vad, https://huggingface.co/ggml-org/whisper-vad/tree/9ffd54a1e1ee413ddf265af9913beaf518d1639b |
