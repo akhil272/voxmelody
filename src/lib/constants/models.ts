@@ -24,6 +24,7 @@ export const KIND_OPTIONS: { value: ModelKind | typeof ALL; label: string }[] = 
   { value: ALL, label: kindFilter.all },
   { value: "voice", label: kindFilter.voice },
   { value: "music", label: kindFilter.music },
+  { value: "transcribe", label: kindFilter.transcribe },
   { value: "tool", label: kindFilter.tool },
 ];
 

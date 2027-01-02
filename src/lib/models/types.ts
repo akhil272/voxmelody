@@ -1,5 +1,5 @@
 /** "tool" helps the studios, such as the listening check. */
-export type ModelKind = "voice" | "music" | "tool";
+export type ModelKind = "voice" | "music" | "transcribe" | "tool";
 /** The kinds a studio is built on. */
 export type StudioKind = Exclude<ModelKind, "tool">;
 export type PackState = "available" | "downloading" | "paused" | "installed";
@@ -63,6 +63,14 @@ export interface MusicModel {
   graphicsMemory: number;
 }
 
+export interface TranscribeModel {
+  runtime: "tinyAsr" | "whisper";
+  /** Writes text while someone speaks. */
+  live: boolean;
+  /** Graphics memory below which the processor is used; zero when it never uses the card. */
+  graphicsMemory: number;
+}
+
 export type RunsOn = "processor" | "either" | "graphics";
 /** How a model suits this computer. */
 export type ModelFit = "well" | "slowly" | "memory";
@@ -96,12 +104,13 @@ export interface ModelInfo {
   runsOn: RunsOn;
   /** Seconds of rendering per second of audio on the test PC's processor, where measured. */
   processorSeconds: number | null;
-  /** Packs of one family differ only in size and are shown as one model. */
+  /** Packs of one family differ only in size or language and are shown as one model. */
   family: string | null;
   variant: string | null;
   variantOrder: number | null;
   voice: VoiceModel | null;
   music: MusicModel | null;
+  transcribe?: TranscribeModel | null;
   /** A model that hears speech back, for the listening check. */
   listening: { family: string; file: string } | null;
   /** A model that makes a voice from a description, for My Voices. */

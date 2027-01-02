@@ -31,6 +31,9 @@ class ModelStore {
     ),
   ]);
 
+  /** Answered when a download ends, however it ended. */
+  #waiters = new Map<string, (() => void)[]>();
+
   async init() {
     if (!isTauri()) return;
     // Subscribe first so no update is missed between listing and listening.
@@ -73,7 +76,6 @@ class ModelStore {
     return groupFamilies(this.installed(kind, fits)).map((sizes) => this.chosenVariant(sizes));
   }
 
-  /** The first model of a kind is the recommended one. */
   /** The first model of a kind; never one with licence conditions. */
   recommended(kind: ModelKind) {
     return this.catalog.find((model) => model.kind === kind && !model.conditions);
@@ -106,6 +108,12 @@ class ModelStore {
 
   download(id: string) {
     return this.#run(id, api.downloadPack);
+  }
+
+  /** Resolves once a pack is no longer downloading. */
+  settled(id: string) {
+    if (this.packs[id]?.state !== "downloading") return Promise.resolve();
+    return new Promise<void>((resolve) => this.#waiters.set(id, [...(this.#waiters.get(id) ?? []), resolve]));
   }
 
   /** Accepts a model's licence conditions, then downloads it. */
@@ -153,6 +161,10 @@ class ModelStore {
   #apply(status: PackStatus) {
     const finished = this.packs[status.id]?.state !== status.state;
     this.packs[status.id] = status;
+    if (status.state !== "downloading") {
+      for (const resolve of this.#waiters.get(status.id) ?? []) resolve();
+      this.#waiters.delete(status.id);
+    }
     if (!finished || !this.system) return;
     void this.refreshSystem();
     // Sizes left to download depend on what is installed.

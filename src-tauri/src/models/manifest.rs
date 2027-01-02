@@ -18,6 +18,8 @@ pub enum PackKind {
   #[default]
   Voice,
   Music,
+  /// Turns speech into text.
+  Transcribe,
   /// Helps the studios, such as the listening check.
   Tool,
 }
@@ -138,6 +140,36 @@ pub struct MusicModel {
   pub graphics_memory: u64,
 }
 
+/// The engine process a speech-to-text model runs in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TranscribeRuntime {
+  TinyAsr,
+  Whisper,
+}
+
+/// A model that writes down what is said. The pack's languages are the codes its engine takes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscribeModel {
+  pub runtime: TranscribeRuntime,
+  pub file: String,
+  /// Finds the speech in a recording.
+  pub vad: String,
+  /// Hears which language is spoken; empty when the model itself does.
+  #[serde(default)]
+  pub detector: String,
+  /// Splits long text into paragraphs; empty when the model has none.
+  #[serde(default)]
+  pub paragraphs: String,
+  /// Writes while someone speaks.
+  #[serde(default)]
+  pub live: bool,
+  /// Graphics memory it needs on the card; zero keeps it on the processor.
+  #[serde(default)]
+  pub graphics_memory: u64,
+}
+
 /// Where a model runs well.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -181,6 +213,8 @@ pub struct PackInfo {
   pub variant_order: Option<u32>,
   pub voice: Option<VoiceModel>,
   pub music: Option<MusicModel>,
+  #[serde(default)]
+  pub transcribe: Option<TranscribeModel>,
   #[serde(default)]
   pub listening: Option<ListeningModel>,
   #[serde(default)]
@@ -243,6 +277,10 @@ mod tests {
     [&music.lm, &music.dit, &music.file].into_iter().map(String::as_str).filter(|name| !name.is_empty())
   }
 
+  fn transcribe_files(model: &TranscribeModel) -> impl Iterator<Item = &str> {
+    [&model.file, &model.vad, &model.detector, &model.paragraphs].into_iter().map(String::as_str).filter(|name| !name.is_empty())
+  }
+
   #[test]
   fn manifest_is_safe_and_complete() {
     let ids: std::collections::HashSet<_> = packs().iter().map(|pack| &pack.id).collect();
@@ -251,6 +289,10 @@ mod tests {
       assert!(pack.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "{}", pack.id);
       assert_eq!(pack.voice.is_some(), pack.kind == PackKind::Voice);
       assert_eq!(pack.music.is_some(), pack.kind == PackKind::Music);
+      assert_eq!(pack.transcribe.is_some(), pack.kind == PackKind::Transcribe);
+      for name in pack.transcribe.iter().flat_map(transcribe_files) {
+        assert!(pack.files.iter().any(|file| file.path == name) && !pack.languages.is_empty(), "{name}");
+      }
       // A tool does exactly one job: listening, voice design or clean-up.
       let jobs = [pack.listening.is_some(), pack.design.is_some(), pack.cleanup.is_some()];
       assert_eq!(jobs.iter().filter(|job| **job).count(), usize::from(pack.kind == PackKind::Tool), "{}", pack.id);

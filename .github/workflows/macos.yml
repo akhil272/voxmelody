@@ -47,12 +47,18 @@ jobs:
           path: engines/audio/.build
           key: audio-aarch64-${{ hashFiles('engines/audio/CMakeLists.txt', 'engines/audio/src/**') }}
 
+      - name: Cache whisper engine build
+        uses: actions/cache@v4
+        with:
+          path: engines/whisper/.build
+          key: whisper-aarch64-${{ hashFiles('engines/whisper/CMakeLists.txt', 'engines/whisper/src/**') }}
+
       - name: Install Ninja
         run: brew install ninja
 
       - run: pnpm install --frozen-lockfile
 
-      # beforeBuildCommand builds both engines and the UI.
+      # beforeBuildCommand builds the engines and the UI.
       - name: Build disk image
         run: pnpm tauri build --bundles dmg
 

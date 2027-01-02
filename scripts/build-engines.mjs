@@ -1,5 +1,6 @@
 // Builds engine processes and places them where Tauri bundles them.
-// The music and audio engines need CMake, Ninja and, on Windows, Visual Studio and VULKAN_SDK.
+// The music, audio and whisper engines need CMake, Ninja and, on Windows, Visual Studio and VULKAN_SDK.
+// Usage: node scripts/build-engines.mjs [voice] [transcribe] [music] [audio] [whisper]; all of them by default.
 import { execFileSync, execSync } from "node:child_process";
 import { copyFileSync, globSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -11,17 +12,15 @@ const windows = triple.includes("windows");
 const extension = windows ? ".exe" : "";
 const binaries = join(root, "src-tauri/binaries");
 const libraries = join(binaries, "music");
-/** Its ggml libraries differ from the music engine's, so on Windows it keeps them in its own folder. */
-const audioFolder = join(binaries, "audio");
 
 function place(dir, name) {
   copyFileSync(join(dir, name + extension), join(binaries, `${name}-${triple}${extension}`));
 }
 
-function buildVoice() {
-  const cwd = join(root, "engines/voice");
+function buildCargo(name) {
+  const cwd = join(root, "engines", name);
   execFileSync("cargo", ["build", "--release", "--locked"], { cwd, stdio: "inherit" });
-  place(join(cwd, "target/release"), "voxmelody-voice");
+  place(join(cwd, "target/release"), `voxmelody-${name}`);
 }
 
 /** Visual Studio provides the compiler, CMake and Ninja. */
@@ -59,17 +58,26 @@ function openMpRuntime() {
   return join(studio, found);
 }
 
-function buildAudio() {
-  const output = buildCMake("audio");
+/**
+ * Builds an engine whose ggml libraries differ from the music engine's, so on Windows it keeps
+ * them in a folder of its own.
+ */
+function buildInFolder(name, files) {
+  const output = buildCMake(name);
   if (!windows) {
-    place(output, "voxmelody-audio");
-    return;
+    place(output, `voxmelody-${name}`);
+    return null;
   }
-  rmSync(audioFolder, { recursive: true, force: true });
-  mkdirSync(audioFolder, { recursive: true });
-  const names = readdirSync(output).filter((name) => /^(voxmelody-audio\.exe|audiocpp\.dll|ggml.*\.dll)$/.test(name));
-  for (const name of names) copyFileSync(join(output, name), join(audioFolder, name));
-  copyFileSync(openMpRuntime(), join(audioFolder, "vcomp140.dll"));
+  const folder = join(binaries, name);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  for (const file of readdirSync(output).filter((file) => files.test(file))) copyFileSync(join(output, file), join(folder, file));
+  return folder;
+}
+
+function buildAudio() {
+  const folder = buildInFolder("audio", /^(voxmelody-audio\.exe|audiocpp\.dll|ggml.*\.dll)$/);
+  if (folder) copyFileSync(openMpRuntime(), join(folder, "vcomp140.dll"));
 }
 
 function buildMusic() {
@@ -82,7 +90,16 @@ function buildMusic() {
   for (const name of names) copyFileSync(join(output, name), join(libraries, name));
 }
 
+const builders = {
+  voice: () => buildCargo("voice"),
+  transcribe: () => buildCargo("transcribe"),
+  music: buildMusic,
+  audio: buildAudio,
+  whisper: () => buildInFolder("whisper", /^(voxmelody-whisper\.exe|whisper\.dll|ggml.*\.dll)$/),
+};
+const chosen = process.argv.slice(2);
+const unknown = chosen.filter((name) => !(name in builders));
+if (unknown.length) throw new Error(`Unknown engine: ${unknown.join(", ")}`);
+
 mkdirSync(binaries, { recursive: true });
-buildVoice();
-buildMusic();
-buildAudio();
+for (const name of chosen.length ? chosen : Object.keys(builders)) builders[name]();

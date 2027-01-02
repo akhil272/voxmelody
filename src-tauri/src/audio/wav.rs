@@ -17,7 +17,6 @@ pub fn write_mono(path: &Path, samples: &[f32], rate: u32) -> std::io::Result<()
 }
 
 /// A 16-bit PCM header for `data_bytes` of audio.
-#[cfg_attr(windows, allow(dead_code))]
 pub fn header(data_bytes: u32, rate: u32, channels: u16) -> Vec<u8> {
   let mut out = Vec::with_capacity(44);
   let frame_bytes = u32::from(channels) * SAMPLE_BYTES;

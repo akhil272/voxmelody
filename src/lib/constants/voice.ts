@@ -88,6 +88,22 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   tr: "Turkish",
   uk: "Ukrainian",
   vi: "Vietnamese",
+  // Codes the system has no name for, or names differently.
+  "zh-hans": "Chinese (Simplified)",
+  "zh-hant": "Chinese (Traditional)",
+  "ja-hira": "Japanese (Hiragana)",
+  "ja-kana": "Japanese (Katakana)",
+  "uz-latin-russian": "Uzbek (Latin, with Russian words)",
+  "hi-deva": "Hindi (Devanagari only)",
+  "mr-deva": "Marathi (Devanagari only)",
+  "ar-levantine": "Arabic (Levantine)",
+  "ar-gulf": "Arabic (Gulf)",
+  no: "Norwegian",
+  "no-bokmål": "Norwegian (Bokmål)",
+  "no-nynorsk": "Norwegian (Nynorsk)",
+  "ku-kurmanji": "Kurdish (Kurmanji)",
+  "ku-sorani": "Kurdish (Sorani)",
+  jw: "Javanese",
 };
 
 /** Languages whose voices native speakers have reviewed; the rest carry a hint in the picker. */

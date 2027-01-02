@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import type { NavItem } from "#lib/constants.js";
+  import { COPY, ROUTES, type NavItem } from "#lib/constants.js";
+  import { transcribe } from "#lib/transcribe/store.svelte.js";
   import { cn, isActiveRoute } from "#lib/utils.js";
 
   let { items }: { items: NavItem[] } = $props();
@@ -21,7 +22,9 @@
       >
         <Icon />
         <span class="flex-1 truncate">{label}</span>
-        {#if active}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}
+        {#if href === ROUTES.transcribe && transcribe.recording !== "off"}
+          <span class="size-2 animate-pulse rounded-full bg-destructive" role="img" aria-label={COPY.transcribe.recorder.on}></span>
+        {:else if active}<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{/if}
       </a>
     </li>
   {/each}

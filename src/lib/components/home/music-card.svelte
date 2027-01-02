@@ -30,7 +30,7 @@
   {/if}
   <div class="flex gap-2">
     {#if models.installed("music").length > 1}
-      <div class="w-44 shrink-0"><ModelSelect kind="music" /></div>
+      <div class="w-44 min-w-0"><ModelSelect kind="music" /></div>
     {/if}
     <Button variant="secondary" class="flex-1" disabled={!music.described} onclick={generate}>{copy.generateMusic}</Button>
   </div>

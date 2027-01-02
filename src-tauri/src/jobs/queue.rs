@@ -25,6 +25,7 @@ pub enum JobKind {
   Music,
   Song,
   Mix,
+  Transcript,
 }
 
 impl JobKind {

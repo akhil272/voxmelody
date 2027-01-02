@@ -1277,6 +1277,2582 @@
       ]
     },
     {
+      "id": "tinyasr-en",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "en",
+      "variantOrder": 0,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "en"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/en.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/en.tzf.gz",
+          "size": 35370459,
+          "sha256": "90099a89382206519d84202a902d818cac6779187932e2b1f4571c48ba314574"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ru",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ru",
+      "variantOrder": 1,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ru",
+        "uk"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/en-ru-uk.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/en-ru-uk.tzf.gz",
+          "size": 33400935,
+          "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-es",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "es",
+      "variantOrder": 2,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "es",
+        "it",
+        "pt"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/en-es-it-pt.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/en-es-it-pt.tzf.gz",
+          "size": 32201841,
+          "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-fr",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "fr",
+      "variantOrder": 3,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "fr",
+        "de"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/fr-de.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/fr-de.tzf.gz",
+          "size": 32274593,
+          "sha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-hi",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "hi",
+      "variantOrder": 4,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "hi",
+        "hi-Deva",
+        "mr",
+        "mr-Deva",
+        "ur"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/hi-mr-ur.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/hi-mr-ur.tzf.gz",
+          "size": 31845582,
+          "sha256": "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-zh",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "zh",
+      "variantOrder": 5,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/zh.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/zh.tzf.gz",
+          "size": 37248428,
+          "sha256": "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ja",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ja",
+      "variantOrder": 6,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ja",
+        "ja-Hira",
+        "ja-Kana"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ja.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ja.tzf.gz",
+          "size": 38764152,
+          "sha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ko",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ko",
+      "variantOrder": 7,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ko"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ko.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ko.tzf.gz",
+          "size": 37771646,
+          "sha256": "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ar",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ar",
+      "variantOrder": 8,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ar",
+        "ar-EG",
+        "ar-Levantine",
+        "ar-Gulf",
+        "ar-IQ",
+        "ar-MA",
+        "ar-DZ",
+        "ar-TN",
+        "ar-LY",
+        "ar-SD",
+        "ar-YE",
+        "ar-MR"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ar.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ar.tzf.gz",
+          "size": 31288180,
+          "sha256": "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-nl",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "nl",
+      "variantOrder": 9,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "nl",
+        "sv",
+        "no-Bokmål",
+        "no-Nynorsk",
+        "da",
+        "is",
+        "af"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/nl-sv-no-da-is-af.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/nl-sv-no-da-is-af.tzf.gz",
+          "size": 38278216,
+          "sha256": "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-pl",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "pl",
+      "variantOrder": 10,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "pl",
+        "cs",
+        "sk"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/pl-cs-sk.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/pl-cs-sk.tzf.gz",
+          "size": 31813763,
+          "sha256": "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-id",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "id",
+      "variantOrder": 11,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "id",
+        "ms"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/id-ms.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/id-ms.tzf.gz",
+          "size": 31307736,
+          "sha256": "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tr",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "tr",
+      "variantOrder": 12,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "tr",
+        "az"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/tr-az.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/tr-az.tzf.gz",
+          "size": 31313496,
+          "sha256": "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-vi",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "vi",
+      "variantOrder": 13,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "vi"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/vi.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/vi.tzf.gz",
+          "size": 36794068,
+          "sha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-th",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "th",
+      "variantOrder": 14,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "th",
+        "lo"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/th-lo.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/th-lo.tzf.gz",
+          "size": 36804870,
+          "sha256": "0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ta",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ta",
+      "variantOrder": 15,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ta",
+        "te",
+        "kn",
+        "ml"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ta-te-kn-ml.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ta-te-kn-ml.tzf.gz",
+          "size": 38749394,
+          "sha256": "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-bn",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "bn",
+      "variantOrder": 16,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "bn"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/bn.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/bn.tzf.gz",
+          "size": 35834382,
+          "sha256": "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-gu",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "gu",
+      "variantOrder": 17,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "gu",
+        "pa",
+        "si",
+        "or",
+        "as"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/gu-bn-pa-si-or-as.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/gu-bn-pa-si-or-as.tzf.gz",
+          "size": 38290793,
+          "sha256": "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ro",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ro",
+      "variantOrder": 18,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ro",
+        "sq"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ro-sq.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ro-sq.tzf.gz",
+          "size": 36809390,
+          "sha256": "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-el",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "el",
+      "variantOrder": 19,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "el"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/el.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/el.tzf.gz",
+          "size": 35845004,
+          "sha256": "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-hu",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "hu",
+      "variantOrder": 20,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "hu",
+        "fi",
+        "et"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/hu-fi-et.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/hu-fi-et.tzf.gz",
+          "size": 37774766,
+          "sha256": "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-bg",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "bg",
+      "variantOrder": 21,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "bg",
+        "sr",
+        "sr-Latn",
+        "hr",
+        "bs",
+        "sl",
+        "mk"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/bg-sr-hr-bs-sl-mk.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/bg-sr-hr-bs-sl-mk.tzf.gz",
+          "size": 36792910,
+          "sha256": "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-lt",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "lt",
+      "variantOrder": 22,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "lt",
+        "lv"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/lt-lv.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/lt-lv.tzf.gz",
+          "size": 36807639,
+          "sha256": "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-be",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "be",
+      "variantOrder": 23,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "be"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/be.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/be.tzf.gz",
+          "size": 36771925,
+          "sha256": "550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-he",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "he",
+      "variantOrder": 24,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "he"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/he.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/he.tzf.gz",
+          "size": 37799563,
+          "sha256": "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-fa",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "fa",
+      "variantOrder": 25,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "fa"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/fa.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/fa.tzf.gz",
+          "size": 35815690,
+          "sha256": "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ku",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ku",
+      "variantOrder": 26,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ku-Kurmanji",
+        "ku-Sorani"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ku.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ku.tzf.gz",
+          "size": 36787158,
+          "sha256": "142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-yue",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "yue",
+      "variantOrder": 27,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "yue"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/yue.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/yue.tzf.gz",
+          "size": 39728127,
+          "sha256": "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-my",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "my",
+      "variantOrder": 28,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "my"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/my.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/my.tzf.gz",
+          "size": 35838550,
+          "sha256": "d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-km",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "km",
+      "variantOrder": 29,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "km"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/en-km.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/en-km.tzf.gz",
+          "size": 30127841,
+          "sha256": "3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-am",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "am",
+      "variantOrder": 30,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "am"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/am.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/am.tzf.gz",
+          "size": 36730123,
+          "sha256": "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ka",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "ka",
+      "variantOrder": 31,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "ka",
+        "hy"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/ka-hy.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/ka-hy.tzf.gz",
+          "size": 36813389,
+          "sha256": "28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-kk",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "kk",
+      "variantOrder": 32,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "kk",
+        "ky"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/kk-ky.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/kk-ky.tzf.gz",
+          "size": 37766858,
+          "sha256": "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-uz",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "uz",
+      "variantOrder": 33,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "uz-Latn",
+        "uz-Cyrl",
+        "uz-Latin-Russian"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/uz.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/uz.tzf.gz",
+          "size": 34192838,
+          "sha256": "28593eb4d94907077162a508c3953913e25ee1ae7e1c49888812e86e4a955546"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tg",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "tg",
+      "variantOrder": 34,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "tg"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/tg.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/tg.tzf.gz",
+          "size": 36742394,
+          "sha256": "362f72d70df36b7c7dfeb78b440165d2c3035468dcb39eed0997aa371ebe2f69"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tk",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "tk",
+      "variantOrder": 35,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "tk"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/tk.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/tk.tzf.gz",
+          "size": 36778359,
+          "sha256": "17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-mn",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "mn",
+      "variantOrder": 36,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "mn"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/mn.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/mn.tzf.gz",
+          "size": 36715471,
+          "sha256": "4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295"
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tt",
+      "kind": "transcribe",
+      "family": "tinyasr",
+      "variant": "tt",
+      "variantOrder": 37,
+      "name": "TinyASR",
+      "author": "Telegram Messenger",
+      "released": "2026-12-17",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "parameters": "",
+      "precision": "4-bit",
+      "languages": [
+        "tt",
+        "ba"
+      ],
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "tinyAsr",
+        "file": "models/tt-ba.tzf.gz",
+        "vad": "models/silero_vad.onnx.gz",
+        "detector": "models/tinylid.bin.gz",
+        "paragraphs": "models/tinypar.tpar.gz",
+        "live": true
+      },
+      "runsOn": "processor",
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/TelegramMessenger/TinyASR",
+      "sources": [
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/c9188f4fb1fc75333a4e3141d91e841c4d7965c9/"
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 11357,
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        },
+        {
+          "path": "models/silero_vad.onnx.gz",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+        },
+        {
+          "path": "models/tinylid.bin.gz",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"
+        },
+        {
+          "path": "models/tinypar.tpar.gz",
+          "size": 714826,
+          "sha256": "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50"
+        },
+        {
+          "path": "models/tt-ba.tzf.gz",
+          "size": 37754681,
+          "sha256": "3417ec872ce7cd9fff0935534a01d788d05b66d5c3e1b6c84f2b46d020442052"
+        }
+      ]
+    },
+    {
+      "kind": "transcribe",
+      "author": "OpenAI",
+      "precision": "5-bit",
+      "languages": [
+        "en",
+        "es",
+        "fr",
+        "de",
+        "hi",
+        "zh",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "it",
+        "ar",
+        "nl",
+        "pl",
+        "tr",
+        "uk",
+        "id",
+        "vi",
+        "th",
+        "sv",
+        "cs",
+        "ro",
+        "hu",
+        "el",
+        "da",
+        "fi",
+        "no",
+        "he",
+        "fa",
+        "ur",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "kn",
+        "ml",
+        "pa",
+        "ne",
+        "si",
+        "ms",
+        "tl",
+        "sk",
+        "sl",
+        "hr",
+        "sr",
+        "bs",
+        "bg",
+        "mk",
+        "sq",
+        "lt",
+        "lv",
+        "et",
+        "be",
+        "ca",
+        "gl",
+        "eu",
+        "cy",
+        "is",
+        "af",
+        "sw",
+        "am",
+        "ka",
+        "hy",
+        "az",
+        "kk",
+        "uz",
+        "tg",
+        "tk",
+        "mn",
+        "tt",
+        "ba",
+        "my",
+        "km",
+        "lo",
+        "yue",
+        "jw",
+        "su",
+        "mg",
+        "ha",
+        "yo",
+        "ln",
+        "sn",
+        "so",
+        "mt",
+        "lb",
+        "oc",
+        "br",
+        "nn",
+        "fo",
+        "haw",
+        "mi",
+        "la",
+        "sa",
+        "bo",
+        "sd",
+        "ps",
+        "as",
+        "yi",
+        "ht"
+      ],
+      "id": "whisper-turbo",
+      "name": "Whisper Large v3 Turbo",
+      "released": "2024-10-01",
+      "licence": "MIT",
+      "restricted": false,
+      "runsOn": "graphics",
+      "parameters": "809M",
+      "recommendedMemory": 8589934592,
+      "transcribe": {
+        "runtime": "whisper",
+        "file": "ggml-large-v3-turbo-q5_0.bin",
+        "vad": "ggml-silero-v6.2.0.bin",
+        "graphicsMemory": 1610612736
+      },
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/openai/whisper-large-v3-turbo",
+      "sources": [
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+      ],
+      "files": [
+        {
+          "path": "ggml-large-v3-turbo-q5_0.bin",
+          "size": 574041195,
+          "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+        },
+        {
+          "path": "ggml-silero-v6.2.0.bin",
+          "size": 885098,
+          "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+          "source": "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/"
+        }
+      ]
+    },
+    {
+      "kind": "transcribe",
+      "author": "OpenAI",
+      "precision": "5-bit",
+      "languages": [
+        "en",
+        "es",
+        "fr",
+        "de",
+        "hi",
+        "zh",
+        "ja",
+        "ko",
+        "pt",
+        "ru",
+        "it",
+        "ar",
+        "nl",
+        "pl",
+        "tr",
+        "uk",
+        "id",
+        "vi",
+        "th",
+        "sv",
+        "cs",
+        "ro",
+        "hu",
+        "el",
+        "da",
+        "fi",
+        "no",
+        "he",
+        "fa",
+        "ur",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "kn",
+        "ml",
+        "pa",
+        "ne",
+        "si",
+        "ms",
+        "tl",
+        "sk",
+        "sl",
+        "hr",
+        "sr",
+        "bs",
+        "bg",
+        "mk",
+        "sq",
+        "lt",
+        "lv",
+        "et",
+        "be",
+        "ca",
+        "gl",
+        "eu",
+        "cy",
+        "is",
+        "af",
+        "sw",
+        "am",
+        "ka",
+        "hy",
+        "az",
+        "kk",
+        "uz",
+        "tg",
+        "tk",
+        "mn",
+        "tt",
+        "ba",
+        "my",
+        "km",
+        "lo",
+        "yue",
+        "jw",
+        "su",
+        "mg",
+        "ha",
+        "yo",
+        "ln",
+        "sn",
+        "so",
+        "mt",
+        "lb",
+        "oc",
+        "br",
+        "nn",
+        "fo",
+        "haw",
+        "mi",
+        "la",
+        "sa",
+        "bo",
+        "sd",
+        "ps",
+        "as",
+        "yi",
+        "ht"
+      ],
+      "id": "whisper-small",
+      "name": "Whisper Small",
+      "released": "2022-09-21",
+      "licence": "Apache-2.0",
+      "restricted": false,
+      "runsOn": "either",
+      "parameters": "244M",
+      "recommendedMemory": 4294967296,
+      "transcribe": {
+        "runtime": "whisper",
+        "file": "ggml-small-q5_1.bin",
+        "vad": "ggml-silero-v6.2.0.bin",
+        "graphicsMemory": 1073741824
+      },
+      "processorSeconds": null,
+      "pageUrl": "https://huggingface.co/openai/whisper-small",
+      "sources": [
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+      ],
+      "files": [
+        {
+          "path": "ggml-small-q5_1.bin",
+          "size": 190085487,
+          "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+        },
+        {
+          "path": "ggml-silero-v6.2.0.bin",
+          "size": 885098,
+          "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+          "source": "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/"
+        }
+      ]
+    },
+    {
       "id": "listening",
       "kind": "tool",
       "name": "Listening check",

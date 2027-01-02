@@ -1,0 +1,30 @@
+[package]
+name = "voxmelody-transcribe"
+version = "0.1.0"
+description = "Offline speech recognition process for VoxMelody"
+license = "GPL-3.0-only"
+repository = "https://github.com/akhil272/voxmelody"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[workspace]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+flate2 = "1.1"
+# Vendored at commit 17d480f: the published crate is older than the model files,
+# and the repository holds 2 GB of models.
+tinyasr = { path = "vendor/tinyasr" }
+
+[profile.release]
+# The recogniser's kernels need full optimisation.
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+# Tests load real models, which is slow without optimisation.
+[profile.dev.package.tinyasr]
+opt-level = 3

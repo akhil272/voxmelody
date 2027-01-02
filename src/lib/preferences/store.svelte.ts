@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { RECENT_VOICES } from "#lib/constants.js";
 import type { ModelKind, StudioKind } from "#lib/models/types.js";
+import type { TranscribeSettings } from "#lib/transcribe/types.js";
 import * as api from "./api.js";
 import type { CloseAction, LoadSetting, Preferences } from "./types.js";
 
@@ -9,6 +10,7 @@ class PreferenceStore {
     advanced: false,
     voiceModel: "",
     musicModel: "",
+    transcribe: { model: "", language: "", vocabulary: [], beam: 0, cpuOnly: false },
     favourites: [],
     closeAction: "ask",
     keepAwake: false,
@@ -29,6 +31,7 @@ class PreferenceStore {
   lightOnBattery = $derived(this.#values.lightOnBattery);
   recentVoices = $derived(this.#values.recentVoices);
   retryMisread = $derived(this.#values.retryMisread);
+  transcribe = $derived(this.#values.transcribe);
   listeningOffered = $derived(this.#values.listeningOffered);
 
   async init() {
@@ -70,11 +73,16 @@ class PreferenceStore {
 
   /** The chosen model of a kind; tools are never chosen, only installed. */
   model(kind: ModelKind) {
-    return kind === "voice" ? this.#values.voiceModel : kind === "music" ? this.#values.musicModel : "";
+    const { voiceModel, musicModel, transcribe } = this.#values;
+    return { voice: voiceModel, music: musicModel, transcribe: transcribe.model, tool: "" }[kind];
   }
 
   setModel(kind: StudioKind, id: string) {
-    this.#change(kind === "voice" ? { voiceModel: id } : { musicModel: id });
+    this.#change(this.#choice(kind, id));
+  }
+
+  setTranscribe(change: Partial<TranscribeSettings>) {
+    this.#change({ transcribe: { ...this.#values.transcribe, ...change } });
   }
 
   /** `aliases` are older ids for the same model, such as one size of a family. */
@@ -97,14 +105,19 @@ class PreferenceStore {
   /** Chooses a family's size. `follow` moves the studio to it, when the studio uses that family. */
   setVariant(kind: ModelKind, family: string, id: string, follow: boolean) {
     const variants = { ...this.#values.variants, [family]: id };
-    const model = kind === "voice" ? { voiceModel: id } : kind === "music" ? { musicModel: id } : {};
-    this.#change(follow ? { variants, ...model } : { variants });
+    this.#change(follow ? { variants, ...this.#choice(kind, id) } : { variants });
   }
 
   /** Moves a voice to the front of the recent voices. */
   useVoice(key: string) {
     const recentVoices = [key, ...this.#values.recentVoices.filter((item) => item !== key)].slice(0, RECENT_VOICES);
     this.#change({ recentVoices });
+  }
+
+  #choice(kind: ModelKind, id: string): Partial<Preferences> {
+    if (kind === "voice") return { voiceModel: id };
+    if (kind === "music") return { musicModel: id };
+    return kind === "transcribe" ? { transcribe: { ...this.#values.transcribe, model: id } } : {};
   }
 
   #change(values: Partial<Preferences>) {

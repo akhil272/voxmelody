@@ -11,6 +11,8 @@ use crate::music::commands::{self as music, MusicRequest};
 use crate::music::engine::MusicEngine;
 use crate::projects::render::{self as project, ProjectRequest};
 use crate::projects::store::Projects;
+use crate::transcribe::commands::{self as transcribe, TranscribeRequest};
+use crate::transcribe::engine::TranscribeEngine;
 use crate::voice::commands::{self as voice, SpeechRequest};
 use crate::voice::engine::VoiceEngine;
 
@@ -29,7 +31,7 @@ struct Described {
   memory: u64,
   /// The model, for render speeds; empty for a mix.
   model: String,
-  /// How much there is to render: characters of speech or seconds of music.
+  /// How much there is to render: characters of speech, or seconds of music or of a recording.
   units: f64,
 }
 
@@ -102,6 +104,13 @@ fn describe(app: &AppHandle, submission: Submission, request: &Value) -> Result<
       let lane = if graphics { Lane::Graphics } else { Lane::Processor };
       Ok(Described { kind, lane, title, memory: SMALL_JOB_MEMORY, model, units })
     }
+    Submission::Transcribe => {
+      let request: TranscribeRequest = parse(request)?;
+      let found = transcribe::describe(app, &request).map_err(code)?;
+      let lane = if found.graphics { Lane::Graphics } else { Lane::Processor };
+      let (title, model, units) = (found.title, found.model, found.seconds);
+      Ok(Described { kind: JobKind::Transcript, lane, title, memory: SMALL_JOB_MEMORY, model, units })
+    }
     Submission::Mix => {
       let request: MixRequest = parse(request)?;
       mix::check(&request).map_err(code)?;
@@ -119,6 +128,7 @@ fn submission(kind: JobKind, request: &Value) -> Submission {
     JobKind::Preview | JobKind::Voice => Submission::Speech,
     JobKind::Music | JobKind::Song => Submission::Music,
     JobKind::Mix => Submission::Mix,
+    JobKind::Transcript => Submission::Transcribe,
   }
 }
 
@@ -129,6 +139,14 @@ async fn run(app: &AppHandle, id: u64, submission: Submission, request: Value) -
     Submission::Speech => voice::render(app, parse(&request)?, report).await.map_err(code),
     Submission::Music => music::render(app, parse(&request)?, report).await.map_err(code),
     Submission::Project => project::render(app, parse(&request)?, id, report).await.map_err(code),
+    // Its engine lives only as long as the work, so both end together.
+    Submission::Transcribe => {
+      let request = parse(&request)?;
+      tokio::select! {
+        result = transcribe::render(app, request, report) => result.map_err(code),
+        () = queue.cancelled(id) => Err(CANCELLED.into()),
+      }
+    }
     // A mix holds no engine, so it is simply dropped when cancelled.
     Submission::Mix => {
       let request = parse(&request)?;
@@ -144,6 +162,9 @@ async fn run(app: &AppHandle, id: u64, submission: Submission, request: Value) -
 pub fn submit(app: &AppHandle, submission: Submission, request: Value) -> Result<u64, String> {
   let Described { kind, lane, title, memory, model, units } = describe(app, submission, &request)?;
   let id = app.state::<Queue>().add(kind, lane, memory, &title, request.clone());
+  if submission == Submission::Transcribe {
+    transcribe::queued(app, &parse(&request)?, id);
+  }
   let app = app.clone();
   tauri::async_runtime::spawn(async move {
     let queue = app.state::<Queue>();
@@ -177,7 +198,7 @@ pub fn cancel(app: &AppHandle, id: u64) {
   match app.state::<Queue>().cancel(id) {
     Some(JobKind::Preview | JobKind::Voice) => app.state::<VoiceEngine>().cancel(),
     Some(JobKind::Music | JobKind::Song) => app.state::<MusicEngine>().cancel(),
-    Some(JobKind::Mix) | None => {}
+    Some(JobKind::Mix | JobKind::Transcript) | None => {}
   }
 }
 
@@ -187,6 +208,7 @@ pub fn stop_all(app: &AppHandle) {
   queue.stop_all();
   app.state::<VoiceEngine>().cancel();
   app.state::<MusicEngine>().cancel();
+  app.state::<TranscribeEngine>().cancel();
 }
 
 /// Queues a finished, failed or stopped job again.

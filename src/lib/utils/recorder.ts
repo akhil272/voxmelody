@@ -1,4 +1,5 @@
 import { MAX_RECORDING_SECONDS } from "#lib/constants.js";
+import { openMicrophone } from "./microphone.js";
 
 const TICK_MS = 200;
 
@@ -19,7 +20,7 @@ export class Recorder {
    */
   async start(onFinish: (audio: Blob | null) => void) {
     const attempt = ++this.#attempt;
-    const stream = await this.#open();
+    const stream = await openMicrophone();
     const release = () => stream.getTracks().forEach((track) => track.stop());
     if (attempt !== this.#attempt) {
       release();
@@ -55,15 +56,5 @@ export class Recorder {
     this.#attempt++;
     if (this.#active) this.#active.cancelled = true;
     this.stop();
-  }
-
-  async #open() {
-    try {
-      // Processing made for calls changes how a voice sounds.
-      const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      return await navigator.mediaDevices.getUserMedia({ audio });
-    } catch {
-      throw new Error("microphone");
-    }
   }
 }

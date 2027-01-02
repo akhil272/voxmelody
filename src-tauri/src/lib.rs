@@ -16,6 +16,7 @@ mod music;
 mod power;
 mod preferences;
 mod takes;
+mod transcribe;
 mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -42,6 +43,7 @@ pub fn run() {
       music::commands::setup(app.handle())?;
       voice::commands::setup(app.handle())?;
       projects::commands::setup(app.handle())?;
+      transcribe::commands::setup(app.handle())?;
       tauri::Manager::manage(app, listening::listener::Listener::default());
       if !assistant {
         tauri::async_runtime::spawn(listening::listener::run(app.handle().clone()));
@@ -65,8 +67,10 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
-      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-        background::on_close(window, api);
+      match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => background::on_close(window, api),
+        tauri::WindowEvent::DragDrop(event) => transcribe::commands::on_drag(tauri::Manager::app_handle(window), event),
+        _ => {}
       }
     })
     .invoke_handler(tauri::generate_handler![
@@ -136,6 +140,20 @@ pub fn run() {
       music::commands::keep_music_take,
       music::commands::remove_music_takes,
       mix::commands::create_mix,
+      transcribe::commands::transcribe_file,
+      transcribe::commands::transcribe_dropped,
+      transcribe::commands::transcribe_again,
+      transcribe::commands::list_transcripts,
+      transcribe::commands::open_transcript,
+      transcribe::commands::rename_transcript,
+      transcribe::commands::delete_transcript,
+      transcribe::commands::transcript_source,
+      transcribe::commands::edit_transcript,
+      transcribe::commands::transcript_script,
+      transcribe::commands::export_transcript,
+      transcribe::commands::start_recording,
+      transcribe::commands::push_recording,
+      transcribe::commands::stop_recording,
       jobs::commands::list_jobs,
       jobs::commands::estimate_render,
       jobs::commands::cancel_job,

@@ -9,7 +9,9 @@ interface RecordingUi {
 }
 
 export const RECORDING_UI: Record<RecordingKind, RecordingUi> = {
-  ...PACK_UI,
+  voice: PACK_UI.voice,
+  music: PACK_UI.music,
+  tool: PACK_UI.tool,
   song: { title: COPY.music.modes.song, tone: "music", button: "secondary" },
   mix: { title: COPY.mix.title, tone: "voice", button: "default" },
 };
